@@ -133,6 +133,12 @@ O desenvolvimento do Fixalog é pautado pelas regras fundamentais definidas em [
 
 ---
 
+## 🤝 Como Contribuir
+
+Confira o guia unificado do ecossistema em **[https://arestaclimb.com/contribuir](https://arestaclimb.com/contribuir)**. Todas as contribuições entram via Pull Request com commits assinados via DCO (`git commit -s`), e funcionalidades novas exigem uma **PEA** aprovada em [`aresta_api/peas/`](https://github.com/aresta-climb/aresta_api/tree/main/peas).
+
+---
+
 ## 📄 Licença
 
 Distribuído sob os termos da **Mozilla Public License Version 2.0 (MPL-2.0)**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.

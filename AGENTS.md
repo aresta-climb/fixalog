@@ -57,5 +57,9 @@ O Isolate principal de interface gráfica (UI Isolate do Flutter) **JAMAIS** dev
 - **Processamento Pericial e de Mídia em Background**: Qualquer operação que possa exceder meio frame — como compressão/transcodificação de fotos e vídeos, cálculo de hashes SHA-256, assinatura criptográfica XML-DSig/X.509, montagem de pacotes ZIP/EPUB 3, renderização de PDFs ou migrações/consultas pesadas em lote — DEVE obrigatoriamente ser executada em background (`Isolate.run`, workers dedicados ou processos nativos assíncronos).
 - **Feedback de Progresso e Cancelamento**: Operações periciais longas devem manter a UI responsiva com indicadores claros de progresso e atualização de estado coalescida no Riverpod.
 
+## X. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
+- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou mudanças de contratos sem uma `PEA-NNNN` com `Status: Aprovada` em `aresta_api/peas/`. Caso não exista PEA aprovada, interrompa e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
+- **Via Rápida para Correções**: bugfixes, issues do Sentry/Robô Caótico, otimizações internas e refatorações sem alterar produto dispensam PEA (sendo o OpenSpec técnico opcional), mas exigem TDD e envio via Pull Request (sem `git push` direto na `main`).
+
 ---
 > **Nota para Agentes Autônomos**: Vocês estão estritamente obrigados a considerar este documento como diretriz de mais alta prioridade ao planejar arquitetura, sugerir refatorações, ou implementar novas rotinas (incluindo o uso do OpenSpec).

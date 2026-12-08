@@ -4,6 +4,7 @@
 import 'dart:ui';
 
 import 'package:feedback/feedback.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -255,6 +256,99 @@ void main() {
         );
         expect(opcoesSentry.sendDefaultPii, isFalse);
         expect(opcoesSentry.maxBreadcrumbs, equals(100));
+        expect(opcoesSentry.environment, equals('development'));
+      },
+    );
+
+    test(
+      'detecta Firebase Test Lab via MethodChannel nativo e configura environment pre_launch_report e tag robo_loja no Sentry',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(kCanalAmbienteNativoFixalog, null);
+        });
+
+        // 1. Sem handler nativo e sob PlatformException -> retorna false
+        expect(await detectarExecucaoFirebaseTestLab(), isFalse);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalAmbienteNativoFixalog, (call) async {
+          throw PlatformException(code: 'ERRO_SETTINGS');
+        });
+        expect(await detectarExecucaoFirebaseTestLab(), isFalse);
+
+        // 2. Release oficial fora do Test Lab -> production sem beforeSend
+        final loggerFake = RegistroLoggerFake();
+        final appCheck = ServicoAppCheck(
+          logger: loggerFake,
+          ativarAppCheck: ({
+            required providerAndroid,
+            required providerApple,
+          }) async {},
+        );
+        final telemetria = ServicoTelemetria(
+          logger: loggerFake,
+          configurarColetaAnalytics: (_) async {},
+        );
+        final configRemota = ServicoConfiguracaoRemota(
+          logger: loggerFake,
+          sincronizarRemoto: (padroes) async => padroes,
+        );
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalAmbienteNativoFixalog, (call) async {
+          if (call.method == 'estaEmFirebaseTestLab') return false;
+          return null;
+        });
+        final opcoesProd = SentryFlutterOptions();
+        await inicializarObservabilidade(
+          appRunner: () {},
+          sentryDsn: 'https://chave@o1.ingest.sentry.io/123',
+          emModoDesenvolvimento: false,
+          inicializadorFirebaseCore: () async {},
+          servicoAppCheck: appCheck,
+          servicoTelemetria: telemetria,
+          servicoConfiguracaoRemota: configRemota,
+          logger: loggerFake,
+          inicializadorSentry: (configurador, runner) async {
+            configurador(opcoesProd);
+            await runner();
+          },
+        );
+        expect(opcoesProd.environment, equals('production'));
+        expect(opcoesProd.beforeSend, isNull);
+
+        // 3. Release oficial em aparelho físico do Firebase Test Lab -> pre_launch_report + tag robo_loja
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(kCanalAmbienteNativoFixalog, (call) async {
+          if (call.method == 'estaEmFirebaseTestLab') return true;
+          return null;
+        });
+        final opcoesRobo = SentryFlutterOptions();
+        await inicializarObservabilidade(
+          appRunner: () {},
+          sentryDsn: 'https://chave@o1.ingest.sentry.io/123',
+          emModoDesenvolvimento: false,
+          inicializadorFirebaseCore: () async {},
+          servicoAppCheck: appCheck,
+          servicoTelemetria: telemetria,
+          servicoConfiguracaoRemota: configRemota,
+          logger: loggerFake,
+          inicializadorSentry: (configurador, runner) async {
+            configurador(opcoesRobo);
+            await runner();
+          },
+        );
+        expect(opcoesRobo.environment, equals('pre_launch_report'));
+        expect(opcoesRobo.beforeSend, isNotNull);
+
+        final eventoProcessado = await opcoesRobo.beforeSend!(
+          SentryEvent(tags: const {'origem': 'teste'}),
+          Hint(),
+        );
+        expect(eventoProcessado?.tags?['origem'], equals('teste'));
+        expect(eventoProcessado?.tags?['robo_loja'], equals('true'));
       },
     );
   });

@@ -6,6 +6,7 @@ package com.arestaclimb.fixalog
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -29,10 +30,23 @@ import java.security.MessageDigest
 class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val CANAL_AUTENTICACAO_NATIVA = "com.arestaclimb.fixalog/autenticacao_nativa"
+        private const val CANAL_AMBIENTE_NATIVO = "com.arestaclimb.fixalog/ambiente_nativo"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CANAL_AMBIENTE_NATIVO
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "estaEmFirebaseTestLab") {
+                val valor = Settings.System.getString(contentResolver, "firebase.test.lab")
+                result.success("true".equals(valor, ignoreCase = true))
+            } else {
+                result.notImplemented()
+            }
+        }
 
         if (BuildConfig.ARESTA_SMOKE_CI && ehEmuladorAndroid()) {
             MethodChannel(

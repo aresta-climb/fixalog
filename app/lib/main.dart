@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:feedback/feedback.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -33,12 +34,33 @@ const String kSentryDsn = String.fromEnvironment(
       'https://40a871e3f8b31e36201e4825ce94ad0c@o4511980548849664.ingest.us.sentry.io/4512399433269248',
 );
 
+/// Canal nativo de introspecção de ambiente Android (`MainActivity.kt`).
+const MethodChannel kCanalAmbienteNativoFixalog = MethodChannel(
+  'com.arestaclimb.fixalog/ambiente_nativo',
+);
+
+/// Consulta o sistema Android (`Settings.System("firebase.test.lab")`) para identificar
+/// execuções automatizadas em aparelhos físicos do Firebase Test Lab / Google Play Pre-Launch Report.
+Future<bool> detectarExecucaoFirebaseTestLab({
+  MethodChannel canal = kCanalAmbienteNativoFixalog,
+}) async {
+  try {
+    final resposta = await canal.invokeMethod<bool>('estaEmFirebaseTestLab');
+    return resposta == true;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
 /// Inicializa de forma resiliente e não-bloqueante a gestão adaptativa de memória,
 /// os serviços do Firebase (Core, App Check, Telemetria e Configuração Remota),
 /// os tratadores globais de erro e o Sentry, executando [appRunner] ao final.
 Future<void> inicializarObservabilidade({
   required FutureOr<void> Function() appRunner,
   String sentryDsn = kSentryDsn,
+  bool emModoDesenvolvimento = kModoDesenvolvimento,
   Future<void> Function()? inicializadorFirebaseCore,
   ServicoAppCheck? servicoAppCheck,
   ServicoTelemetria? servicoTelemetria,
@@ -71,9 +93,13 @@ Future<void> inicializarObservabilidade({
     );
   }
 
+  bool emRoboLoja = false;
   await Future.wait([
     appCheck.ativar(),
     telemetria.inicializar(),
+    detectarExecucaoFirebaseTestLab().then((valor) {
+      emRoboLoja = valor;
+    }),
   ]);
 
   unawaited(configRemota.inicializar());
@@ -99,6 +125,22 @@ Future<void> inicializarObservabilidade({
     options.dsn = sentryDsn;
     options.sendDefaultPii = false;
     options.maxBreadcrumbs = 100;
+    if (emModoDesenvolvimento) {
+      options.environment = 'development';
+    } else if (emRoboLoja) {
+      options.environment = 'pre_launch_report';
+    } else {
+      options.environment = 'production';
+    }
+    if (emRoboLoja) {
+      options.beforeSend = (SentryEvent event, Hint hint) {
+        event.tags = <String, String>{
+          ...?event.tags,
+          'robo_loja': 'true',
+        };
+        return event;
+      };
+    }
   }
 
   if (sentryDsn.trim().isNotEmpty) {

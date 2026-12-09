@@ -9,5 +9,9 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - legal/**
     - "**/*.g.dart"
+    - "**/*.pb.dart"
+    - "**/*.pbenum.dart"
+    - "**/*.pbjson.dart"
 include: package:flutter_lints/flutter.yaml

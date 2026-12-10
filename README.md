@@ -12,6 +12,7 @@ Faz parte do ecossistema de código aberto da **Aresta Climb**.
 
 - **📱 Funcionamento 100% Offline-First**: Projetado para operar em ambientes remotos de montanha sem conexão à internet, com persistência local reativa via SQLite (`sqflite`).
 - **🔐 Laudos Periciais em EPUB 3 com XML-DSig**: Geração de containers padronizados em EPUB 3 contendo fotos e vídeos comprimidos, dados brutos em Protobuf e assinatura digital criptográfica (X.509) do responsável técnico.
+- **👤 Identidade Unificada Aresta Climb (`public.perfis` + Cloudflare R2)**: Onboarding e edição de perfil integrados com nome público de exibição, avatar `512x512` WebP (`q=80`) em `serving.arestaclimb.com/perfil/{autor_id_publico}/avatar.webp` e catálogo pesquisável de clubes e associações de escalada do Brasil.
 - **📄 Sumários Executivos em PDF**: Emissão de relatórios resumidos em PDF com QR Code canônico para validação de autenticidade no domínio `https://fixalog.app/v/<id>`.
 - **📍 Auditoria de Localização e Antifraude**: Coleta e validação de coordenadas geográficas (GPS) com marca d'água forense e registro de cadeia de custódia.
 - **🎬 Compressão Otimizada de Mídias**: Transcodificação local de fotos e vídeos para manter pacotes leves e portáveis.

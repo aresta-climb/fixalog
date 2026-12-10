@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../fakes/crypto_service_fake.dart';
@@ -9,12 +10,13 @@ import 'autenticacao_nuvem_service_fake.dart';
 
 void main() {
   group('AutenticacaoNuvemServiceFake', () {
-    test('Realiza login OIDC Google/Apple vinculando rawNonce da chave pública e atualiza perfil mantendo chave', () async {
+    test('Realiza login OIDC Google/Apple vinculando rawNonce da chave pública e atualiza perfil/avatar R2 mantendo chave', () async {
       final crypto = CryptoServiceFake();
       final fake = AutenticacaoNuvemServiceFake(crypto: crypto);
 
       final sessao = await fake.entrarComProvedorOidc(ProvedorOidc.google);
       expect(sessao.provedor, equals(ProvedorOidc.google));
+      expect(sessao.autorIdPublico, equals('x8siJek3FiG3aB'));
       expect(sessao.nomeCompleto, equals('Renato Ferreira'));
       expect(sessao.clubeAssociacao, equals('FEMERJ'));
       expect(
@@ -29,15 +31,28 @@ void main() {
       final sessaoAtualizada = await fake.atualizarPerfilConta(
         nomeCompleto: 'Renato Silva',
         clubeAssociacao: 'CEC',
-        atualizarNomeNoAresta: false,
+        bytesAvatarWebp: Uint8List.fromList([1, 2, 3]),
       );
       expect(sessaoAtualizada?.nomeCompleto, equals('Renato Silva'));
       expect(sessaoAtualizada?.clubeAssociacao, equals('CEC'));
-      expect(fake.ultimoAtualizarNomeNoAresta, isFalse);
+      expect(
+        sessaoAtualizada?.avatarUrl,
+        startsWith(
+          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp?v=',
+        ),
+      );
       expect(
         sessaoAtualizada?.fingerprintChavePublica,
         equals(sessao.fingerprintChavePublica),
       );
+
+      final semAvatar = await fake.atualizarPerfilConta(
+        nomeCompleto: 'Renato Silva',
+        clubeAssociacao: 'Não sou associado',
+        removerAvatar: true,
+      );
+      expect(semAvatar?.avatarUrl, isNull);
+      expect(semAvatar?.clubeAssociacao, isEmpty);
 
       final reatestado = await fake.vincularChaveLocalAoProvedorOidc(
         ProvedorOidc.apple,

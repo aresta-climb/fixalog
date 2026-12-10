@@ -160,9 +160,9 @@ class ServidorSmokeCi {
             'id': 'usr_smoke_ci',
             'email': 'smoke-ci@arestaclimb.com',
             'user_metadata': <String, dynamic>{
-              'nome_completo_fixalog': _nomePerfilAtual,
-              'clube_associacao_fixalog': _clubePerfilAtual,
+              'autor_id_publico': 'smkFixalog0001',
               'autor_nome_publico': _nomePerfilAtual,
+              'clube_associacao': _clubePerfilAtual,
               'full_name': _nomePerfilAtual,
             },
           },
@@ -175,15 +175,21 @@ class ServidorSmokeCi {
           await _responderJson(req.response, 200, <Map<String, dynamic>>[
             <String, dynamic>{
               'user_id': 'usr_smoke_ci',
+              'autor_id_publico': 'smkFixalog0001',
               'autor_nome_publico': _nomePerfilAtual,
+              'clube_associacao': _clubePerfilAtual,
             },
           ]);
           return;
         }
         final corpo = await _lerJsonCorpo(req);
         final novoNome = (corpo['autor_nome_publico'] as String?)?.trim();
+        final novoClube = (corpo['clube_associacao'] as String?)?.trim();
         if (novoNome != null && novoNome.isNotEmpty) {
           _nomePerfilAtual = novoNome;
+        }
+        if (novoClube != null) {
+          _clubePerfilAtual = novoClube;
         }
         await _responderJson(req.response, 200, <dynamic>[]);
         return;
@@ -193,8 +199,8 @@ class ServidorSmokeCi {
         final corpo = await _lerJsonCorpo(req);
         final data = corpo['data'];
         if (data is Map<String, dynamic>) {
-          final nome = (data['nome_completo_fixalog'] as String?)?.trim();
-          final clube = (data['clube_associacao_fixalog'] as String?)?.trim();
+          final nome = (data['autor_nome_publico'] as String?)?.trim();
+          final clube = (data['clube_associacao'] as String?)?.trim();
           if (nome != null && nome.isNotEmpty) {
             _nomePerfilAtual = nome;
           }

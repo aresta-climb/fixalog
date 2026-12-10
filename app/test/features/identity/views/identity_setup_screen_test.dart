@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:io';
 import 'package:fixalog/core/l10n/generated/app_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
@@ -154,7 +155,7 @@ void main() {
       expect(find.textContaining('provider_disabled'), findsNothing);
     });
 
-    testWidgets('Etapa 2 exibe erro se nome for limpo, permite trocar de conta e alternar checkbox do Aresta Climb', (
+    testWidgets('Etapa 2 exibe aviso de nome público unificado (sem checkbox legado), permite selecionar clube pesquisável, usar avatar padrão e trocar conta', (
       tester,
     ) async {
       final crypto = CryptoServiceFake();
@@ -162,6 +163,7 @@ void main() {
         crypto: crypto,
         nomeRetornadoOidc: 'Renato Aresta',
         clubeRetornadoOidc: 'FEMERJ',
+        avatarUrlRetornadaOidc: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
       );
       await tester.pumpWidget(
         createWidgetUnderTest(
@@ -177,23 +179,65 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('badge_sessao_oidc')), findsOneWidget);
+      expect(find.byKey(const Key('aviso_nome_publico_aresta')), findsOneWidget);
+      expect(find.byKey(const Key('secao_avatar_perfil_fixalog')), findsOneWidget);
+      expect(find.byKey(const Key('checkbox_atualizar_nome_aresta')), findsNothing);
       expect(find.byKey(const Key('card_seguranca_hardware')), findsOneWidget);
       expect(find.byKey(const Key('card_permissoes_dispositivo')), findsOneWidget);
       expect(find.text('ACESSO À CÂMERA'), findsOneWidget);
       expect(find.text('LOCALIZAÇÃO (GPS)'), findsOneWidget);
-      expect(
-        find.textContaining('Ao clicar em gerar chaves, você concorda'),
-        findsNothing,
+
+      // Reverte para avatar padrão Aresta
+      await tester.tap(find.byKey(const Key('botao_avatar_padrao_fixalog')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('botao_avatar_padrao_fixalog')), findsNothing);
+
+      // Abre seletor pesquisável de clubes e escolhe FEMERJ do catálogo oficial
+      final seletorClube = find.byKey(const Key('botao_selecionar_clube_fixalog'));
+      await tester.ensureVisible(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.tap(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('campo_pesquisar_clube_fixalog')),
+        'FEMERJ',
       );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(
+          ListTile,
+          'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Reabre seletor pesquisável e escolhe "Outro" para informar clube personalizado
+      await tester.ensureVisible(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.tap(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('campo_pesquisar_clube_fixalog')),
+        'zzzzzz',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Outro'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('campo_clube_outro_fixalog')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('campo_clube_outro_fixalog')),
+        'Clube Local de Escalada',
+      );
+      await tester.pump();
 
       // Limpa o nome e tenta confirmar
       final textFields = find.byType(TextFormField);
-      expect(textFields, findsNWidgets(2));
       await tester.enterText(textFields.first, '');
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       final botao = find.byKey(const Key('botao_gerar_chaves_entrar'));
       await tester.ensureVisible(botao);
+      await tester.pumpAndSettle();
       await tester.tap(botao);
       await tester.pumpAndSettle();
 
@@ -202,16 +246,13 @@ void main() {
         find.text('Atenção. O nome não pode estar vazio.'),
         findsOneWidget,
       );
-
-      // Alterna a checkbox do Aresta Climb
-      final checkbox = find.byKey(const Key('checkbox_atualizar_nome_aresta'));
-      await tester.ensureVisible(checkbox);
-      await tester.tap(checkbox);
-      await tester.pump();
+      ScaffoldMessenger.of(tester.element(botao)).clearSnackBars();
+      await tester.pumpAndSettle();
 
       // Troca de conta e retorna para a Etapa 1
       final botaoTrocar = find.byKey(const Key('botao_trocar_conta_oidc'));
       await tester.ensureVisible(botaoTrocar);
+      await tester.pumpAndSettle();
       await tester.tap(botaoTrocar);
       await tester.pumpAndSettle();
 
@@ -237,9 +278,36 @@ void main() {
       final auth = AutenticacaoNuvemServiceFake(
         crypto: crypto,
         nomeRetornadoOidc: 'Renato Ferreira',
-        clubeRetornadoOidc: 'FEMERJ',
+        clubeRetornadoOidc:
+            'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
         emailRetornadoOidc: 'renato@arestaclimb.com',
       );
+
+      // 1x1 PNG transparente válido para renderizar MemoryImage sem erro de codec
+      final png1x1Valido = <int>[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+        0x42, 0x60, 0x82,
+      ];
+      const canalCompress = MethodChannel('flutter_image_compress');
+      const canalPicker = MethodChannel('plugins.flutter.io/image_picker');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            canalCompress,
+            (call) async => Uint8List.fromList(png1x1Valido),
+          );
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(canalCompress, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(canalPicker, null);
+      });
 
       await tester.pumpWidget(
         createWidgetUnderTest(
@@ -256,12 +324,58 @@ void main() {
 
       final botaoGoogle = find.byKey(const Key('botao_login_google'));
       await tester.ensureVisible(botaoGoogle);
+      await tester.pumpAndSettle();
       await tester.tap(botaoGoogle);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('badge_sessao_oidc')), findsOneWidget);
       expect(find.text('Renato Ferreira'), findsOneWidget);
-      expect(find.text('FEMERJ'), findsOneWidget);
+      expect(
+        find.text(
+          'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
+        ),
+        findsOneWidget,
+      );
+
+      // Seleciona "Não sou associado" e depois volta a escolher FEMERJ do catálogo
+      final seletorClube = find.byKey(const Key('botao_selecionar_clube_fixalog'));
+      await tester.ensureVisible(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.tap(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Não sou associado'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(seletorClube);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(
+          ListTile,
+          'FEMERJ — Federação de Esportes de Montanha do Estado do Rio de Janeiro',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Aciona botão Escolher foto e renderiza preview MemoryImage
+      await tester.runAsync(() async {
+        final arqTemp = File(
+          '${Directory.systemTemp.path}/fixalog_widget_avatar_${DateTime.now().microsecondsSinceEpoch}.png',
+        );
+        await arqTemp.writeAsBytes(png1x1Valido);
+        addTearDown(() async {
+          if (arqTemp.existsSync()) await arqTemp.delete();
+        });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(canalPicker, (call) async => arqTemp.path);
+      });
+      final btnFoto = find.byKey(const Key('botao_alterar_avatar_fixalog'));
+      await tester.ensureVisible(btnFoto);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(btnFoto);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
 
       final botaoConfirmar = find.byKey(const Key('botao_gerar_chaves_entrar'));
       await tester.ensureVisible(botaoConfirmar);

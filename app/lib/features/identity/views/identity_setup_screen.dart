@@ -4,16 +4,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../core/contratos/identidade_perfil.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/services/autenticacao_nuvem_service.dart';
 import '../../home/views/home_screen.dart';
 import '../../settings/views/tela_configuracoes.dart';
 import '../viewmodels/identity_form_view_model.dart';
 
-/// Tela de configuração de identidade em 2 etapas:
-/// 1. Autenticação OIDC (Google / Apple) no estilo clássico.
-/// 2. Confirmação de Nome/Clube (com opção de atualizar o Aresta Climb),
-///    explicação da chave ECDSA P-256 e solicitação de permissões nativas.
+/// Tela de configuração de identidade em 2 etapas unificada com `public.perfis`:
+/// 1. Autenticação OIDC in-app (Google / Apple).
+/// 2. Confirmação do Nome Público de Exibição, Avatar (`512x512` WebP no R2 ou avatar padrão)
+///    e Clube/Associação do Brasil, geração da chave ECDSA P-256 e permissões nativas.
 class IdentitySetupScreen extends ConsumerStatefulWidget {
   final Future<void> Function()? solicitadorPermissoes;
 
@@ -27,6 +28,7 @@ class IdentitySetupScreen extends ConsumerStatefulWidget {
 class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
   final _nomeController = TextEditingController();
   final _clubeController = TextEditingController();
+  String _opcaoClubeSelecionada = opcaoNaoAssociado;
 
   @override
   void initState() {
@@ -36,13 +38,38 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
     final clubeLocal = identidadeAtual?.clubeAssociacao ?? '';
     _nomeController.text =
         estadoAtual.nomeSugerido ?? identidadeAtual?.nome ?? '';
-    _clubeController.text =
+    final clubeInicial =
         estadoAtual.clubeSugerido ?? (clubeLocal == 'N/A' ? '' : clubeLocal);
+    _sincronizarClubeInicial(clubeInicial);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(identityFormViewModelProvider.notifier)
           .carregarSessaoExistente();
     });
+  }
+
+  void _sincronizarClubeInicial(String? clubeBruto) {
+    final limpo = clubeBruto?.trim() ?? '';
+    if (limpo.isEmpty || limpo == opcaoNaoAssociado) {
+      _opcaoClubeSelecionada = opcaoNaoAssociado;
+      _clubeController.clear();
+    } else if (catalogoClubesAssociacoesBrasil.contains(limpo)) {
+      _opcaoClubeSelecionada = limpo;
+      _clubeController.text = limpo;
+    } else {
+      _opcaoClubeSelecionada = opcaoOutroClube;
+      _clubeController.text = limpo;
+    }
+  }
+
+  String _obterClubeEfetivoParaSubmissao() {
+    if (_opcaoClubeSelecionada == opcaoNaoAssociado) {
+      return '';
+    }
+    if (_opcaoClubeSelecionada == opcaoOutroClube) {
+      return _clubeController.text;
+    }
+    return _opcaoClubeSelecionada;
   }
 
   @override
@@ -59,6 +86,128 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
       return;
     }
     await [Permission.camera, Permission.locationWhenInUse].request();
+  }
+
+  Future<void> _abrirSeletorClubesPesquisavel(
+    BuildContext context, {
+    required bool ehPt,
+  }) async {
+    var termoBusca = '';
+    final escolhido = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1A1C1E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final termo = termoBusca.trim().toLowerCase();
+            final filtrados = termo.isEmpty
+                ? catalogoClubesAssociacoesBrasil
+                : catalogoClubesAssociacoesBrasil
+                      .where((c) => c.toLowerCase().contains(termo))
+                      .toList(growable: false);
+            final opcoes = <String>[
+              opcaoNaoAssociado,
+              ...filtrados,
+              opcaoOutroClube,
+            ];
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: 16,
+                  bottom: MediaQuery.of(ctx).viewInsets.bottom + 12,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.of(ctx).size.height * 0.6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        key: const Key('campo_pesquisar_clube_fixalog'),
+                        onChanged: (valor) =>
+                            setModalState(() => termoBusca = valor),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: ehPt
+                              ? 'Pesquisar federação, associação ou clube...'
+                              : 'Search climbing club or federation...',
+                          hintStyle: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.45),
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Color(0xFFFF6B00),
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFF282A2C),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: opcoes.length,
+                          itemBuilder: (_, indice) {
+                            final item = opcoes[indice];
+                            final ativo = item == _opcaoClubeSelecionada;
+                            return ListTile(
+                              dense: true,
+                              title: Text(
+                                item,
+                                style: TextStyle(
+                                  color: ativo
+                                      ? const Color(0xFFFF6B00)
+                                      : Colors.white,
+                                  fontWeight: ativo
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              trailing: ativo
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Color(0xFFFF6B00),
+                                      size: 18,
+                                    )
+                                  : null,
+                              onTap: () => Navigator.of(sheetCtx).pop(item),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (escolhido != null && mounted) {
+      setState(() {
+        _opcaoClubeSelecionada = escolhido;
+        if (escolhido == opcaoNaoAssociado) {
+          _clubeController.clear();
+        } else if (escolhido == opcaoOutroClube) {
+          if (catalogoClubesAssociacoesBrasil.contains(_clubeController.text)) {
+            _clubeController.clear();
+          }
+        } else {
+          _clubeController.text = escolhido;
+        }
+      });
+    }
   }
 
   @override
@@ -80,8 +229,11 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
       }
       if (next.clubeSugerido != null &&
           next.clubeSugerido!.isNotEmpty &&
-          _clubeController.text.trim().isEmpty) {
-        _clubeController.text = next.clubeSugerido!;
+          _clubeController.text.trim().isEmpty &&
+          _opcaoClubeSelecionada == opcaoNaoAssociado) {
+        setState(() {
+          _sincronizarClubeInicial(next.clubeSugerido);
+        });
       }
       if (!(previous?.isSuccess ?? false) && next.isSuccess) {
         ref.invalidate(currentIdentityProvider);
@@ -206,11 +358,11 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                   Text(
                     exibirBotaoApple
                         ? (ehPt
-                              ? 'Entre com sua conta Google ou Apple para vincular sua identidade pericial e carregar seu perfil do Aresta Climb.'
-                              : 'Sign in with your Google or Apple account to bind your forensic identity and load your Aresta Climb profile.')
+                              ? 'Entre com sua conta Google ou Apple para vincular sua identidade pericial e carregar seu perfil unificado do Aresta Climb.'
+                              : 'Sign in with your Google or Apple account to bind your forensic identity and load your unified Aresta Climb profile.')
                         : (ehPt
-                              ? 'Entre com sua conta Google para vincular sua identidade pericial e carregar seu perfil do Aresta Climb.'
-                              : 'Sign in with your Google account to bind your forensic identity and load your Aresta Climb profile.'),
+                              ? 'Entre com sua conta Google para vincular sua identidade pericial e carregar seu perfil unificado do Aresta Climb.'
+                              : 'Sign in with your Google account to bind your forensic identity and load your unified Aresta Climb profile.'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white.withValues(alpha: 0.9),
                       fontSize: 14,
@@ -305,7 +457,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                       horizontal: 16,
                       vertical: 8,
                     ),
-                    margin: const EdgeInsets.only(bottom: 24),
+                    margin: const EdgeInsets.only(bottom: 20),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1A1C1E),
                       borderRadius: BorderRadius.circular(8),
@@ -335,6 +487,9 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                           onPressed: () {
                             _nomeController.clear();
                             _clubeController.clear();
+                            setState(() {
+                              _opcaoClubeSelecionada = opcaoNaoAssociado;
+                            });
                             ref
                                 .read(identityFormViewModelProvider.notifier)
                                 .trocarConta();
@@ -353,9 +508,91 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     ),
                   ),
 
-                  // Campo Nome
+                  // Seção de Avatar Unificado (512x512 WebP R2 ou Avatar Padrão)
+                  Container(
+                    key: const Key('secao_avatar_perfil_fixalog'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    margin: const EdgeInsets.only(bottom: 20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1C1E),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: const Color(0xFF282A2C),
+                          backgroundImage: state.novosBytesAvatarWebp != null
+                              ? MemoryImage(state.novosBytesAvatarWebp!)
+                              : null,
+                          child: state.novosBytesAvatarWebp == null
+                              ? Icon(
+                                  state.possuiAvatarPersonalizado
+                                      ? Icons.account_circle
+                                      : Icons.terrain_rounded,
+                                  color: const Color(0xFFFF6B00),
+                                  size: 26,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              TextButton.icon(
+                                key: const Key('botao_alterar_avatar_fixalog'),
+                                onPressed: () => ref
+                                    .read(identityFormViewModelProvider.notifier)
+                                    .selecionarFotoAvatar(),
+                                icon: const Icon(
+                                  Icons.photo_camera_outlined,
+                                  color: Color(0xFFFF6B00),
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  ehPt ? 'Escolher foto' : 'Choose photo',
+                                  style: const TextStyle(
+                                    color: Color(0xFFFF6B00),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              if (state.possuiAvatarPersonalizado)
+                                TextButton(
+                                  key: const Key('botao_avatar_padrao_fixalog'),
+                                  onPressed: () => ref
+                                      .read(
+                                        identityFormViewModelProvider.notifier,
+                                      )
+                                      .usarAvatarPadraoAresta(),
+                                  child: Text(
+                                    ehPt
+                                        ? 'Usar avatar padrão'
+                                        : 'Use default avatar',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.7),
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Campo Nome Público Unificado
                   Text(
-                    ehPt ? 'NOME COMPLETO' : l10n.identidadeLabelNome,
+                    ehPt
+                        ? 'NOME PÚBLICO DE EXIBIÇÃO (ARESTA CLIMB & FIXALOG)'
+                        : l10n.identidadeLabelNome,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
@@ -366,14 +603,17 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _nomeController,
+                    maxLength: limiteCaracteresNomePublico,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
+                      counterText: '',
                       hintText: ehPt
-                          ? 'EX: ALEX HONNOLD'
+                          ? 'EX: TONICO / ALEX HONNOLD'
                           : l10n.identidadeHintNome,
                       hintStyle: TextStyle(
                         color: Colors.white.withValues(alpha: 0.3),
                       ),
+                      filled: true,
                       fillColor: const Color(0xFF1A1C1E),
                       focusedBorder: OutlineInputBorder(
                         borderSide: const BorderSide(
@@ -394,33 +634,21 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     style: const TextStyle(fontSize: 18, color: Colors.white),
                   ),
                   const SizedBox(height: 8),
-                  CheckboxListTile(
-                    key: const Key('checkbox_atualizar_nome_aresta'),
-                    value: state.atualizarNomeNoAresta,
-                    onChanged: (valor) {
-                      ref
-                          .read(identityFormViewModelProvider.notifier)
-                          .definirAtualizarNomeNoAresta(valor ?? true);
-                    },
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: const Color(0xFFFF6B00),
-                    checkColor: Colors.black,
-                    title: Text(
-                      ehPt
-                          ? 'Atualizar também meu nome de exibição no Aresta Climb'
-                          : 'Also update my display name on Aresta Climb',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  Text(
+                    ehPt
+                        ? 'Outros usuários verão este nome público nos laudos assinados, croquis e comentários do ecossistema Aresta Climb.'
+                        : 'Other users will see this public display name across signed reports, topos, and community comments in Aresta Climb.',
+                    key: const Key('aviso_nome_publico_aresta'),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 12.5,
+                      height: 1.4,
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
 
-                  // Campo Clube
+                  // Campo Clube / Associação Pesquisável
                   Text(
                     ehPt
                         ? 'CLUBE / ASSOCIAÇÃO DE ESCALADA (OPCIONAL)'
@@ -433,35 +661,78 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _clubeController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: ehPt
-                          ? 'EX: ACEC-MG'
-                          : l10n.identidadeHintAssociacao,
-                      hintStyle: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.3),
-                      ),
-                      fillColor: const Color(0xFF1A1C1E),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(
-                          color: Color(0xFFFF6B00),
-                          width: 2,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      border: OutlineInputBorder(
-                        borderSide: BorderSide.none,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 20,
+                  InkWell(
+                    key: const Key('botao_selecionar_clube_fixalog'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () =>
+                        _abrirSeletorClubesPesquisavel(context, ehPt: ehPt),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 16,
+                        vertical: 18,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1A1C1E),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _opcaoClubeSelecionada,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            color: Color(0xFFFF6B00),
+                          ),
+                        ],
                       ),
                     ),
-                    style: const TextStyle(fontSize: 18, color: Colors.white),
                   ),
+                  if (_opcaoClubeSelecionada == opcaoOutroClube) ...[
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      key: const Key('campo_clube_outro_fixalog'),
+                      controller: _clubeController,
+                      maxLength: limiteCaracteresClubeAssociacao,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: ehPt
+                            ? 'EX: ACEC-MG'
+                            : l10n.identidadeHintAssociacao,
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.3),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFF1A1C1E),
+                        focusedBorder: OutlineInputBorder(
+                          borderSide: const BorderSide(
+                            color: Color(0xFFFF6B00),
+                            width: 2,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        border: OutlineInputBorder(
+                          borderSide: BorderSide.none,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 18,
+                          horizontal: 16,
+                        ),
+                      ),
+                      style: const TextStyle(fontSize: 16, color: Colors.white),
+                    ),
+                  ],
 
                   const SizedBox(height: 28),
 
@@ -632,7 +903,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             .read(identityFormViewModelProvider.notifier)
                             .submitIdentity(
                               _nomeController.text,
-                              _clubeController.text,
+                              _obterClubeEfetivoParaSubmissao(),
                               exigirAutenticacaoOidc: true,
                               locale: locale,
                             );

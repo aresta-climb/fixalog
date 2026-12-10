@@ -116,17 +116,25 @@ void main() {
         servidor!.uriLocalHost.replace(path: '/auth/v1/user'),
         metodo: 'PUT',
         corpo: <String, dynamic>{
-          'data': <String, dynamic>{'nome_completo_fixalog': 'Teste'},
+          'data': <String, dynamic>{
+            'autor_nome_publico': 'Teste',
+            'clube_associacao': 'FEMERJ',
+          },
         },
       );
       expect(putUser.status, equals(200));
 
-      final patchPerfil = await enviarJson(
+      final upsertPerfil = await enviarJson(
         servidor!.uriLocalHost.replace(path: '/rest/v1/perfis'),
-        metodo: 'PATCH',
-        corpo: <String, dynamic>{'autor_nome_publico': 'Teste'},
+        metodo: 'POST',
+        corpo: <String, dynamic>{
+          'user_id': 'usr_smoke_ci',
+          'autor_id_publico': 'x8siJek3FiG3aB',
+          'autor_nome_publico': 'Teste',
+          'clube_associacao': 'FEMERJ',
+        },
       );
-      expect(patchPerfil.status, equals(200));
+      expect(upsertPerfil.status, equals(200));
     });
 
     test('deve registrar relatório final apenas com token válido e resolver aguardarRelatorio', () async {

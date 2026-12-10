@@ -481,16 +481,59 @@ void main() {
         'msg': 'Provider is not enabled',
       });
       List<Map<String, dynamic>> perfisRetornados = [
-        {'autor_nome_publico': 'Renato Perfil Aresta'},
+        {
+          'autor_id_publico': 'r9siJek3FiG3aZ',
+          'autor_nome_publico': 'Renato Perfil Aresta',
+          'clube_associacao': 'FEMERJ',
+          'avatar_url':
+              'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp',
+        },
       ];
       Map<String, dynamic> ultimoCorpoRecebido = {};
       Map<String, dynamic> ultimoUserUpdate = {};
-      Map<String, dynamic>? ultimoPerfilPatch;
+      Map<String, dynamic>? ultimoPerfilUpsert;
+      int chamadasPutMidiaR2 = 0;
+      int chamadasDeleteMidiaR2 = 0;
+      const hashValido =
+          'a1b2c3d4e5f60123456789abcdefa1b2c3d4e5f60123456789abcdef01234567';
 
       server.listen((HttpRequest req) async {
         final caminho = req.uri.path;
-        final texto = await utf8.decoder.bind(req).join();
         req.response.headers.contentType = ContentType.json;
+
+        if (caminho == '/api/v1/perfil/midia/avatar.webp' &&
+            req.method == 'PUT') {
+          await req.drain<void>();
+          chamadasPutMidiaR2++;
+          req.response.statusCode = 200;
+          req.response.write(
+            jsonEncode({
+              'autor_id_publico': 'r9siJek3FiG3aZ',
+              'avatar_url':
+                  'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+              'sha256': hashValido,
+              'tamanho_bytes': 16,
+            }),
+          );
+          await req.response.close();
+          return;
+        }
+
+        if (caminho == '/api/v1/perfil/midia' && req.method == 'DELETE') {
+          await req.drain<void>();
+          chamadasDeleteMidiaR2++;
+          req.response.statusCode = 200;
+          req.response.write(
+            jsonEncode({
+              'autor_id_publico': 'r9siJek3FiG3aZ',
+              'arquivos_removidos': 1,
+            }),
+          );
+          await req.response.close();
+          return;
+        }
+
+        final texto = await utf8.decoder.bind(req).join();
 
         if (caminho.endsWith('/rest/v1/perfis') && req.method == 'GET') {
           req.response.statusCode = 200;
@@ -507,9 +550,10 @@ void main() {
           return;
         }
 
-        if (caminho.endsWith('/rest/v1/perfis') && req.method == 'PATCH') {
-          ultimoPerfilPatch = jsonDecode(texto) as Map<String, dynamic>;
-          req.response.statusCode = 204;
+        if (caminho.endsWith('/rest/v1/perfis') && req.method == 'POST') {
+          ultimoPerfilUpsert = jsonDecode(texto) as Map<String, dynamic>;
+          req.response.statusCode = 201;
+          req.response.write('[]');
           await req.response.close();
           return;
         }
@@ -526,7 +570,7 @@ void main() {
                 if (usarNomeMeta) 'email': 'renato.supabase@gmail.com',
                 'user_metadata': usarNomeMeta
                     ? {
-                        'clube_associacao_fixalog': 'FEMERJ',
+                        'clube_associacao': 'FEMERJ',
                       }
                     : <String, dynamic>{},
               },
@@ -589,12 +633,19 @@ void main() {
       );
 
       perfisRetornados = [
-        {'autor_nome_publico': 'Renato Perfil Aresta'},
+        {
+          'autor_id_publico': 'r9siJek3FiG3aZ',
+          'autor_nome_publico': 'Renato Perfil Aresta',
+          'clube_associacao': 'FEMERJ',
+          'avatar_url':
+              'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp',
+        },
       ];
       final sessaoGoogle = await service.entrarComProvedorOidc(
         ProvedorOidc.google,
       );
       expect(sessaoGoogle.userId, equals('uuid_supabase_999'));
+      expect(sessaoGoogle.autorIdPublico, equals('r9siJek3FiG3aZ'));
       expect(sessaoGoogle.jwtSupabase, equals('jwt_supabase_real_123'));
       expect(sessaoGoogle.email, equals('renato.supabase@gmail.com'));
       expect(sessaoGoogle.nomeCompleto, equals('Renato Perfil Aresta'));
@@ -605,31 +656,51 @@ void main() {
         equals(sessaoGoogle.fingerprintChavePublica),
       );
 
-      await service.atualizarPerfilConta(
-        nomeCompleto: 'Renato Civil Fixalog',
-        clubeAssociacao: 'CEC',
-        atualizarNomeNoAresta: false,
-      );
-      expect(
-        (ultimoUserUpdate['data'] as Map<String, dynamic>)['nome_completo_fixalog'],
-        equals('Renato Civil Fixalog'),
-      );
-      expect(
-        (ultimoUserUpdate['data'] as Map<String, dynamic>).containsKey('autor_nome_publico'),
-        isFalse,
-      );
-      expect(ultimoPerfilPatch, isNull);
+      final bytesWebp = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4,
+      ]);
+      final convertido = await AutenticacaoNuvemService
+          .converterImagemParaAvatarWebp(bytesWebp);
+      expect(convertido, equals(bytesWebp));
 
-      await service.atualizarPerfilConta(
+      final jpegConvertido = await AutenticacaoNuvemService
+          .converterImagemParaAvatarWebp(
+            Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]),
+            compressorCustomizado: (_) async => bytesWebp,
+          );
+      expect(jpegConvertido, equals(bytesWebp));
+
+      final sessaoComAvatar = await service.atualizarPerfilConta(
         nomeCompleto: 'Renato Unificado',
         clubeAssociacao: 'CEC',
-        atualizarNomeNoAresta: true,
+        bytesAvatarWebp: bytesWebp,
+      );
+      expect(chamadasPutMidiaR2, equals(1));
+      expect(
+        sessaoComAvatar?.avatarUrl,
+        contains('/perfil/r9siJek3FiG3aZ/avatar.webp?v='),
       );
       expect(
         (ultimoUserUpdate['data'] as Map<String, dynamic>)['autor_nome_publico'],
         equals('Renato Unificado'),
       );
-      expect(ultimoPerfilPatch?['autor_nome_publico'], equals('Renato Unificado'));
+      expect(
+        (ultimoUserUpdate['data'] as Map<String, dynamic>)['clube_associacao'],
+        equals('CEC'),
+      );
+      expect(ultimoPerfilUpsert?['autor_nome_publico'], equals('Renato Unificado'));
+      expect(ultimoPerfilUpsert?['clube_associacao'], equals('CEC'));
+
+      final sessaoSemAvatar = await service.atualizarPerfilConta(
+        nomeCompleto: 'Renato Unificado',
+        clubeAssociacao: 'Não sou associado',
+        removerAvatar: true,
+      );
+      expect(chamadasDeleteMidiaR2, equals(1));
+      expect(sessaoSemAvatar?.avatarUrl, isNull);
+      expect(ultimoPerfilUpsert?['avatar_url'], isNull);
+      expect(ultimoPerfilUpsert?['clube_associacao'], isNull);
 
       final sessaoApple = await service.entrarComProvedorOidc(
         ProvedorOidc.apple,
@@ -668,6 +739,172 @@ void main() {
               .having((e) => e.codigoErroServidor, 'codigoErroServidor', isNull),
         ),
       );
+    });
+
+    test('deMapa gera NanoID 14 para sessões antigas, converterImagemParaAvatarWebp usa canal nativo e sincronização importa avatar OAuth externo', () async {
+      // 1. Sessão legada sem autor_id_publico recebe NanoID 14 determinístico válido
+      final sessaoLegada = SessaoUsuarioNuvem.deMapa(<String, dynamic>{
+        'user_id': 'usr-legado',
+        'email': 'legado@arestaclimb.com',
+        'provedor': 'google',
+        'nome_completo': 'Tonico',
+      });
+      expect(sessaoLegada.autorIdPublico.length, equals(14));
+
+      // 2. converterImagemParaAvatarWebp exercita FlutterImageCompress (e retorna bytes originais em host desktop sem codec nativo) e aceita compressorCustomizado
+      final cabecalhoWebp = Uint8List.fromList(<int>[
+        0x52, 0x49, 0x46, 0x46, 0x14, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+        0x08, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+      ]);
+      addTearDown(() {
+        AutenticacaoNuvemService.urlMidiaPerfilOverride = null;
+      });
+
+      final pngEntrada = Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+      final resultadoHost =
+          await AutenticacaoNuvemService.converterImagemParaAvatarWebp(
+            pngEntrada,
+          );
+      expect(resultadoHost, isNotEmpty);
+
+      // 3. Primeiro login (public.perfis vazio) usa picture do provedor OAuth, baixa a foto externa e envia ao R2
+      var statusFotoExterna = 200;
+      var uploadsR2 = 0;
+      final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => servidor.close(force: true));
+      final baseUrl = 'http://localhost:${servidor.port}';
+
+      servidor.listen((HttpRequest req) async {
+        if (req.uri.path == '/auth/v1/token') {
+          await req.drain<void>();
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'jwt-1login',
+                'user': <String, dynamic>{
+                  'id': 'usr-1login',
+                  'email': 'novo@arestaclimb.com',
+                  'user_metadata': <String, dynamic>{
+                    'full_name': 'Tonico',
+                    'picture': '$baseUrl/oauth-foto.png',
+                  },
+                },
+              }),
+            );
+          await req.response.close();
+          return;
+        }
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('[]');
+          await req.response.close();
+          return;
+        }
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          await req.drain<void>();
+          req.response
+            ..statusCode = 201
+            ..headers.contentType = ContentType.json
+            ..write('[]');
+          await req.response.close();
+          return;
+        }
+        if (req.uri.path == '/oauth-foto.png') {
+          req.response.statusCode = statusFotoExterna;
+          if (statusFotoExterna == 200) {
+            req.response.add(<int>[0x89, 0x50, 0x4E, 0x47, 9, 8, 7]);
+          }
+          await req.response.close();
+          return;
+        }
+        if (req.uri.path == '/api/v1/perfil/midia/avatar.webp' &&
+            req.method == 'PUT') {
+          uploadsR2++;
+          await req.drain<void>();
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'autor_id_publico': 'TonicoNanoId14',
+                'avatar_url':
+                    'https://serving.arestaclimb.com/perfil/TonicoNanoId14/avatar.webp?v=${'b' * 64}',
+                'sha256': 'b' * 64,
+                'tamanho_bytes': cabecalhoWebp.length,
+              }),
+            );
+          await req.response.close();
+          return;
+        }
+        await req.drain<void>();
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{}');
+        await req.response.close();
+      });
+
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() {
+        AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior;
+      });
+      AutenticacaoNuvemService.urlSupabaseAtiva = baseUrl;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            AutenticacaoNuvemService.canalAutenticacaoNativa,
+            (call) async {
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              final rawNonce = args['rawNonce'] as String;
+              final idToken =
+                  AutenticacaoNuvemServiceFake.construirIdTokenOidcComNonce(
+                    provedor: ProvedorOidc.google,
+                    sub: 'sub-1login',
+                    email: 'novo@arestaclimb.com',
+                    nomeCompleto: 'Tonico',
+                    rawNonce: rawNonce,
+                  );
+              return <String, dynamic>{
+                'idToken': idToken,
+                'email': 'novo@arestaclimb.com',
+              };
+            },
+          );
+
+      final servicoImportacao = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+      );
+      final sessao1Login = await servicoImportacao.entrarComProvedorOidc(
+        ProvedorOidc.google,
+      );
+      expect(sessao1Login.avatarUrl, equals('$baseUrl/oauth-foto.png'));
+
+      AutenticacaoNuvemService.urlMidiaPerfilOverride = '$baseUrl/';
+      final resImportado = await servicoImportacao.atualizarPerfilConta(
+        nomeCompleto: 'Tonico',
+        clubeAssociacao: '',
+      );
+      expect(uploadsR2, equals(1));
+      expect(
+        resImportado?.avatarUrl,
+        startsWith('https://serving.arestaclimb.com/perfil/'),
+      );
+
+      // Quando o download externo retorna 404, drena resposta sem quebrar o salvamento do perfil
+      statusFotoExterna = 404;
+      AutenticacaoNuvemService.urlMidiaPerfilOverride = null;
+      await servicoImportacao.entrarComProvedorOidc(ProvedorOidc.google);
+      final resSemFoto = await servicoImportacao.atualizarPerfilConta(
+        nomeCompleto: 'Tonico',
+        clubeAssociacao: '',
+      );
+      expect(resSemFoto?.avatarUrl, isNull);
     });
   });
 }

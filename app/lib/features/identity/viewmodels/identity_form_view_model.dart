@@ -2,8 +2,11 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/contratos/identidade_perfil.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/models/local/identity_record.dart';
 import '../../../core/services/autenticacao_nuvem_service.dart';
@@ -20,7 +23,9 @@ class IdentityFormState {
   final SessaoUsuarioNuvem? sessaoNuvem;
   final String? nomeSugerido;
   final String? clubeSugerido;
-  final bool atualizarNomeNoAresta;
+  final String? avatarUrlSugerida;
+  final Uint8List? novosBytesAvatarWebp;
+  final bool removerAvatar;
 
   IdentityFormState({
     this.isLoading = false,
@@ -29,8 +34,15 @@ class IdentityFormState {
     this.sessaoNuvem,
     this.nomeSugerido,
     this.clubeSugerido,
-    this.atualizarNomeNoAresta = true,
+    this.avatarUrlSugerida,
+    this.novosBytesAvatarWebp,
+    this.removerAvatar = false,
   });
+
+  bool get possuiAvatarPersonalizado =>
+      !removerAvatar &&
+      ((novosBytesAvatarWebp != null && novosBytesAvatarWebp!.isNotEmpty) ||
+          (avatarUrlSugerida != null && avatarUrlSugerida!.trim().isNotEmpty));
 
   IdentityFormState copyWith({
     bool? isLoading,
@@ -39,7 +51,10 @@ class IdentityFormState {
     SessaoUsuarioNuvem? sessaoNuvem,
     String? nomeSugerido,
     String? clubeSugerido,
-    bool? atualizarNomeNoAresta,
+    String? avatarUrlSugerida,
+    Uint8List? novosBytesAvatarWebp,
+    bool? removerAvatar,
+    bool limparAvatar = false,
   }) {
     return IdentityFormState(
       isLoading: isLoading ?? this.isLoading,
@@ -48,8 +63,13 @@ class IdentityFormState {
       sessaoNuvem: sessaoNuvem ?? this.sessaoNuvem,
       nomeSugerido: nomeSugerido ?? this.nomeSugerido,
       clubeSugerido: clubeSugerido ?? this.clubeSugerido,
-      atualizarNomeNoAresta:
-          atualizarNomeNoAresta ?? this.atualizarNomeNoAresta,
+      avatarUrlSugerida: limparAvatar
+          ? null
+          : (avatarUrlSugerida ?? this.avatarUrlSugerida),
+      novosBytesAvatarWebp: limparAvatar
+          ? null
+          : (novosBytesAvatarWebp ?? this.novosBytesAvatarWebp),
+      removerAvatar: removerAvatar ?? this.removerAvatar,
     );
   }
 }
@@ -59,20 +79,30 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
   final CryptoService _cryptoService;
   final AutenticacaoNuvemService _autenticacaoService;
   final RegistroLogger _logger;
+  final Future<Uint8List?> Function() _seletorBytesFoto;
 
   IdentityFormViewModel(
     this._repository,
     this._cryptoService, [
     AutenticacaoNuvemService? autenticacaoService,
     RegistroLogger? logger,
+    Future<Uint8List?> Function()? seletorBytesFoto,
   ])  : _autenticacaoService =
             autenticacaoService ??
             AutenticacaoNuvemService(cryptoService: _cryptoService),
         _logger = logger ?? RegistroLogger.instancia,
+        _seletorBytesFoto = seletorBytesFoto ?? _selecionarFotoGaleriaPadrao,
         super(IdentityFormState());
 
-  /// Carrega uma sessão OIDC já existente e a identidade local persistida quando a tela é aberta,
-  /// reiniciando flags transitórias de submissão anterior (`isSuccess` e `errorMessage`).
+  static Future<Uint8List?> _selecionarFotoGaleriaPadrao() async {
+    final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (arquivo == null) return null;
+    final bytes = await arquivo.readAsBytes();
+    if (bytes.isEmpty) return null;
+    return AutenticacaoNuvemService.converterImagemParaAvatarWebp(bytes);
+  }
+
+  /// Carrega uma sessão OIDC já existente e a identidade local persistida quando a tela é aberta.
   Future<void> carregarSessaoExistente() async {
     final sessao = await _autenticacaoService.obterSessaoAtual();
     final identidadeLocal = await _repository.getCurrentIdentity();
@@ -87,12 +117,34 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
       clubeSugerido: clubeSessao.isNotEmpty
           ? clubeSessao
           : (clubeLocal == 'N/A' ? '' : clubeLocal),
+      avatarUrlSugerida: sessao?.avatarUrl,
     );
   }
 
-  /// Define se a atualização do Nome Completo deve também sincronizar `autor_nome_publico` no Aresta Climb.
-  void definirAtualizarNomeNoAresta(bool valor) {
-    state = state.copyWith(atualizarNomeNoAresta: valor);
+  /// Seleciona uma nova imagem da galeria e converte para `512x512` WebP (`q=80`).
+  Future<void> selecionarFotoAvatar() async {
+    try {
+      final bytes = await _seletorBytesFoto();
+      if (bytes != null && bytes.isNotEmpty) {
+        final webp =
+            await AutenticacaoNuvemService.converterImagemParaAvatarWebp(bytes);
+        state = state.copyWith(
+          novosBytesAvatarWebp: webp,
+          removerAvatar: false,
+          errorMessage: null,
+        );
+      }
+    } catch (e) {
+      _logger.logAviso('Falha ao selecionar ou converter foto de avatar: $e');
+      state = state.copyWith(
+        errorMessage: 'Não foi possível processar a imagem selecionada.',
+      );
+    }
+  }
+
+  /// Remove a foto personalizada atual e adota o avatar padrão do ecossistema Aresta.
+  void usarAvatarPadraoAresta() {
+    state = state.copyWith(limparAvatar: true, removerAvatar: true);
   }
 
   /// Encerra a sessão OIDC atual e retorna o formulário para a Etapa 1 (escolha de conta Google/Apple).
@@ -101,13 +153,11 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     unawaited(
       ServicoTelemetria.instancia.registrarAcaoConfiguracoes('logout_oidc'),
     );
-    state = IdentityFormState(
-      atualizarNomeNoAresta: state.atualizarNomeNoAresta,
-    );
+    state = IdentityFormState();
   }
 
   /// Autentica com Google ou Apple vinculando o `nonce` OpenPubkey da chave
-  /// pública ECDSA local (gerada ou restaurada do cofre do SO) ao `id_token` OIDC.
+  /// pública ECDSA local ao `id_token` OIDC e carregando `public.perfis`.
   Future<void> autenticarComProvedor(
     ProvedorOidc provedor, {
     Locale locale = const Locale('pt'),
@@ -127,6 +177,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
         sessaoNuvem: sessao,
         nomeSugerido: sessao.nomeCompleto,
         clubeSugerido: sessao.clubeAssociacao,
+        avatarUrlSugerida: sessao.avatarUrl,
       );
     } on ExcecaoAutenticacaoCancelada {
       state = state.copyWith(isLoading: false, errorMessage: null);
@@ -162,7 +213,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     }
   }
 
-  /// Salva a identidade local, sincroniza Nome e Clube com a conta autenticada
+  /// Salva a identidade local, sincroniza Nome, Clube e Avatar unificadamente com `public.perfis` / R2
   /// e atualiza o certificado X.509 mantendo o mesmo par de chaves ECDSA.
   Future<void> submitIdentity(
     String nome,
@@ -170,7 +221,8 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     bool exigirAutenticacaoOidc = false,
     Locale locale = const Locale('pt'),
   }) async {
-    if (nome.trim().isEmpty) {
+    final nomeTratado = nome.trim();
+    if (nomeTratado.isEmpty) {
       state = state.copyWith(
         errorMessage: 'Atenção. O nome não pode estar vazio.',
       );
@@ -193,24 +245,28 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     try {
       await _cryptoService.generateAndStoreKeysIfNeeded();
 
-      final nomeLimpo = nome.trim();
-      final clubeLimpo = clube.trim();
+      final nomeTruncado = nomeTratado.length > limiteCaracteresNomePublico
+          ? nomeTratado.substring(0, limiteCaracteresNomePublico)
+          : nomeTratado;
+      final clubeNormalizado = normalizarClubeAssociacao(clube) ?? '';
+
       await _autenticacaoService.atualizarPerfilConta(
-        nomeCompleto: nomeLimpo,
-        clubeAssociacao: clubeLimpo,
-        atualizarNomeNoAresta: state.atualizarNomeNoAresta,
+        nomeCompleto: nomeTruncado,
+        clubeAssociacao: clubeNormalizado,
+        bytesAvatarWebp: state.novosBytesAvatarWebp,
+        removerAvatar: state.removerAvatar,
       );
 
       final identity = IdentityRecord()
         ..id = 1
-        ..nome = nomeLimpo
-        ..clubeAssociacao = clubeLimpo.isEmpty ? 'N/A' : clubeLimpo
+        ..nome = nomeTruncado
+        ..clubeAssociacao = clubeNormalizado.isEmpty ? 'N/A' : clubeNormalizado
         ..dataRegistro = DateTime.now();
 
       await _repository.saveIdentity(identity);
       unawaited(
         ServicoTelemetria.instancia.registrarSalvarIdentidade(
-          possuiClube: clubeLimpo.isNotEmpty,
+          possuiClube: clubeNormalizado.isNotEmpty,
         ),
       );
 

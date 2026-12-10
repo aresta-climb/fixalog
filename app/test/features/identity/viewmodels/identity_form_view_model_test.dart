@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:basic_utils/basic_utils.dart';
+import 'package:flutter/services.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/providers.dart';
@@ -66,27 +67,42 @@ void main() {
       expect(logger.errosRegistrados, isEmpty);
     });
 
-    test('autenticarComProvedor vincula chave ECDSA ao nonce OIDC, pré-preenche Nome/Clube e submitIdentity atualiza X.509 sem regerar chaves', () async {
+    test('autenticarComProvedor vincula chave ECDSA ao nonce OIDC, pré-preenche Nome/Clube/Avatar, suporta foto WebP/avatar padrão e submitIdentity sincroniza public.perfis e X.509 sem regerar chaves', () async {
       final repo = SqliteIdentityRepository(banco);
       final crypto = CryptoServiceFake();
+      final bytesFoto = Uint8List.fromList([
+        0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4,
+      ]);
       final auth = AutenticacaoNuvemServiceFake(
         crypto: crypto,
         nomeRetornadoOidc: 'Renato Ferreira',
         clubeRetornadoOidc: 'FEMERJ',
+        avatarUrlRetornadaOidc: 'https://lh3.googleusercontent.com/renato.jpg',
       );
-      final viewModel = IdentityFormViewModel(repo, crypto, auth);
+      final viewModel = IdentityFormViewModel(
+        repo,
+        crypto,
+        auth,
+        null,
+        () async => bytesFoto,
+      );
 
       await viewModel.autenticarComProvedor(ProvedorOidc.google);
 
       expect(viewModel.state.sessaoNuvem, isNotNull);
       expect(viewModel.state.nomeSugerido, equals('Renato Ferreira'));
       expect(viewModel.state.clubeSugerido, equals('FEMERJ'));
-      expect(viewModel.state.atualizarNomeNoAresta, isTrue);
+      expect(
+        viewModel.state.avatarUrlSugerida,
+        equals('https://lh3.googleusercontent.com/renato.jpg'),
+      );
       final fingerprintOriginal =
           viewModel.state.sessaoNuvem!.fingerprintChavePublica;
 
-      viewModel.definirAtualizarNomeNoAresta(false);
-      expect(viewModel.state.atualizarNomeNoAresta, isFalse);
+      await viewModel.selecionarFotoAvatar();
+      expect(viewModel.state.novosBytesAvatarWebp, equals(bytesFoto));
+      expect(viewModel.state.removerAvatar, isFalse);
 
       await viewModel.submitIdentity(
         'Renato Editado',
@@ -95,12 +111,17 @@ void main() {
       );
 
       expect(viewModel.state.isSuccess, isTrue);
-      expect(auth.ultimoAtualizarNomeNoAresta, isFalse);
       expect(viewModel.state.isLoading, isFalse);
       expect(viewModel.state.errorMessage, isNull);
       expect(await repo.hasIdentity(), isTrue);
       expect((await repo.getCurrentIdentity())?.nome, equals('Renato Editado'));
       expect((await repo.getCurrentIdentity())?.clubeAssociacao, equals('CEC'));
+      expect(
+        auth.perfisAtualizados.last.avatarUrl,
+        startsWith(
+          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp?v=',
+        ),
+      );
 
       expect(
         await crypto.calcularFingerprintChavePublica(),
@@ -111,6 +132,18 @@ void main() {
       );
       expect(x509.tbsCertificate?.subject['2.5.4.3'], equals('Renato Editado'));
       expect(x509.tbsCertificate?.subject['2.5.4.11'], equals('CEC'));
+
+      viewModel.usarAvatarPadraoAresta();
+      expect(viewModel.state.removerAvatar, isTrue);
+      expect(viewModel.state.novosBytesAvatarWebp, isNull);
+      expect(viewModel.state.avatarUrlSugerida, isNull);
+      await viewModel.submitIdentity(
+        'Renato Editado',
+        'Não sou associado',
+        exigirAutenticacaoOidc: true,
+      );
+      expect(auth.perfisAtualizados.last.avatarUrl, isNull);
+      expect((await repo.getCurrentIdentity())?.clubeAssociacao, equals('N/A'));
 
       await viewModel.trocarConta();
       expect(viewModel.state.sessaoNuvem, isNull);
@@ -322,6 +355,68 @@ void main() {
       await auth.entrarComProvedorOidc(ProvedorOidc.google);
       container.invalidate(hasIdentityProvider);
       expect(await container.read(hasIdentityProvider.future), isTrue);
+    });
+
+    test('selecionarFotoAvatar via ImagePicker padrão, tratamento explícito de falha e truncamento de nome > 50 caracteres', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const canalPicker = MethodChannel('plugins.flutter.io/image_picker');
+      final dirTemp = await Directory.systemTemp.createTemp('fixalog_avatar_');
+      addTearDown(() async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(canalPicker, null);
+        if (dirTemp.existsSync()) {
+          await dirTemp.delete(recursive: true);
+        }
+      });
+
+      final webpValido = Uint8List.fromList(<int>[
+        0x52, 0x49, 0x46, 0x46, 0x14, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+        0x08, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+      ]);
+      final arqFoto = File('${dirTemp.path}/avatar_teste.webp');
+      await arqFoto.writeAsBytes(webpValido);
+
+      String? caminhoRetornadoPicker = arqFoto.path;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(canalPicker, (call) async {
+            return caminhoRetornadoPicker;
+          });
+
+      final repo = SqliteIdentityRepository(banco);
+      final crypto = CryptoServiceFake();
+      final auth = AutenticacaoNuvemServiceFake(crypto: crypto);
+      final logger = RegistroLoggerFake();
+      await auth.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final vm = IdentityFormViewModel(repo, crypto, auth, logger);
+      await vm.selecionarFotoAvatar();
+      expect(vm.state.novosBytesAvatarWebp, equals(webpValido));
+
+      // Cancelamento do picker mantém estado intacto
+      caminhoRetornadoPicker = null;
+      await vm.selecionarFotoAvatar();
+      expect(vm.state.novosBytesAvatarWebp, equals(webpValido));
+
+      // Falha explícita do seletor registra aviso e exibe mensagem clara
+      final vmFalhaFoto = IdentityFormViewModel(
+        repo,
+        crypto,
+        auth,
+        logger,
+        () async => throw Exception('Arquivo corrompido'),
+      );
+      await vmFalhaFoto.selecionarFotoAvatar();
+      expect(
+        vmFalhaFoto.state.errorMessage,
+        equals('Não foi possível processar a imagem selecionada.'),
+      );
+      expect(logger.avisosRegistrados, hasLength(1));
+
+      // Truncamento automático de nome acima de 50 caracteres
+      final nomeLongo = 'A' * 65;
+      await vm.submitIdentity(nomeLongo, '');
+      expect((await repo.getCurrentIdentity())?.nome.length, equals(50));
     });
   });
 }

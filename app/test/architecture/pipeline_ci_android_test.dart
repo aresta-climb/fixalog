@@ -187,6 +187,13 @@ void main() {
     test(
       'build_android.yml, build_ios.yml e submit_ios_review.yml devem manter paridade com aresta_app',
       () {
+        expect(
+          workflowContent,
+          contains("java-version: '21'"),
+          reason:
+              'build_android.yml deve usar JDK 21 em paridade com aresta_app para compatibilidade com Android Lint do AGP 9.3+.',
+        );
+        expect(workflowContent.contains("java-version: '17'"), isFalse);
         expect(workflowContent, contains('crashlytics:symbols:upload'));
         expect(workflowContent, contains('1:1025411452942:android:3161d968aec1b093d92c5f'));
         expect(workflowContent, contains('whatsnew-pt-BR'));

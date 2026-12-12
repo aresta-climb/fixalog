@@ -1,7 +1,7 @@
 name: fixalog
 description: "Aplicativo de inventário e vistoria técnica de proteções em vias de escalada."
 publish_to: 'none'
-version: 0.2.11-dev+31
+version: 0.2.11+32
 
 environment:
   sdk: ^3.11.3

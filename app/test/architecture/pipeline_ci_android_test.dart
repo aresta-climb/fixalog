@@ -208,6 +208,15 @@ void main() {
         }
         expect(iosFile.existsSync(), isTrue);
         final iosContent = iosFile.readAsStringSync();
+        expect(
+          iosContent,
+          contains('runs-on: xcode-27'),
+          reason:
+              'Apple ITMS-90725 exige compilação com iOS 27 SDK ou superior (disponível no runner GA xcode-27 do GitHub Actions).',
+        );
+        expect(iosContent.contains('runs-on: macos-latest'), isFalse);
+        expect(iosContent, contains("xcode-version: '^27.0.0'"));
+        expect(iosContent, contains('DTSDKName'));
         expect(iosContent, contains('<key>uploadSymbols</key>'));
         expect(iosContent, contains('upload-symbols'));
         expect(iosContent, contains('6818883254'));

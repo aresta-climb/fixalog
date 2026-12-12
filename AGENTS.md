@@ -1,6 +1,6 @@
 # Princípios de Engenharia Fixalog (`fixalog`)
 
-Para garantir que o nosso código, seja ele escrito por humanos ou por agentes autônomos de IA (como Google Antigravity e OPSX), se mantenha coeso, testável, sustentável e simples, adotamos onze princípios basilares e inegociáveis.
+Para garantir que o nosso código, seja ele escrito por humanos ou por agentes autônomos de IA (como Google Antigravity e OPSX), se mantenha coeso, testável, sustentável e simples, adotamos doze princípios basilares e inegociáveis.
 
 Estes princípios devem guiar toda e qualquer nova implementação, revisão ou refatoração no repositório.
 
@@ -47,21 +47,28 @@ A existência de código ou testes legados no repositório que ainda não sigam 
 - Agentes autônomos e desenvolvedores estão proibidos de imitar antipadrões presentes em arquivos vizinhos (como uso de `mocktail`/`mockito`, *change-detector tests* ou identificadores em inglês).
 - Sempre que tocar em um arquivo ou módulo existente que viole este `AGENTS.md`, você DEVE refatorar o trecho e os testes afetados para que passem a seguir integralmente estes princípios.
 
-## VIII. Operação Offline-First e Integridade Pericial Criptográfica
+## VIII. Fail-Fast, Proibição de Fallbacks Silenciosos e Observabilidade Obrigatória no Sentry
+O código DEVE operar por padrão sob a filosofia **Fail-Fast** (falhar cedo, de forma ruidosa e explícita), realizar **cortes limpos** ao evoluir contratos, schemas e arquiteturas e reportar anomalias ao **Sentry**.
+- **Proibição de Fallbacks Legados por Padrão**: Quando um contrato, schema, formato de arquivo pericial ou fluxo arquitetural for substituído, o caminho antigo DEVE ser integralmente removido na mesma alteração (migrando os dados existentes de uma só vez quando necessário). Por padrão, é proibido manter parâmetros opcionais legados, leitura dupla (*dual-read*) de formatos obsoletos ou ramificações de retrocompatibilidade.
+- **Proibição de Degradação Silenciosa e Engolimento de Erros**: É proibido usar blocos `try/catch` genéricos que engulam exceções (blocos vazios, retorno de valores vazios/padrão mágicos) para mascarar pré-condições violadas ou acoplamento indevido entre módulos. Se uma pré-condição, dependência ou invariante falhar, o sistema DEVE lançar uma exceção clara imediatamente para que a falha seja capturada nos testes, no CI ou no Sentry.
+- **Observabilidade Obrigatória no Sentry**: Toda funcionalidade nova ou refatorada no aplicativo, geradores periciais ou serviços de sincronização/rede DEVE integrar o relator oficial de erros do repositório para reportar imediatamente ao Sentry qualquer comportamento inesperado, falha de integridade/invariante ou anomalia HTTP definitiva (com rastreamento completo de `StackTrace`), sendo proibido esconder falhas apenas em `print`/`debugPrint` ou logs locais. Mesmo quando uma contingência explícita (*escape hatch*) for autorizada, seu acionamento anômalo DEVE ser reportado ao Sentry.
+- **Exceção Explícita (*Escape Hatch*)**: Fallbacks (sejam de compatibilidade ou dentro da lógica de negócios) e degradações graciosas **SÓ** podem ser implementados quando **explicitamente solicitados pelo usuário** para um caso específico. Agentes autônomos jamais devem introduzir fallbacks por iniciativa própria; na dúvida se um cenário exige fallback ou erro explícito, o padrão é falhar explicitamente ou perguntar ao usuário.
+
+## IX. Operação Offline-First e Integridade Pericial Criptográfica
 O Fixalog é uma ferramenta de auditoria técnica e emissão de laudos periciais em ambientes remotos de montanha:
 - **100% Offline-First**: Todas as funcionalidades de coleta, catalogação, compressão de mídia e geração de relatórios devem operar integralmente sem conexão à internet, com persistência local confiável.
 - **Verificabilidade e Cadeia de Custódia**: A geração de pacotes periciais (EPUB 3 com assinatura digital XML-DSig X.509, sumários executivos em PDF e metadados Protobuf/GPS) deve preservar estritamente a integridade criptográfica e o determinismo dos artefatos gerados.
 
-## IX. Responsividade Inegociável da UI e Execução Pesada em Background (Orçamento de Meio Frame)
+## X. Responsividade Inegociável da UI e Execução Pesada em Background (Orçamento de Meio Frame)
 O Isolate principal de interface gráfica (UI Isolate do Flutter) **JAMAIS** deve executar trabalho síncrono que exceda o orçamento de **meio frame (`~8ms` a 60fps / `~4ms` a 120fps)**, mantendo margem folgada abaixo do limite de um frame para garantir fluidez em campo.
 - **Processamento Pericial e de Mídia em Background**: Qualquer operação que possa exceder meio frame — como compressão/transcodificação de fotos e vídeos, cálculo de hashes SHA-256, assinatura criptográfica XML-DSig/X.509, montagem de pacotes ZIP/EPUB 3, renderização de PDFs ou migrações/consultas pesadas em lote — DEVE obrigatoriamente ser executada em background (`Isolate.run`, workers dedicados ou processos nativos assíncronos).
 - **Feedback de Progresso e Cancelamento**: Operações periciais longas devem manter a UI responsiva com indicadores claros de progresso e atualização de estado coalescida no Riverpod.
 
-## X. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
+## XI. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
 - **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou mudanças de contratos sem uma `PEA-NNNN` com `Status: Aprovada` em `aresta_api/peas/`. Caso não exista PEA aprovada, interrompa e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
 - **Via Rápida para Correções**: bugfixes, issues do Sentry/Robô Caótico, otimizações internas e refatorações sem alterar produto dispensam PEA (sendo o OpenSpec técnico opcional), mas exigem TDD e envio via Pull Request (sem `git push` direto na `main`).
 
-## XI. Fronteiras de Repositório e Contratos Canônicos Obrigatórios em `aresta_api`
+## XII. Fronteiras de Repositório e Contratos Canônicos Obrigatórios em `aresta_api`
 - **Confinamento de Infraestrutura de Backend em `aresta_backend`**: É estritamente proibido manter diretórios `supabase/` ou `cloudflare/` (migrations PostgreSQL, Edge Functions, Cloudflare Workers ou regras de sync) em `fixalog` ou em qualquer repositório cliente fora de `aresta_backend`.
 - **Fonte Única de Contratos em `aresta_api`**: Toda comunicação entre processos ou servidores próprios do ecossistema (REST/OpenAPI 3.1 em `aresta_api/openapi/`, esquemas binários `.proto` em `aresta_api/proto/` e schemas SQLite/D1 compartilhados entre processos em `aresta_api/sql/`, ressalvadas tabelas SQLite estritamente internas de estado local do dispositivo) DEVE estar registrada e compilada no submódulo `aresta_api`.
 - **Zero Duplicação Manual de Transporte**: Qualquer nova integração HTTP/REST ou evolução de contrato binário no `fixalog` DEVE consumir exclusivamente as constantes de rotas/servidores e os DTOs/Protobufs gerados em `aresta_api/openapi/generated/dart/` e `aresta_api/proto/generated/dart/`. *(A convergência dos `.proto` legados locais de `app/protos/` ocorrerá sob PEA dedicada do Fixalog).*

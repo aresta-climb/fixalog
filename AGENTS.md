@@ -65,7 +65,7 @@ O Isolate principal de interface gráfica (UI Isolate do Flutter) **JAMAIS** dev
 - **Feedback de Progresso e Cancelamento**: Operações periciais longas devem manter a UI responsiva com indicadores claros de progresso e atualização de estado coalescida no Riverpod.
 
 ## XI. Governança de Propostas de Evolução do Aresta (PEAs) e Pull Requests
-- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou mudanças de contratos sem uma `PEA-NNNN` com `Status: Aprovada` em `aresta_api/peas/`. Caso não exista PEA aprovada, interrompa e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
+- **PEA Aprovada antes de Funcionalidades Novas**: é proibido iniciar mudanças OpenSpec ou código de funcionalidades novas ou mudanças de contratos sem uma `PEA-NNNN` aprovada e integrada na branch `main` em `aresta_api/peas/` (sem campo `Status` de exceção como `Rascunho` ou `Rejeitada`). Caso não exista PEA aprovada, interrompa e conduza `/explorar-pea` (seguido de `/grill-me` e `/propor-pea`).
 - **Via Rápida para Correções**: bugfixes, issues do Sentry/Robô Caótico, otimizações internas e refatorações sem alterar produto dispensam PEA (sendo o OpenSpec técnico opcional), mas exigem TDD e envio via Pull Request (sem `git push` direto na `main`).
 
 ## XII. Fronteiras de Repositório e Contratos Canônicos Obrigatórios em `aresta_api`

@@ -162,9 +162,34 @@ void main() {
 
   group('Paridade dos Documentos Legais Multilíngues', () {
     test(
-      'todos os 7 idiomas possuem termos-de-uso-fixalog.md (com link canônico #privacy-policy) e politica-de-privacidade-fixalog.md',
+      'pt-BR reside na raiz sem pasta pt/ duplicada e os demais 6 idiomas possuem termos, política, âncora (#privacy-policy) e aviso de prevalência pt-BR',
       () {
-        for (final locale in idiomasEsperados) {
+        expect(
+          Directory('legal/repo/public/docs/pt').existsSync(),
+          isFalse,
+          reason:
+              'Pasta duplicada legal/repo/public/docs/pt não deve existir; a raiz é o pt-BR canônico.',
+        );
+
+        final termosRaiz = File('legal/repo/public/docs/termos-de-uso-fixalog.md');
+        final politicaRaiz = File(
+          'legal/repo/public/docs/politica-de-privacidade-fixalog.md',
+        );
+        expect(termosRaiz.existsSync(), isTrue);
+        expect(politicaRaiz.existsSync(), isTrue);
+        expect(termosRaiz.readAsStringSync(), contains('/politica-de-privacidade-fixalog'));
+        expect(politicaRaiz.readAsStringSync().trim(), isNotEmpty);
+
+        const avisosPrevalencia = <String, String>{
+          'en': 'Brazilian Portuguese (pt-BR)',
+          'es': 'portugués de Brasil (pt-BR)',
+          'fr': 'portugais brésilien (pt-BR)',
+          'de': 'brasilianischem Portugiesisch (pt-BR)',
+          'ar': 'البرتغالية البرازيلية (pt-BR)',
+          'ja': 'ブラジルポルトガル語（pt-BR）',
+        };
+
+        for (final locale in idiomasEsperados.where((l) => l != 'pt')) {
           final arqTermos = File(
             'legal/repo/public/docs/$locale/termos-de-uso-fixalog.md',
           );
@@ -187,6 +212,7 @@ void main() {
 
           final conteudoTermos = arqTermos.readAsStringSync().trim();
           final conteudoPolitica = arqPolitica.readAsStringSync().trim();
+          final avisoEsperado = avisosPrevalencia[locale]!;
 
           expect(conteudoTermos, isNotEmpty);
           expect(
@@ -195,7 +221,19 @@ void main() {
             reason:
                 'O arquivo de Termos em "$locale" deve conter o link canônico (#privacy-policy).',
           );
+          expect(
+            conteudoTermos,
+            contains(avisoEsperado),
+            reason:
+                'O arquivo de Termos em "$locale" deve conter aviso de prevalência da versão em pt-BR.',
+          );
           expect(conteudoPolitica, isNotEmpty);
+          expect(
+            conteudoPolitica,
+            contains(avisoEsperado),
+            reason:
+                'A Política de Privacidade em "$locale" deve conter aviso de prevalência da versão em pt-BR.',
+          );
         }
       },
     );

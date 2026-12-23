@@ -128,4 +128,34 @@ void main() {
     final atualizou = await atualizador.verificarEAtualizar();
     expect(atualizou, isTrue);
   });
+
+  test('Atualiza hashes das traducoes sem incrementar kVersaoLegal nem alterar data quando pt-BR nao muda', () async {
+    await Directory('$caminhoDocs/en').create(recursive: true);
+    final termosEn = File('$caminhoDocs/en/termos-de-uso-fixalog.md');
+    final politicaEn = File('$caminhoDocs/en/politica-de-privacidade-fixalog.md');
+    await termosEn.writeAsString('Initial EN terms');
+    await politicaEn.writeAsString('Initial EN privacy');
+
+    final atualizador = AtualizadorVersaoLegal(
+      caminhoRepositorio: diretorioTemporario.path,
+      caminhoArquivoSaida: arquivoSaida,
+    );
+
+    expect(await atualizador.verificarEAtualizar(), isTrue);
+    final inicial = await File(arquivoSaida).readAsString();
+    expect(inicial, contains('const int kVersaoLegal = 1;'));
+    expect(inicial, contains("'en/termos-de-uso-fixalog.md':"));
+    expect(inicial, contains("'en/politica-de-privacidade-fixalog.md':"));
+
+    // Modifica apenas a traducao em ingles
+    await termosEn.writeAsString('Updated EN terms typo fix');
+    expect(await atualizador.verificarEAtualizar(), isTrue);
+
+    final aposTraducao = await File(arquivoSaida).readAsString();
+    expect(aposTraducao, contains('const int kVersaoLegal = 1;'));
+    expect(aposTraducao, isNot(equals(inicial)));
+
+    // Sem novas mudancas, retorna false
+    expect(await atualizador.verificarEAtualizar(), isFalse);
+  });
 }

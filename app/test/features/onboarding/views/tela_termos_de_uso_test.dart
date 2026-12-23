@@ -39,9 +39,9 @@ void main() {
   setUp(() async {
     banco = await BancoDadosLocal.abrirEmMemoria();
     assetsTeste = PacoteAssetsTeste({
-      'legal/repo/public/docs/pt/termos-de-uso-fixalog.md':
-          '# Termos Fixalog\n\nTexto dos termos.\n\n[Privacidade Inline](#privacy-policy)',
-      'legal/repo/public/docs/pt/politica-de-privacidade-fixalog.md':
+      'legal/repo/public/docs/termos-de-uso-fixalog.md':
+          '# Termos Fixalog\n\nTexto dos termos.\n\n[Privacidade Inline](/politica-de-privacidade-fixalog)',
+      'legal/repo/public/docs/politica-de-privacidade-fixalog.md':
           '# Politica Fixalog\n\nConteudo de privacidade.',
       'legal/repo/public/docs/en/termos-de-uso-fixalog.md':
           '# Fixalog Terms EN\n\nEnglish terms text.\n\n[Privacy Policy Link](#privacy-policy)',

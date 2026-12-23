@@ -53,9 +53,13 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
     String nomeArquivo,
   ) async {
     final candidatos = <String>[
-      'legal/repo/public/docs/$codigoIdioma/$nomeArquivo',
-      if (codigoIdioma != 'en') 'legal/repo/public/docs/en/$nomeArquivo',
-      'legal/repo/public/docs/$nomeArquivo',
+      if (codigoIdioma == 'pt' || codigoIdioma.startsWith('pt-'))
+        'legal/repo/public/docs/$nomeArquivo'
+      else ...[
+        'legal/repo/public/docs/$codigoIdioma/$nomeArquivo',
+        if (codigoIdioma != 'en') 'legal/repo/public/docs/en/$nomeArquivo',
+        'legal/repo/public/docs/$nomeArquivo',
+      ],
     ];
     Object? ultimoErro;
     for (final caminho in candidatos) {

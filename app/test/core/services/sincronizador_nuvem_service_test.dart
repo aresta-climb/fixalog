@@ -1090,5 +1090,54 @@ void main() {
         );
       },
     );
+
+    test(
+      'suspende sincronizarPendentes, enviarSubmissao, publicarEAguardarLiberacao e restaurarRelatoriosDaConta durante carência de exclusão',
+      () async {
+        auth.exclusaoAgendadaRetornadaOidc = DateTime.utc(2026, 7, 22, 10);
+        await auth.entrarComProvedorOidc(ProvedorOidc.google);
+
+        final epub = File(p.join(tempDir.path, 'laudo_carencia.epub'));
+        await epub.writeAsBytes(Uint8List.fromList(<int>[1, 2, 3, 4]));
+        final rec = SubmissionRecord()
+          ..idSessao = 'sessao_carencia'
+          ..idProtocolo = 'manutencao_ferragens'
+          ..nomeProtocolo = 'Manutenção'
+          ..tituloExibicao = 'Via Pendente'
+          ..tipoRegistro = SubmissionTipoRegistro.manutencao
+          ..status = SubmissionStatus.gerado
+          ..enviadoNuvem = false
+          ..epubPath = epub.path
+          ..dataInclusao = DateTime.utc(2026, 7, 15);
+        await banco.salvarSubmissao(rec);
+
+        final resPendentes = await sincronizador.sincronizarPendentes();
+        expect(resPendentes.enviados, equals(0));
+        expect(resPendentes.falhas, equals(0));
+
+        expect(await sincronizador.enviarSubmissao(rec), isFalse);
+
+        final progressoPub = await sincronizador.publicarEAguardarLiberacao(
+          idSessao: 'sessao_carencia',
+          epubPath: epub.path,
+        );
+        expect(
+          progressoPub.etapa,
+          equals(EtapaPublicacaoLaudo.rejeitadoOuFalha),
+        );
+        expect(progressoPub.mensagemErro, contains('exclusão'));
+
+        final restaurados = await sincronizador.restaurarRelatoriosDaConta(
+          diretorioBase: tempDir,
+        );
+        expect(restaurados, equals(0));
+        expect(clienteHttp.indicesChunksEnviados, isEmpty);
+        expect(
+          (await banco.obterSubmissaoPorIdSessao('sessao_carencia'))
+              ?.enviadoNuvem,
+          isFalse,
+        );
+      },
+    );
   });
 }

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../features/media/services/media_compressor_service.dart';
 import '../../main.dart';
+import '../services/autenticacao_nuvem_service.dart';
 import '../services/banco_dados_local.dart';
 import '../services/crypto_service.dart';
 import 'configuracao_smoke_ci.dart';
@@ -51,6 +52,7 @@ Future<ResultadoJornadaSmoke> inicializarAplicativoSmokeCi({
   WidgetsFlutterBinding.ensureInitialized();
 
   final config = await ConfiguracaoSmokeCi.exigirDoCanalNativo();
+  AutenticacaoNuvemService.urlSupabaseAtiva = config.uriBase.toString();
   final dir = await provedorDiretorioBase();
   final banco = await provedorBanco(dir.path);
 

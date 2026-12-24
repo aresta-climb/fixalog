@@ -169,5 +169,106 @@ void main() {
       expect(recebido['sucesso'], isTrue);
       expect(recebido['etapas'], contains('identidade_oidc_ecdsa'));
     });
+
+    test('renova access_token e refresh_token quando refresh_token é válido', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+
+      final refreshOk = await enviarJson(
+        servidor!.uriLocalHost.replace(
+          path: '/auth/v1/token',
+          queryParameters: <String, String>{'grant_type': 'refresh_token'},
+        ),
+        corpo: <String, dynamic>{'refresh_token': 'refresh-token-smoke-sessao'},
+      );
+
+      expect(refreshOk.status, equals(200));
+      expect(refreshOk.json['access_token'], isNotEmpty);
+      expect(refreshOk.json['refresh_token'], isNotEmpty);
+    });
+
+    test('rejeita refresh_token inválido com HTTP 400 e error_code refresh_token_not_found', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+
+      final refreshRevogado = await enviarJson(
+        servidor!.uriLocalHost.replace(
+          path: '/auth/v1/token',
+          queryParameters: <String, String>{'grant_type': 'refresh_token'},
+        ),
+        corpo: <String, dynamic>{'refresh_token': 'refresh-revogado'},
+      );
+
+      expect(refreshRevogado.status, equals(400));
+      expect(
+        refreshRevogado.json['error_code'],
+        equals('refresh_token_not_found'),
+      );
+    });
+
+    test('retorna exclusao_agendada_em e idioma_preferido em GET /rest/v1/perfis durante carência', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+      servidor!.configurarEstadoExclusao(
+        exclusaoAgendadaEmIso: '2026-07-22T10:00:00Z',
+      );
+
+      final perfilEmCarencia = await enviarJson(
+        servidor!.uriLocalHost.replace(path: '/rest/v1/perfis'),
+        metodo: 'GET',
+      );
+      final linha = (perfilEmCarencia.json['lista'] as List<dynamic>).first
+          as Map<String, dynamic>;
+
+      expect(linha['exclusao_agendada_em'], equals('2026-07-22T10:00:00Z'));
+      expect(linha['idioma_preferido'], equals('pt'));
+    });
+
+    test('responde HTTP 204 em cancelar_exclusao_minha_conta durante carência ativa', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+      servidor!.configurarEstadoExclusao(
+        exclusaoAgendadaEmIso: '2026-07-22T10:00:00Z',
+      );
+
+      final cancelarOk = await enviarJson(
+        servidor!.uriLocalHost.replace(
+          path: '/rest/v1/rpc/cancelar_exclusao_minha_conta',
+        ),
+        corpo: <String, dynamic>{},
+      );
+
+      expect(cancelarOk.status, equals(204));
+    });
+
+    test('responde HTTP 404 PT404 em cancelar_exclusao_minha_conta e lista vazia em GET perfis após conta excluída', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+      servidor!.configurarEstadoExclusao(contaJaExcluida: true);
+
+      final cancelarPt404 = await enviarJson(
+        servidor!.uriLocalHost.replace(
+          path: '/rest/v1/rpc/cancelar_exclusao_minha_conta',
+        ),
+        corpo: <String, dynamic>{},
+      );
+      final perfilVazio = await enviarJson(
+        servidor!.uriLocalHost.replace(path: '/rest/v1/perfis'),
+        metodo: 'GET',
+      );
+
+      expect(cancelarPt404.status, equals(404));
+      expect(cancelarPt404.json['code'], equals('PT404'));
+      expect(perfilVazio.json['lista'], isEmpty);
+    });
+
+    test('contabiliza chamadas e responde HTTP 204 em POST /auth/v1/logout?scope=local', () async {
+      servidor = await ServidorSmokeCi.iniciar(tokenEsperado: 'tok-abc');
+
+      final logoutResp = await enviarJson(
+        servidor!.uriLocalHost.replace(
+          path: '/auth/v1/logout',
+          queryParameters: <String, String>{'scope': 'local'},
+        ),
+      );
+
+      expect(logoutResp.status, equals(204));
+      expect(servidor!.chamadasLogout, equals(1));
+    });
   });
 }

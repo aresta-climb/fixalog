@@ -22,10 +22,29 @@ import '../../onboarding/views/tela_termos_de_uso.dart';
 /// Assinatura de abertura de URL externa (injetável para testes determinísticos).
 typedef AbridorUrlExternaCallback = Future<bool> Function(Uri uri);
 
-/// Provedor assíncrono da sessão OIDC atual para exibição na [TelaConfiguracoes].
-final sessaoOidcConfigProvider = FutureProvider<SessaoUsuarioNuvem?>((ref) {
+/// Provedor assíncrono da sessão OIDC atual para exibição na [TelaConfiguracoes],
+/// reativo a alterações de autenticação e revogação remota via `sessaoListenable`.
+final sessaoOidcConfigProvider = FutureProvider<SessaoUsuarioNuvem?>((
+  ref,
+) async {
   final auth = ref.watch(autenticacaoNuvemServiceProvider);
-  return auth.obterSessaoAtual();
+  final inicial = await auth.obterSessaoAtual();
+  void aoAlterarSessao() {
+    final atual = auth.sessaoListenable.value;
+    final mudou =
+        atual?.userId != inicial?.userId ||
+        atual?.nomeCompleto != inicial?.nomeCompleto ||
+        atual?.clubeAssociacao != inicial?.clubeAssociacao ||
+        atual?.avatarUrl != inicial?.avatarUrl ||
+        atual?.exclusaoAgendadaEm != inicial?.exclusaoAgendadaEm;
+    if (mudou) {
+      ref.invalidateSelf();
+    }
+  }
+
+  auth.sessaoListenable.addListener(aoAlterarSessao);
+  ref.onDispose(() => auth.sessaoListenable.removeListener(aoAlterarSessao));
+  return inicial;
 });
 
 /// Tela de Configurações e Governança Pericial do Fixalog.

@@ -20,6 +20,7 @@ import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.da
 import 'package:fixalog/features/settings/views/tela_configuracoes.dart';
 
 import '../../../core/services/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/servico_fila_feedback_fake.dart';
 
 void main() {
@@ -217,5 +218,44 @@ void main() {
         );
       },
     );
+
+    test('sessaoOidcConfigProvider invalida automaticamente quando sessaoListenable é revogada', () async {
+      final auth = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+      );
+      await auth.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final container = ProviderContainer(
+        overrides: [
+          autenticacaoNuvemServiceProvider.overrideWithValue(auth),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(sessaoOidcConfigProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      expect(await container.read(sessaoOidcConfigProvider.future), isNotNull);
+
+      // Atualização de perfil na mesma conta também invalida sessaoOidcConfigProvider
+      final atual = auth.sessaoArmazenada!;
+      auth.atualizarSessaoParaTeste(
+        atual.copiarCom(nomeCompleto: 'Nome Atualizado'),
+      );
+      expect(
+        (await container.read(sessaoOidcConfigProvider.future))?.nomeCompleto,
+        equals('Nome Atualizado'),
+      );
+
+      // Atualização sem alteração nos campos relevantes mantém o valor cacheado
+      auth.atualizarSessaoParaTeste(auth.sessaoArmazenada!.copiarCom());
+      expect(
+        (await container.read(sessaoOidcConfigProvider.future))?.nomeCompleto,
+        equals('Nome Atualizado'),
+      );
+
+      await auth.encerrarSessao();
+      expect(await container.read(sessaoOidcConfigProvider.future), isNull);
+    });
   });
 }

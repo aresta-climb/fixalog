@@ -4,12 +4,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
-import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
-import 'package:fixalog/core/services/crypto_service.dart';
 import 'package:fixalog/core/contratos/identidade_perfil.g.dart';
+import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
+import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
+import 'package:fixalog/core/services/crypto_service.dart';
 
 /// Implementação Fake determinística em memória de [AutenticacaoNuvemService]
-/// para testes de autenticação OIDC (Google e Apple), OpenPubkey `nonce`, `public.perfis` e avatares R2.
+/// para testes de autenticação OIDC (Google e Apple), OpenPubkey `nonce`, carência de exclusão
+/// de 7 dias, `public.perfis`, `idioma_preferido` e avatares R2.
 class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
   final CryptoService crypto;
   bool deveFalharLogin;
@@ -24,9 +26,19 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
   String emailRetornadoOidc;
   String userIdRetornadoOidc;
   String? tokenAppCheckRetornado;
+  DateTime? exclusaoAgendadaRetornadaOidc;
   SessaoUsuarioNuvem? sessaoArmazenada;
+  ResultadoCancelamentoExclusao resultadoCancelamentoConfigurado;
+  Future<ResultadoCancelamentoExclusao> Function()? cancelamentoEmVooOverride;
+  Future<SessaoUsuarioNuvem?> Function()? reconciliacaoOverride;
+
+  int chamadasReconciliacao = 0;
+  int chamadasCancelamento = 0;
+  int chamadasEncerrarSessao = 0;
   final List<ProvedorOidc> loginsRealizados = [];
-  final List<({String nome, String clube, String? avatarUrl})> perfisAtualizados = [];
+  final List<({String nome, String clube, String? avatarUrl})>
+      perfisAtualizados = [];
+  final List<({String codigoIdioma, bool explicito})> idiomasSincronizados = [];
 
   AutenticacaoNuvemServiceFake({
     required this.crypto,
@@ -42,8 +54,26 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
     this.emailRetornadoOidc = 'renato@arestaclimb.com',
     this.userIdRetornadoOidc = 'usr_aresta_123',
     this.tokenAppCheckRetornado = 'app_check_token_valido',
+    this.exclusaoAgendadaRetornadaOidc,
     this.sessaoArmazenada,
-  }) : super(cryptoService: crypto);
+    this.resultadoCancelamentoConfigurado =
+        ResultadoCancelamentoExclusao.cancelado,
+    this.cancelamentoEmVooOverride,
+    this.reconciliacaoOverride,
+  }) : super(cryptoService: crypto) {
+    publicarSessaoReativa(sessaoArmazenada);
+  }
+
+  /// Atualiza a sessão em memória e notifica [sessaoListenable] em testes de widget/integração.
+  void atualizarSessaoParaTeste(SessaoUsuarioNuvem? novaSessao) {
+    sessaoArmazenada = novaSessao;
+    publicarSessaoReativa(novaSessao);
+  }
+
+  /// Atualiza [contaJaExcluidaListenable] em memória para testes de conta já purgada.
+  void marcarContaJaExcluidaParaTeste(bool jaExcluida) {
+    publicarContaJaExcluida(jaExcluida);
+  }
 
   /// Constrói exclusivamente para testes um JWT OIDC determinístico contendo
   /// o claim `nonce = sha256(rawNonce)` exigido pelo contrato OpenPubkey.
@@ -77,6 +107,12 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
         )
         .replaceAll('=', '');
     return '$header.$payload.assinatura_oidc_${provedor.valor}';
+  }
+
+  @override
+  Future<SessaoUsuarioNuvem?> carregarSessaoInicial() async {
+    publicarSessaoReativa(sessaoArmazenada);
+    return sessaoArmazenada;
   }
 
   @override
@@ -120,6 +156,7 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
       );
     }
 
+    publicarContaJaExcluida(false);
     sessaoArmazenada = SessaoUsuarioNuvem(
       userId: userIdRetornadoOidc,
       autorIdPublico: autorIdPublicoRetornadoOidc,
@@ -129,9 +166,12 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
       clubeAssociacao: clubeRetornadoOidc,
       avatarUrl: avatarUrlRetornadaOidc,
       jwtSupabase: 'jwt_supabase_$userIdRetornadoOidc',
+      refreshToken: 'refresh_token_$userIdRetornadoOidc',
       atestadoOidcJwt: idToken,
       fingerprintChavePublica: rawNonce,
+      exclusaoAgendadaEm: exclusaoAgendadaRetornadaOidc,
     );
+    publicarSessaoReativa(sessaoArmazenada);
     return sessaoArmazenada!;
   }
 
@@ -143,12 +183,70 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
   }
 
   @override
+  Future<SessaoUsuarioNuvem?> reconciliarSessaoEPerfil({
+    bool forcarRenovacaoToken = false,
+  }) async {
+    chamadasReconciliacao++;
+    if (reconciliacaoOverride != null) {
+      final resultado = await reconciliacaoOverride!();
+      sessaoArmazenada = resultado;
+      publicarSessaoReativa(resultado);
+      return resultado;
+    }
+    publicarSessaoReativa(sessaoArmazenada);
+    return sessaoArmazenada;
+  }
+
+  @override
+  Future<ResultadoCancelamentoExclusao> cancelarExclusaoConta() async {
+    chamadasCancelamento++;
+    final resultado = cancelamentoEmVooOverride != null
+        ? await cancelamentoEmVooOverride!()
+        : resultadoCancelamentoConfigurado;
+
+    if (resultado == ResultadoCancelamentoExclusao.cancelado &&
+        sessaoArmazenada != null) {
+      sessaoArmazenada = sessaoArmazenada!.copiarCom(
+        limparExclusaoAgendadaEm: true,
+      );
+      publicarContaJaExcluida(false);
+      publicarSessaoReativa(sessaoArmazenada);
+    } else if (resultado == ResultadoCancelamentoExclusao.contaJaExcluida) {
+      publicarContaJaExcluida(true);
+    }
+    return resultado;
+  }
+
+  @override
+  Future<void> sincronizarIdiomaPreferido(
+    String codigoIdioma, {
+    required bool possuiPreferenciaExplicitaLocal,
+  }) async {
+    if (sessaoArmazenada == null || sessaoArmazenada!.estaEmCarenciaExclusao) {
+      return;
+    }
+    idiomasSincronizados.add((
+      codigoIdioma: codigoIdioma,
+      explicito: possuiPreferenciaExplicitaLocal,
+    ));
+  }
+
+  @override
   Future<SessaoUsuarioNuvem?> atualizarPerfilConta({
     required String nomeCompleto,
     required String clubeAssociacao,
     Uint8List? bytesAvatarWebp,
     bool removerAvatar = false,
   }) async {
+    if (sessaoArmazenada != null && sessaoArmazenada!.estaEmCarenciaExclusao) {
+      throw const ExcecaoAutenticacaoOidc(
+        'Conta agendada para exclusão.',
+        statusCode: 403,
+        codigoErroServidor: codigoErroContaExclusaoAgendada,
+        contaEmCarencia: true,
+      );
+    }
+
     final nomeLimpo = nomeCompleto.trim();
     final clubeNormalizado = normalizarClubeAssociacao(clubeAssociacao) ?? '';
 
@@ -186,6 +284,7 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
       avatarUrl: avatarResolvido,
       limparAvatarUrl: avatarResolvido == null,
     );
+    publicarSessaoReativa(sessaoArmazenada);
     return sessaoArmazenada;
   }
 
@@ -202,6 +301,9 @@ class AutenticacaoNuvemServiceFake extends AutenticacaoNuvemService {
 
   @override
   Future<void> encerrarSessao() async {
+    chamadasEncerrarSessao++;
     sessaoArmazenada = null;
+    publicarContaJaExcluida(false);
+    publicarSessaoReativa(null);
   }
 }

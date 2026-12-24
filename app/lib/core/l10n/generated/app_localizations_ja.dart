@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -593,4 +594,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get identidadeErroSalvarGenerico => 'ID情報を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'アカウント削除が予約されています';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'あなたの Aresta エコシステムのアカウントは $dataHora以降に完全削除される予定です。';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      '削除予約中は Fixalog へのログイン利用が停止されます。今すぐ削除をキャンセルして通常利用に戻るか、ログアウトできます。ローカルの報告書と ECDSA 暗号鍵はこの端末にそのまま保持されます。';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar => '削除をキャンセルしてアプリに戻る';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'ログアウト';
+
+  @override
+  String get exclusaoAgendadaCancelando => '削除をキャンセル中...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'このアカウントは既に完全削除されており、再有効化できません。この端末で続行するにはログアウトしてください。';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'インターネット接続がありません。アカウント削除をキャンセルするには接続してください。';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'セッションの有効期限が切れたか無効化されました。ログアウトして再ログインしてから削除をキャンセルしてください。';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      '現在削除をキャンセルできませんでした。しばらくしてからもう一度お試しください。';
 }

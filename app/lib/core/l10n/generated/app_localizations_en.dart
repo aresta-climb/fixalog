@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -620,4 +621,42 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'Could not save your identity. Please try again.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'Account scheduled for deletion';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'Your Aresta ecosystem account is scheduled for permanent deletion starting on $dataHora.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'While deletion is scheduled, authenticated access to Fixalog is paused. You can cancel deletion now to restore normal access or sign out — your local reports and ECDSA cryptographic keys remain intact on this device.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar =>
+      'CANCEL DELETION AND RETURN TO APP';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'SIGN OUT';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'CANCELLING DELETION...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'This account has already been permanently deleted and can no longer be reactivated. Sign out to continue on this device.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'No internet connection. Connect to the internet to cancel account deletion.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'Your session expired or was revoked. Sign out and sign in again to cancel deletion.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'Could not cancel deletion right now. Please try again shortly.';
 }

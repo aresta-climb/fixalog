@@ -285,5 +285,22 @@
   "identidadeErroLoginOidc": "تعذر إكمال تسجيل الدخول. يرجى المحاولة مرة أخرى.",
   "identidadeErroSemConexaoOidc": "لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لربط حسابك.",
   "identidadeErroSemContaDispositivoOidc": "لم يتم العثور على حساب Google على هذا الجهاز. أضف حساب Google في إعدادات الجهاز وحاول مرة أخرى.",
-  "identidadeErroSalvarGenerico": "تعذر حفظ الهوية. يرجى المحاولة مرة أخرى."
+  "identidadeErroSalvarGenerico": "تعذر حفظ الهوية. يرجى المحاولة مرة أخرى.",
+  "exclusaoAgendadaTitulo": "الحساب مجدول للحذف",
+  "exclusaoAgendadaSubtitulo": "حسابك في منظومة أريستا مجدول للحذف النهائي بدءاً من {dataHora}.",
+  "@exclusaoAgendadaSubtitulo": {
+    "placeholders": {
+      "dataHora": {
+        "type": "String"
+      }
+    }
+  },
+  "exclusaoAgendadaResumoImpacto": "طالما كان الحذف مجدولاً، يتم إيقاف الوصول المصادق عليه إلى Fixalog. يمكنك إلغاء الحذف الآن لاستعادة الوصول الطبيعي أو تسجيل الخروج — تبقى تقاريرك المحلية ومفاتيح ECDSA التشفيرية سليمة على هذا الجهاز.",
+  "exclusaoAgendadaBotaoCancelar": "إلغاء الحذف والعودة إلى التطبيق",
+  "exclusaoAgendadaBotaoSair": "تسجيل الخروج",
+  "exclusaoAgendadaCancelando": "جارٍ إلغاء الحذف...",
+  "exclusaoAgendadaContaJaExcluida": "تم حذف هذا الحساب نهائياً ولم يعد من الممكن إعادة تفعيله. سجّل الخروج للمتابعة على هذا الجهاز.",
+  "exclusaoAgendadaErroSemConexao": "لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء حذف الحساب.",
+  "exclusaoAgendadaErroSessaoExpirada": "انتهت صلاحية جلستك أو تم إلغاؤها. سجّل الخروج ثم سجّل الدخول مجدداً لإلغاء الحذف.",
+  "exclusaoAgendadaErroGenerico": "تعذر إلغاء الحذف في الوقت الحالي. يرجى المحاولة مرة أخرى بعد قليل."
 }

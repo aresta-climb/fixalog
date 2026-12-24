@@ -161,6 +161,61 @@ void main() {
       expect(container.read(idiomaAtivoProvider), equals(const Locale('ja')));
     });
 
+    test('extrairCodigoPrimarioSuportado extrai prefixo BCP-47 suportado e retorna null para não suportados', () {
+      expect(ResolvedorIdioma.extrairCodigoPrimarioSuportado('pt-BR'), equals('pt'));
+      expect(ResolvedorIdioma.extrairCodigoPrimarioSuportado('es_AR'), equals('es'));
+      expect(ResolvedorIdioma.extrairCodigoPrimarioSuportado('JA'), equals('ja'));
+      expect(ResolvedorIdioma.extrairCodigoPrimarioSuportado('it-IT'), isNull);
+      expect(ResolvedorIdioma.extrairCodigoPrimarioSuportado(null), isNull);
+    });
+
+    test('adotarIdiomaRemoto ignora códigos não suportados pelo Fixalog', () {
+      final container = ProviderContainer(
+        overrides: [
+          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(idiomaAtivoProvider.notifier).adotarIdiomaRemoto('it');
+
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('en')));
+    });
+
+    test('adotarIdiomaRemoto aplica idioma suportado com ou sem subtag BCP-47 sem marcar preferência explícita', () {
+      final container = ProviderContainer(
+        overrides: [
+          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(idiomaAtivoProvider.notifier);
+      notifier.adotarIdiomaRemoto('pt-BR');
+
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('pt')));
+      expect(notifier.possuiPreferenciaExplicita, isFalse);
+
+      notifier.adotarIdiomaRemoto('es-AR');
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('es')));
+      expect(notifier.possuiPreferenciaExplicita, isFalse);
+    });
+
+    test('adotarIdiomaRemoto não sobrescreve preferência explícita manual do usuário', () async {
+      final container = ProviderContainer(
+        overrides: [
+          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(idiomaAtivoProvider.notifier);
+      await notifier.selecionarIdioma('fr');
+      notifier.adotarIdiomaRemoto('de');
+
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('fr')));
+    });
+
     testWidgets(
       'obterLocaleEfetivo e obterTraducoesContexto usam pt em MaterialApp mínimo sem delegates e idiomaAtivoProvider quando há delegates ou preferência',
       (tester) async {

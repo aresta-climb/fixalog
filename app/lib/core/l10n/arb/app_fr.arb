@@ -285,5 +285,22 @@
   "identidadeErroLoginOidc": "Impossible de terminer l'authentification. Veuillez réessayer.",
   "identidadeErroSemConexaoOidc": "Aucune connexion Internet. Connectez-vous pour lier votre compte.",
   "identidadeErroSemContaDispositivoOidc": "Aucun compte Google trouvé sur cet appareil. Ajoutez un compte Google dans les paramètres de l'appareil et réessayez.",
-  "identidadeErroSalvarGenerico": "Impossible d'enregistrer l'identité. Veuillez réessayer."
+  "identidadeErroSalvarGenerico": "Impossible d'enregistrer l'identité. Veuillez réessayer.",
+  "exclusaoAgendadaTitulo": "Compte programmé pour suppression",
+  "exclusaoAgendadaSubtitulo": "Votre compte de l'écosystème Aresta est programmé pour une suppression définitive à partir du {dataHora}.",
+  "@exclusaoAgendadaSubtitulo": {
+    "placeholders": {
+      "dataHora": {
+        "type": "String"
+      }
+    }
+  },
+  "exclusaoAgendadaResumoImpacto": "Tant que la suppression est programmée, l'accès authentifié à Fixalog est suspendu. Vous pouvez annuler la suppression maintenant pour retrouver votre accès ou vous déconnecter — vos rapports locaux et clés cryptographiques ECDSA restent intacts sur cet appareil.",
+  "exclusaoAgendadaBotaoCancelar": "ANNULER LA SUPPRESSION ET REVENIR À L'APP",
+  "exclusaoAgendadaBotaoSair": "SE DÉCONNECTER",
+  "exclusaoAgendadaCancelando": "ANNULATION DE LA SUPPRESSION...",
+  "exclusaoAgendadaContaJaExcluida": "Ce compte a déjà été supprimé définitivement et ne peut plus être réactivé. Déconnectez-vous pour continuer sur cet appareil.",
+  "exclusaoAgendadaErroSemConexao": "Aucune connexion Internet. Connectez-vous pour annuler la suppression du compte.",
+  "exclusaoAgendadaErroSessaoExpirada": "Votre session a expiré ou a été révoquée. Déconnectez-vous et reconnectez-vous pour annuler la suppression.",
+  "exclusaoAgendadaErroGenerico": "Impossible d'annuler la suppression pour le moment. Veuillez réessayer dans un instant."
 }

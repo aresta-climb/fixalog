@@ -639,7 +639,7 @@ class SincronizadorNuvemService {
     }
 
     final sessao = await _autenticacaoService.obterSessaoAtual();
-    if (sessao == null) {
+    if (sessao == null || sessao.estaEmCarenciaExclusao) {
       return const ResultadoSincronizacaoNuvem(
         enviados: 0,
         falhas: 0,
@@ -717,7 +717,7 @@ class SincronizadorNuvemService {
     }
 
     final sessao = await _autenticacaoService.obterSessaoAtual();
-    if (sessao == null) {
+    if (sessao == null || sessao.estaEmCarenciaExclusao) {
       return false;
     }
 
@@ -926,6 +926,18 @@ class SincronizadorNuvemService {
       sessao ??= await _autenticacaoService.entrarComProvedorOidc(
         ProvedorOidc.google,
       );
+      if (sessao.estaEmCarenciaExclusao) {
+        final bloqueadoCarencia = ProgressoPublicacaoLaudo(
+          idSessao: idSessao,
+          etapa: EtapaPublicacaoLaudo.rejeitadoOuFalha,
+          blocosEnviados: 0,
+          totalBlocos: 1,
+          mensagemErro:
+              'Sincronização suspensa enquanto a conta estiver agendada para exclusão.',
+        );
+        _emitirProgresso(bloqueadoCarencia);
+        return bloqueadoCarencia;
+      }
 
       final banco = _banco;
       final registroBanco = banco?.obterSubmissaoPorIdSessaoSync(idSessao);
@@ -1110,7 +1122,7 @@ class SincronizadorNuvemService {
     }
 
     final sessao = await _autenticacaoService.obterSessaoAtual();
-    if (sessao == null) {
+    if (sessao == null || sessao.estaEmCarenciaExclusao) {
       return 0;
     }
 

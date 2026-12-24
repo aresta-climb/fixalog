@@ -418,5 +418,32 @@ void main() {
       await vm.submitIdentity(nomeLongo, '');
       expect((await repo.getCurrentIdentity())?.nome.length, equals(50));
     });
+
+    test('hasIdentityProvider e IdentityFormViewModel reagem automaticamente à revogação remota ou saída do portão', () async {
+      final crypto = CryptoServiceFake();
+      final auth = AutenticacaoNuvemServiceFake(crypto: crypto);
+      final container = ProviderContainer(
+        overrides: [
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          cryptoServiceProvider.overrideWithValue(crypto),
+          autenticacaoNuvemServiceProvider.overrideWithValue(auth),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final subHasIdentity = container.listen(hasIdentityProvider, (_, _) {});
+      addTearDown(subHasIdentity.close);
+
+      final notifier = container.read(identityFormViewModelProvider.notifier);
+      await notifier.autenticarComProvedor(ProvedorOidc.google);
+      await notifier.submitIdentity('Escalador Ativo', 'FEMERJ');
+      expect(container.read(identityFormViewModelProvider).sessaoNuvem, isNotNull);
+      expect(await container.read(hasIdentityProvider.future), isTrue);
+
+      // Simula revogação remota ou clique em "Sair da conta" no portão bloqueante
+      await auth.encerrarSessao();
+      expect(container.read(identityFormViewModelProvider).sessaoNuvem, isNull);
+      expect(await container.read(hasIdentityProvider.future), isFalse);
+    });
   });
 }

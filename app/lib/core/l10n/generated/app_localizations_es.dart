@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -626,4 +627,42 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'No se pudo guardar la identidad. Inténtalo de nuevo.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'Cuenta programada para eliminación';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'Tu cuenta del ecosistema Aresta está programada para eliminación definitiva a partir del $dataHora.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'Mientras la eliminación esté programada, el acceso autenticado a Fixalog permanece suspendido. Puedes cancelar la eliminación ahora para retomar el acceso normal o cerrar sesión — tus informes locales y claves criptográficas ECDSA permanecen intactos en este dispositivo.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar =>
+      'CANCELAR ELIMINACIÓN Y VOLVER A LA APP';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'CERRAR SESIÓN';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'CANCELANDO ELIMINACIÓN...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'Esta cuenta ya fue eliminada definitivamente y no se puede reactivar. Cierra sesión para continuar en este dispositivo.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'Sin conexión a internet. Conéctate para cancelar la eliminación de la cuenta.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'Tu sesión expiró o fue revocada. Cierra sesión e inicia de nuevo para cancelar la eliminación.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes.';
 }

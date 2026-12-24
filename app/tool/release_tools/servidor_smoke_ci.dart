@@ -19,6 +19,22 @@ class ServidorSmokeCi {
 
   String _nomePerfilAtual = 'Mantenedor Smoke CI';
   String _clubePerfilAtual = 'Aresta Climb';
+  String? _exclusaoAgendadaEmIso;
+  String? _idiomaPreferidoAtual = 'pt';
+  bool _contaJaExcluida = false;
+  int _chamadasLogout = 0;
+
+  /// Configura o estado simulado de carência/exclusão para cenários de teste do servidor.
+  void configurarEstadoExclusao({
+    String? exclusaoAgendadaEmIso,
+    bool contaJaExcluida = false,
+  }) {
+    _exclusaoAgendadaEmIso = exclusaoAgendadaEmIso;
+    _contaJaExcluida = contaJaExcluida;
+  }
+
+  /// Total de requisições recebidas em `POST /auth/v1/logout`.
+  int get chamadasLogout => _chamadasLogout;
 
   ServidorSmokeCi._(this._servidor, this.tokenEsperado);
 
@@ -127,7 +143,25 @@ class ServidorSmokeCi {
       }
 
       if (req.method == 'POST' && caminho == '/auth/v1/token') {
+        final grantType = req.uri.queryParameters['grant_type'] ?? 'id_token';
         final corpo = await _lerJsonCorpo(req);
+        if (grantType == 'refresh_token') {
+          final refresh = (corpo['refresh_token'] as String?)?.trim() ?? '';
+          if (refresh.isEmpty || refresh == 'refresh-revogado') {
+            await _responderJson(req.response, 400, <String, dynamic>{
+              'error_code': 'refresh_token_not_found',
+              'msg': 'Refresh Token Not Found',
+            });
+            return;
+          }
+          await _responderJson(req.response, 200, <String, dynamic>{
+            'access_token': 'jwt-supabase-smoke-renovado',
+            'refresh_token': 'refresh-token-smoke-renovado',
+            'token_type': 'bearer',
+            'expires_in': 3600,
+          });
+          return;
+        }
         final idToken = (corpo['id_token'] as String?)?.trim() ?? '';
         final rawNonce = (corpo['nonce'] as String?)?.trim() ?? '';
         final partes = idToken.split('.');
@@ -154,6 +188,7 @@ class ServidorSmokeCi {
 
         await _responderJson(req.response, 200, <String, dynamic>{
           'access_token': 'jwt-supabase-smoke-sessao',
+          'refresh_token': 'refresh-token-smoke-sessao',
           'token_type': 'bearer',
           'expires_in': 3600,
           'user': <String, dynamic>{
@@ -170,14 +205,44 @@ class ServidorSmokeCi {
         return;
       }
 
+      if (req.method == 'POST' && caminho == '/auth/v1/logout') {
+        _chamadasLogout++;
+        await req.drain<void>();
+        req.response.statusCode = 204;
+        await req.response.close();
+        return;
+      }
+
+      if (req.method == 'POST' &&
+          caminho == '/rest/v1/rpc/cancelar_exclusao_minha_conta') {
+        await req.drain<void>();
+        if (_contaJaExcluida) {
+          await _responderJson(req.response, 404, <String, dynamic>{
+            'code': 'PT404',
+            'message': 'Conta já excluída definitivamente.',
+          });
+          return;
+        }
+        _exclusaoAgendadaEmIso = null;
+        req.response.statusCode = 204;
+        await req.response.close();
+        return;
+      }
+
       if (caminho == '/rest/v1/perfis') {
         if (req.method == 'GET') {
+          if (_contaJaExcluida) {
+            await _responderJson(req.response, 200, <dynamic>[]);
+            return;
+          }
           await _responderJson(req.response, 200, <Map<String, dynamic>>[
             <String, dynamic>{
               'user_id': 'usr_smoke_ci',
               'autor_id_publico': 'smkFixalog0001',
               'autor_nome_publico': _nomePerfilAtual,
               'clube_associacao': _clubePerfilAtual,
+              'exclusao_agendada_em': _exclusaoAgendadaEmIso,
+              'idioma_preferido': _idiomaPreferidoAtual,
             },
           ]);
           return;
@@ -185,11 +250,15 @@ class ServidorSmokeCi {
         final corpo = await _lerJsonCorpo(req);
         final novoNome = (corpo['autor_nome_publico'] as String?)?.trim();
         final novoClube = (corpo['clube_associacao'] as String?)?.trim();
+        final novoIdioma = (corpo['idioma_preferido'] as String?)?.trim();
         if (novoNome != null && novoNome.isNotEmpty) {
           _nomePerfilAtual = novoNome;
         }
         if (novoClube != null) {
           _clubePerfilAtual = novoClube;
+        }
+        if (novoIdioma != null && novoIdioma.isNotEmpty) {
+          _idiomaPreferidoAtual = novoIdioma;
         }
         await _responderJson(req.response, 200, <dynamic>[]);
         return;

@@ -92,7 +92,25 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
             AutenticacaoNuvemService(cryptoService: _cryptoService),
         _logger = logger ?? RegistroLogger.instancia,
         _seletorBytesFoto = seletorBytesFoto ?? _selecionarFotoGaleriaPadrao,
-        super(IdentityFormState());
+        super(IdentityFormState()) {
+    _autenticacaoService.sessaoListenable.addListener(_aoAlterarSessaoNuvem);
+  }
+
+  void _aoAlterarSessaoNuvem() {
+    if (!mounted) {
+      return;
+    }
+    if (_autenticacaoService.sessaoListenable.value == null &&
+        state.sessaoNuvem != null) {
+      state = IdentityFormState();
+    }
+  }
+
+  @override
+  void dispose() {
+    _autenticacaoService.sessaoListenable.removeListener(_aoAlterarSessaoNuvem);
+    super.dispose();
+  }
 
   static Future<Uint8List?> _selecionarFotoGaleriaPadrao() async {
     final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery);
@@ -302,11 +320,20 @@ final hasIdentityProvider = FutureProvider<bool>((ref) async {
   final repository = ref.watch(identityRepositoryProvider);
   final autenticacaoService = ref.watch(autenticacaoNuvemServiceProvider);
   final possuiLocal = await repository.hasIdentity();
-  if (!possuiLocal) {
-    return false;
-  }
   final sessaoOidc = await autenticacaoService.obterSessaoAtual();
-  return sessaoOidc != null;
+  final estavaAutenticado = sessaoOidc != null;
+  void aoAlterarSessao() {
+    final autenticadoAgora = autenticacaoService.sessaoListenable.value != null;
+    if (autenticadoAgora != estavaAutenticado) {
+      ref.invalidateSelf();
+    }
+  }
+
+  autenticacaoService.sessaoListenable.addListener(aoAlterarSessao);
+  ref.onDispose(
+    () => autenticacaoService.sessaoListenable.removeListener(aoAlterarSessao),
+  );
+  return possuiLocal && estavaAutenticado;
 });
 
 final currentIdentityProvider = FutureProvider<IdentityRecord?>((ref) async {

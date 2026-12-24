@@ -13,7 +13,11 @@ import 'package:fixalog/main.dart';
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
+import 'package:fixalog/core/models/local/identity_record.dart';
+import 'package:fixalog/core/models/local/submission_record.dart';
+import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
+import 'package:fixalog/core/services/providers.dart';
 import 'package:fixalog/core/services/registro_logger.dart';
 import 'package:fixalog/core/services/servico_app_check.dart';
 import 'package:fixalog/core/services/servico_configuracao_remota.dart';
@@ -21,8 +25,11 @@ import 'package:fixalog/core/services/servico_telemetria.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
+import 'package:fixalog/features/identity/views/tela_conta_exclusao_agendada.dart';
 import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 
+import 'core/services/autenticacao_nuvem_service_fake.dart';
+import 'fakes/crypto_service_fake.dart';
 import 'fakes/registro_logger_fake.dart';
 
 void main() {
@@ -349,6 +356,84 @@ void main() {
         );
         expect(eventoProcessado?.tags?['origem'], equals('teste'));
         expect(eventoProcessado?.tags?['robo_loja'], equals('true'));
+      },
+    );
+
+    testWidgets(
+      'FixalogApp exibe portão bloqueante quando conta está em carência e sair preserva laudos SQLite e chaves ECDSA retornando ao onboarding',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        late BancoDadosLocal banco;
+        final crypto = CryptoServiceFake();
+        await tester.runAsync(() async {
+          banco = await BancoDadosLocal.abrirEmMemoria();
+          await banco.salvarConfiguracao(
+            AppConfigRecord(id: 1, acceptedTermsVersion: kVersaoLegal),
+          );
+          await banco.salvarIdentidade(
+            IdentityRecord()
+              ..id = 1
+              ..nome = 'Renato'
+              ..clubeAssociacao = 'FEMERJ'
+              ..dataRegistro = DateTime.utc(2026, 7, 1),
+          );
+          await banco.salvarSubmissao(
+            SubmissionRecord()
+              ..idSessao = 'laudo_preservado_1'
+              ..idProtocolo = 'manutencao_ferragens'
+              ..nomeProtocolo = 'Manutenção'
+              ..tituloExibicao = 'Via Preservada'
+              ..status = SubmissionStatus.emProgresso
+              ..dataInclusao = DateTime.utc(2026, 7, 1),
+          );
+          await crypto.generateAndStoreKeysIfNeeded();
+        });
+        addTearDown(() async {
+          await tester.runAsync(() async => banco.fechar());
+        });
+
+        final authFake = AutenticacaoNuvemServiceFake(
+          crypto: crypto,
+          exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+        );
+        await tester.runAsync(() async {
+          await authFake.entrarComProvedorOidc(ProvedorOidc.google);
+        });
+        final chaveAntes = await tester.runAsync(
+          () => crypto.getPublicKeyPem(),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              bancoDadosLocalProvider.overrideWithValue(banco),
+              cryptoServiceProvider.overrideWithValue(crypto),
+              autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
+            ],
+            child: const FixalogApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TelaContaExclusaoAgendada), findsOneWidget);
+
+        final botaoSair = find.byKey(const Key('botao_sair_conta_carencia'));
+        await tester.ensureVisible(botaoSair);
+        await tester.tap(botaoSair);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TelaContaExclusaoAgendada), findsNothing);
+        expect(find.byType(IdentitySetupScreen), findsOneWidget);
+        final laudos = await tester.runAsync(() => banco.listarSubmissoes());
+        expect(laudos, hasLength(1));
+        expect(laudos!.single.idSessao, equals('laudo_preservado_1'));
+        expect(
+          await tester.runAsync(() => crypto.getPublicKeyPem()),
+          equals(chaveAntes),
+        );
       },
     );
   });

@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -622,4 +623,42 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'Não foi possível salvar a identidade. Tente novamente.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'Conta agendada para exclusão';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'Sua conta do ecossistema Aresta está agendada para exclusão definitiva a partir de $dataHora.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'Enquanto o agendamento estiver ativo, o uso autenticado no Fixalog fica suspenso. Você pode cancelar a exclusão agora para retomar o acesso normal ou sair da conta — seus laudos locais e chaves criptográficas ECDSA permanecem intactos neste aparelho.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar =>
+      'CANCELAR EXCLUSÃO E VOLTAR AO APP';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'SAIR DA CONTA';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'CANCELANDO EXCLUSÃO...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'Esta conta já foi excluída definitivamente e não pode mais ser reativada. Saia da conta para continuar no dispositivo.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'Sem conexão com a internet. Conecte-se para cancelar a exclusão da conta.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'Sua sessão expirou ou foi revogada. Saia e entre novamente para tentar cancelar a exclusão.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'Não foi possível cancelar a exclusão no momento. Tente novamente em instantes.';
 }

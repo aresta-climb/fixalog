@@ -285,5 +285,22 @@
   "identidadeErroLoginOidc": "No se pudo completar la autenticación. Inténtalo de nuevo.",
   "identidadeErroSemConexaoOidc": "Sin conexión a internet. Conéctate para vincular tu cuenta.",
   "identidadeErroSemContaDispositivoOidc": "No se encontró ninguna cuenta de Google en este dispositivo. Añade una cuenta de Google en los ajustes del dispositivo e inténtalo de nuevo.",
-  "identidadeErroSalvarGenerico": "No se pudo guardar la identidad. Inténtalo de nuevo."
+  "identidadeErroSalvarGenerico": "No se pudo guardar la identidad. Inténtalo de nuevo.",
+  "exclusaoAgendadaTitulo": "Cuenta programada para eliminación",
+  "exclusaoAgendadaSubtitulo": "Tu cuenta del ecosistema Aresta está programada para eliminación definitiva a partir del {dataHora}.",
+  "@exclusaoAgendadaSubtitulo": {
+    "placeholders": {
+      "dataHora": {
+        "type": "String"
+      }
+    }
+  },
+  "exclusaoAgendadaResumoImpacto": "Mientras la eliminación esté programada, el acceso autenticado a Fixalog permanece suspendido. Puedes cancelar la eliminación ahora para retomar el acceso normal o cerrar sesión — tus informes locales y claves criptográficas ECDSA permanecen intactos en este dispositivo.",
+  "exclusaoAgendadaBotaoCancelar": "CANCELAR ELIMINACIÓN Y VOLVER A LA APP",
+  "exclusaoAgendadaBotaoSair": "CERRAR SESIÓN",
+  "exclusaoAgendadaCancelando": "CANCELANDO ELIMINACIÓN...",
+  "exclusaoAgendadaContaJaExcluida": "Esta cuenta ya fue eliminada definitivamente y no se puede reactivar. Cierra sesión para continuar en este dispositivo.",
+  "exclusaoAgendadaErroSemConexao": "Sin conexión a internet. Conéctate para cancelar la eliminación de la cuenta.",
+  "exclusaoAgendadaErroSessaoExpirada": "Tu sesión expiró o fue revocada. Cierra sesión e inicia de nuevo para cancelar la eliminación.",
+  "exclusaoAgendadaErroGenerico": "No se pudo cancelar la eliminación en este momento. Inténtalo de nuevo en unos instantes."
 }

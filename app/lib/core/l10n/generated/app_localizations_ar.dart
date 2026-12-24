@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -620,4 +621,41 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'تعذر حفظ الهوية. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'الحساب مجدول للحذف';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'حسابك في منظومة أريستا مجدول للحذف النهائي بدءاً من $dataHora.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'طالما كان الحذف مجدولاً، يتم إيقاف الوصول المصادق عليه إلى Fixalog. يمكنك إلغاء الحذف الآن لاستعادة الوصول الطبيعي أو تسجيل الخروج — تبقى تقاريرك المحلية ومفاتيح ECDSA التشفيرية سليمة على هذا الجهاز.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar => 'إلغاء الحذف والعودة إلى التطبيق';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'تسجيل الخروج';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'جارٍ إلغاء الحذف...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'تم حذف هذا الحساب نهائياً ولم يعد من الممكن إعادة تفعيله. سجّل الخروج للمتابعة على هذا الجهاز.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'لا يوجد اتصال بالإنترنت. اتصل بالإنترنت لإلغاء حذف الحساب.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'انتهت صلاحية جلستك أو تم إلغاؤها. سجّل الخروج ثم سجّل الدخول مجدداً لإلغاء الحذف.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'تعذر إلغاء الحذف في الوقت الحالي. يرجى المحاولة مرة أخرى بعد قليل.';
 }

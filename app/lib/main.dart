@@ -26,6 +26,7 @@ import 'core/services/registro_logger.dart';
 import 'core/services/servico_app_check.dart';
 import 'core/services/servico_configuracao_remota.dart';
 import 'core/services/servico_telemetria.dart';
+import 'core/widgets/portao_conta_exclusao_agendada.dart';
 
 /// DSN do projeto `fixalog` no Sentry (pode ser sobrescrito via `--dart-define=SENTRY_DSN=...`).
 const String kSentryDsn = String.fromEnvironment(
@@ -175,11 +176,18 @@ void main() async {
   );
 }
 
-class FixalogApp extends ConsumerWidget {
+class FixalogApp extends ConsumerStatefulWidget {
   const FixalogApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FixalogApp> createState() => _FixalogAppState();
+}
+
+class _FixalogAppState extends ConsumerState<FixalogApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
     final localeAtivo = ref.watch(idiomaAtivoProvider);
 
     return BetterFeedback(
@@ -194,6 +202,7 @@ class FixalogApp extends ConsumerWidget {
         dragHandleColor: Colors.white54,
       ),
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'Fixalog',
         themeMode: ThemeMode.dark,
         locale: localeAtivo,
@@ -263,14 +272,16 @@ class FixalogApp extends ConsumerWidget {
             contentPadding: EdgeInsets.symmetric(vertical: 20, horizontal: 16),
           ),
         ),
-        home: const _StartupRouter(),
+        home: _StartupRouter(navigatorKey: _navigatorKey),
       ),
     );
   }
 }
 
 class _StartupRouter extends ConsumerStatefulWidget {
-  const _StartupRouter();
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  const _StartupRouter({required this.navigatorKey});
 
   @override
   ConsumerState<_StartupRouter> createState() => _StartupRouterState();
@@ -295,22 +306,25 @@ class _StartupRouterState extends ConsumerState<_StartupRouter> {
 
     final hasIdentityAsync = ref.watch(hasIdentityProvider);
 
-    return hasIdentityAsync.when(
-      data: (hasIdentity) {
-        if (hasIdentity) {
-          return const HomeScreen();
-        } else {
-          return const IdentitySetupScreen();
-        }
-      },
-      loading: () => const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
+    return PortaoContaExclusaoAgendada(
+      navigatorKey: widget.navigatorKey,
+      child: hasIdentityAsync.when(
+        data: (hasIdentity) {
+          if (hasIdentity) {
+            return const HomeScreen();
+          } else {
+            return const IdentitySetupScreen();
+          }
+        },
+        loading: () => const Scaffold(
+          body: Center(
+            child: CircularProgressIndicator(),
+          ),
         ),
-      ),
-      error: (e, st) => Scaffold(
-        body: Center(
-          child: Text('Erro fatal ao ler banco: $e'),
+        error: (e, st) => Scaffold(
+          body: Center(
+            child: Text('Erro fatal ao ler banco: $e'),
+          ),
         ),
       ),
     );

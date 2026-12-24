@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:basic_utils/basic_utils.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
+import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
 import 'package:fixalog/core/services/crypto_service.dart';
+import 'package:fixalog/core/services/providers.dart';
+import 'package:fixalog/core/services/registro_logger.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../fakes/crypto_service_fake.dart';
+import '../../fakes/registro_logger_fake.dart';
 import 'autenticacao_nuvem_service_fake.dart';
 
 void main() {
@@ -437,6 +445,11 @@ void main() {
 
       await service.entrarComProvedorOidc(ProvedorOidc.google);
       expect(await service.obterSessaoAtual(), isNotNull);
+      AutenticacaoNuvemService.urlSupabaseAtiva = 'http://127.0.0.1:1';
+      addTearDown(() {
+        AutenticacaoNuvemService.urlSupabaseAtiva =
+            AutenticacaoNuvemService.urlSupabasePadrao;
+      });
       await service.encerrarSessao();
       expect(await service.obterSessaoAtual(), isNull);
 
@@ -905,6 +918,1692 @@ void main() {
         clubeAssociacao: '',
       );
       expect(resSemFoto?.avatarUrl, isNull);
+    });
+  });
+
+  group('AutenticacaoNuvemService — PEA-0036 carência, reconciliação, cancelamento e idioma', () {
+    test('SessaoUsuarioNuvem.deMapa persiste refresh_token e exclusao_agendada_em UTC e rejeita timestamp inválido', () {
+      final original = SessaoUsuarioNuvem(
+        userId: 'usr-carencia',
+        autorIdPublico: 'aB12cD34eF56gH',
+        email: 'c@arestaclimb.com',
+        provedor: ProvedorOidc.google,
+        nomeCompleto: 'Renato',
+        clubeAssociacao: 'FEMERJ',
+        jwtSupabase: 'jwt-1',
+        refreshToken: 'rt-1',
+        atestadoOidcJwt: 'oidc-1',
+        fingerprintChavePublica: 'fp-1',
+        exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+      );
+      final restaurada = SessaoUsuarioNuvem.deMapa(original.paraMapa());
+      expect(restaurada.estaEmCarenciaExclusao, isTrue);
+      expect(restaurada.refreshToken, equals('rt-1'));
+      expect(restaurada.exclusaoAgendadaEm, equals(DateTime.utc(2026, 7, 22, 10)));
+
+      expect(
+        () => SessaoUsuarioNuvem.deMapa(<String, dynamic>{
+          ...original.paraMapa(),
+          'exclusao_agendada_em': '2026-07-22T10:00:00',
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => SessaoUsuarioNuvem.deMapa(<String, dynamic>{
+          ...original.paraMapa(),
+          'exclusao_agendada_em': 12345,
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('trocarIdTokenNoSupabase falha fechado quando GET /rest/v1/perfis retorna HTTP 500', () async {
+      final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => servidor.close(force: true));
+      servidor.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'jwt-ok',
+                'refresh_token': 'rt-ok',
+                'user': <String, dynamic>{'id': 'usr-500', 'email': 'a@b.com'},
+              }),
+            );
+        } else {
+          req.response
+            ..statusCode = 500
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode(<String, dynamic>{'code': 'XX000'}));
+        }
+        await req.response.close();
+      });
+
+      await expectLater(
+        AutenticacaoNuvemService.trocarIdTokenNoSupabase(
+          provedor: ProvedorOidc.google,
+          idToken: 'a.b.c',
+          rawNonce: 'nonce',
+          urlSupabase: 'http://127.0.0.1:${servidor.port}',
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>().having((e) => e.statusCode, 'statusCode', 500),
+        ),
+      );
+    });
+
+    test('reconciliarSessaoEPerfil coalescida renova JWT em 401 e atualiza exclusaoAgendadaEm', () async {
+      final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() async {
+        AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior;
+        await servidor.close(force: true);
+      });
+      AutenticacaoNuvemService.urlSupabaseAtiva = 'http://127.0.0.1:${servidor.port}';
+
+      var chamadasGetPerfis = 0;
+      var chamadasRefresh = 0;
+      servidor.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token' &&
+            req.uri.queryParameters['grant_type'] == 'refresh_token') {
+          chamadasRefresh++;
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'jwt-renovado',
+                'refresh_token': 'rt-renovado',
+              }),
+            );
+          await req.response.close();
+          return;
+        }
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          chamadasGetPerfis++;
+          final authHeader = req.headers.value('authorization');
+          if (authHeader == 'Bearer jwt-expirado') {
+            req.response
+              ..statusCode = 401
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode(<String, dynamic>{'code': 'PGRST301'}));
+            await req.response.close();
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato Atualizado',
+                  'clube_associacao': 'CEC',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': '2026-07-22T10:00:00Z',
+                  'idioma_preferido': 'pt',
+                },
+              ]),
+            );
+          await req.response.close();
+          return;
+        }
+        req.response.statusCode = 204;
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: (provedor, rawNonce) async {
+          final idToken = AutenticacaoNuvemServiceFake.construirIdTokenOidcComNonce(
+            provedor: provedor,
+            sub: 'sub-1',
+            email: 'r@a.com',
+            nomeCompleto: 'Renato',
+            rawNonce: rawNonce,
+          );
+          return CredencialOidcBruta(
+            userId: 'usr-1',
+            autorIdPublico: 'aB12cD34eF56gH',
+            email: 'r@a.com',
+            provedor: provedor,
+            nomeCompleto: 'Renato',
+            jwtSupabase: 'jwt-expirado',
+            refreshToken: 'rt-inicial',
+            idTokenOidc: idToken,
+          );
+        },
+      );
+
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final resultados = await Future.wait([
+        service.reconciliarSessaoEPerfil(),
+        service.reconciliarSessaoEPerfil(),
+      ]);
+
+      expect(chamadasRefresh, equals(1));
+      expect(chamadasGetPerfis, equals(2));
+      expect(resultados[0]?.estaEmCarenciaExclusao, isTrue);
+      expect(resultados[0]?.jwtSupabase, equals('jwt-renovado'));
+      expect(resultados[1]?.jwtSupabase, equals('jwt-renovado'));
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('reconciliarSessaoEPerfil limpa apenas a sessão local com logAviso (sem Sentry) em revogação remota', () async {
+      final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() async {
+        AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior;
+        await servidor.close(force: true);
+      });
+      AutenticacaoNuvemService.urlSupabaseAtiva = 'http://127.0.0.1:${servidor.port}';
+
+      servidor.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 400
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'error_code': 'refresh_token_not_found',
+              }),
+            );
+        } else {
+          req.response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode(<String, dynamic>{'code': 'PGRST301'}));
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: (provedor, rawNonce) async {
+          final idToken = AutenticacaoNuvemServiceFake.construirIdTokenOidcComNonce(
+            provedor: provedor,
+            sub: 'sub-rev',
+            email: 'rev@a.com',
+            nomeCompleto: 'Renato',
+            rawNonce: rawNonce,
+          );
+          return CredencialOidcBruta(
+            userId: 'usr-rev',
+            autorIdPublico: 'aB12cD34eF56gH',
+            email: 'rev@a.com',
+            provedor: provedor,
+            nomeCompleto: 'Renato',
+            jwtSupabase: 'jwt-rev',
+            refreshToken: 'rt-rev',
+            idTokenOidc: idToken,
+          );
+        },
+      );
+
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final chaveAntes = await cryptoService.getPublicKeyPem();
+
+      final resultado = await service.reconciliarSessaoEPerfil(
+        forcarRenovacaoToken: true,
+      );
+
+      expect(resultado, isNull);
+      expect(service.sessaoListenable.value, isNull);
+      expect(await service.obterSessaoAtual(), isNull);
+      expect(await cryptoService.getPublicKeyPem(), equals(chaveAntes));
+      expect(logger.avisosRegistrados, isNotEmpty);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    Future<HttpServer> iniciarServidorSupabaseLocal(
+      Future<void> Function(HttpRequest req) handler,
+    ) async {
+      final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() async {
+        AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior;
+        await servidor.close(force: true);
+      });
+      AutenticacaoNuvemService.urlSupabaseAtiva =
+          'http://127.0.0.1:${servidor.port}';
+      servidor.listen((req) async {
+        await handler(req);
+      });
+      return servidor;
+    }
+
+    Future<CredencialOidcBruta> Function(ProvedorOidc, String)
+    criarAutenticadorCom({
+      String userId = 'usr-1',
+      String nomeCompleto = 'Renato',
+      String jwtSupabase = 'jwt-1',
+      String? refreshToken = 'rt-1',
+      DateTime? exclusaoAgendadaEm,
+      bool perfilExisteNoServidor = false,
+      String? idiomaPreferido,
+    }) {
+      return (provedor, rawNonce) async {
+        final idToken = AutenticacaoNuvemServiceFake.construirIdTokenOidcComNonce(
+          provedor: provedor,
+          sub: 'sub-$userId',
+          email: '$userId@a.com',
+          nomeCompleto: nomeCompleto,
+          rawNonce: rawNonce,
+        );
+        return CredencialOidcBruta(
+          userId: userId,
+          autorIdPublico: 'aB12cD34eF56gH',
+          email: '$userId@a.com',
+          provedor: provedor,
+          nomeCompleto: nomeCompleto,
+          jwtSupabase: jwtSupabase,
+          refreshToken: refreshToken,
+          idTokenOidc: idToken,
+          exclusaoAgendadaEm: exclusaoAgendadaEm,
+          perfilExisteNoServidor: perfilExisteNoServidor,
+          idiomaPreferido: idiomaPreferido,
+        );
+      };
+    }
+
+    test('reconciliarSessaoEPerfil não marca contaJaExcluida em GET [] fora de carência (onboarding)', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[]');
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: criarAutenticadorCom(userId: 'usr-empty'),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.reconciliarSessaoEPerfil();
+
+      expect(service.contaJaExcluidaListenable.value, isFalse);
+    });
+
+    test('reconciliarSessaoEPerfil marca contaJaExcluida em GET [] durante carência mantendo o portão', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[]');
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: criarAutenticadorCom(
+          userId: 'usr-empty',
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.reconciliarSessaoEPerfil();
+
+      expect(service.contaJaExcluidaListenable.value, isTrue);
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+    });
+
+    test('cancelarExclusaoConta renova token em 401, refaz RPC com 204 e desbloqueia a conta', () async {
+      var tentativasRpc = 0;
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'jwt-novo',
+                'refresh_token': 'rt-novo',
+              }),
+            );
+        } else if (req.uri.path == '/rest/v1/rpc/cancelar_exclusao_minha_conta') {
+          tentativasRpc++;
+          if (tentativasRpc == 1) {
+            req.response
+              ..statusCode = 401
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode(<String, dynamic>{'code': 'PGRST301'}));
+          } else {
+            req.response.statusCode = 204;
+          }
+        } else {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('[]');
+        }
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        provedorIdiomaLocal: () => (codigoIdioma: 'pt', explicito: true),
+        autenticadorOidc: criarAutenticadorCom(
+          userId: 'usr-A',
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.cancelado));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isFalse);
+      expect(service.sessaoListenable.value?.jwtSupabase, equals('jwt-novo'));
+      expect(service.sessaoListenable.value?.refreshToken, equals('rt-novo'));
+    });
+
+    test('cancelarExclusaoConta persiste imediatamente refresh_token rotacionado mesmo quando retry RPC falha com 503', () async {
+      var tentativasRpc = 0;
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"access_token":"jwt-rot","refresh_token":"rt-rot"}');
+        } else if (req.uri.path == '/rest/v1/rpc/cancelar_exclusao_minha_conta') {
+          tentativasRpc++;
+          req.response
+            ..statusCode = tentativasRpc == 1 ? 401 : 503
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"ERR"}');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.semConexao));
+      expect(service.sessaoListenable.value?.jwtSupabase, equals('jwt-rot'));
+      expect(service.sessaoListenable.value?.refreshToken, equals('rt-rot'));
+      expect((await service.obterSessaoAtual())?.refreshToken, equals('rt-rot'));
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta ativa contaJaExcluida sem Sentry quando servidor responde PT404', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 404
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(<String, dynamic>{'code': 'PT404'}));
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.contaJaExcluida));
+      expect(service.contaJaExcluidaListenable.value, isTrue);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta retorna erroTecnico e registra erro no Sentry em PGRST202', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 404
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode(<String, dynamic>{'code': 'PGRST202'}));
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.erroTecnico));
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('cancelarExclusaoConta descarta 204 tardio da Conta A após troca para Conta B preservando carência da Conta B', () async {
+      final travaRpc = Completer<void>();
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/rpc/cancelar_exclusao_minha_conta') {
+          await travaRpc.future;
+          req.response.statusCode = 204;
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      var userIdAtual = 'usr-A';
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: (provedor, rawNonce) => criarAutenticadorCom(
+          userId: userIdAtual,
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        )(provedor, rawNonce),
+      );
+
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final futuroCancelamentoA = service.cancelarExclusaoConta();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await service.encerrarSessao();
+      userIdAtual = 'usr-B';
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      travaRpc.complete();
+      await futuroCancelamentoA;
+
+      expect(service.sessaoListenable.value?.userId, equals('usr-B'));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+    });
+
+    test('sincronizarIdiomaPreferido preserva idioma remoto não suportado (it) sem preferência explícita local', () async {
+      final upsertsRecebidos = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Nome Fresco Servidor',
+                  'clube_associacao': 'FEMESP',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': 'it',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upsertsRecebidos.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final adotados = <String>[];
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        aoAdotarIdiomaRemoto: (codigo) async => adotados.add(codigo),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'en',
+        possuiPreferenciaExplicitaLocal: false,
+      );
+
+      expect(upsertsRecebidos, isEmpty);
+      expect(adotados, isEmpty);
+    });
+
+    test('sincronizarIdiomaPreferido adota subtag regional BCP-47 suportada (pt-BR) sem sobrescrever servidor', () async {
+      final upsertsRecebidos = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'clube_associacao': 'FEMESP',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': 'pt-BR',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upsertsRecebidos.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final adotados = <String>[];
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        aoAdotarIdiomaRemoto: (codigo) async => adotados.add(codigo),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'en',
+        possuiPreferenciaExplicitaLocal: false,
+      );
+
+      expect(upsertsRecebidos, isEmpty);
+      expect(adotados, equals(<String>['pt-BR']));
+    });
+
+    test('sincronizarIdiomaPreferido escreve seleção explícita preservando nome e clube frescos do servidor', () async {
+      final upsertsRecebidos = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Nome Fresco Servidor',
+                  'clube_associacao': 'FEMESP',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': 'es',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upsertsRecebidos.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'de',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+
+      expect(upsertsRecebidos, hasLength(1));
+      expect(upsertsRecebidos.single['idioma_preferido'], equals('de'));
+      expect(
+        upsertsRecebidos.single['autor_nome_publico'],
+        equals('Nome Fresco Servidor'),
+      );
+      expect(upsertsRecebidos.single['clube_associacao'], equals('FEMESP'));
+    });
+
+    test('sincronizarIdiomaPreferido aborta upsert e ativa portão ao detectar carência na leitura fresca', () async {
+      final upsertsRecebidos = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'clube_associacao': 'FEMESP',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': '2026-07-22T10:00:00Z',
+                  'idioma_preferido': 'es',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upsertsRecebidos.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response.statusCode = 201;
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'ja',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+
+      expect(upsertsRecebidos, isEmpty);
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+    });
+
+    test('sincronizarIdiomaPreferido persiste refresh_token rotacionado após 401 mesmo sem alterar servidor', () async {
+      var getCount = 0;
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"access_token":"jwt-rot-lang","refresh_token":"rt-rot-lang"}');
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          getCount++;
+          if (getCount == 1) {
+            req.response
+              ..statusCode = 401
+              ..write('{"code":"PGRST301"}');
+          } else {
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(
+                jsonEncode(<Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'autor_id_publico': 'aB12cD34eF56gH',
+                    'autor_nome_publico': 'Renato',
+                    'exclusao_agendada_em': null,
+                    'idioma_preferido': 'fr',
+                  },
+                ]),
+              );
+          }
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          jwtSupabase: 'jwt-antigo',
+          refreshToken: 'rt-antigo',
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'fr',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+
+      expect(service.sessaoListenable.value?.jwtSupabase, equals('jwt-rot-lang'));
+      expect(service.sessaoListenable.value?.refreshToken, equals('rt-rot-lang'));
+      expect(
+        (await service.obterSessaoAtual())?.refreshToken,
+        equals('rt-rot-lang'),
+      );
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('sincronizarIdiomaPreferido limpa sessão local com logAviso (zero Sentry) quando refresh está revogado', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 400
+            ..headers.contentType = ContentType.json
+            ..write('{"error_code":"refresh_token_not_found"}');
+        } else {
+          req.response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"PGRST301"}');
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(refreshToken: 'rt-revogado'),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'de',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+
+      expect(service.sessaoListenable.value, isNull);
+      expect(logger.avisosRegistrados, isNotEmpty);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('atualizarPerfilConta lança contaEmCarencia e dispara reconciliação em POST /rest/v1/perfis HTTP 403', () async {
+      var reconciliouPor403 = false;
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          reconciliouPor403 = true;
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'exclusao_agendada_em': '2026-07-22T10:00:00Z',
+                },
+              ]),
+            );
+        } else {
+          req.response
+            ..statusCode = 403
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"42501","message":"CONTA_EXCLUSAO_AGENDADA"}');
+        }
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await expectLater(
+        service.atualizarPerfilConta(nomeCompleto: 'Renato', clubeAssociacao: ''),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>()
+              .having((e) => e.statusCode, 'statusCode', 403)
+              .having((e) => e.contaEmCarencia, 'contaEmCarencia', isTrue),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(reconciliouPor403, isTrue);
+    });
+
+    test('sincronizarPerfilNoSupabase falha explicitamente com Sentry quando DELETE R2 retorna 500', () async {
+      final servidor = await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else if (req.uri.path == '/api/v1/perfil/midia' &&
+            req.method == 'DELETE') {
+          req.response
+            ..statusCode = 500
+            ..write('erro del');
+        } else {
+          req.response.statusCode = 200;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      final sessao = await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await expectLater(
+        AutenticacaoNuvemService.sincronizarPerfilNoSupabase(
+          sessao: sessao,
+          nomeCompleto: 'Renato',
+          clubeAssociacao: null,
+          removerAvatar: true,
+          urlSupabase: 'http://127.0.0.1:${servidor.port}',
+          logger: logger,
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>().having((e) => e.statusCode, 'statusCode', 500),
+        ),
+      );
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('sincronizarPerfilNoSupabase falha explicitamente com Sentry quando PUT R2 retorna 500', () async {
+      final servidor = await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else if (req.uri.path == '/api/v1/perfil/midia/avatar.webp' &&
+            req.method == 'PUT') {
+          req.response
+            ..statusCode = 500
+            ..write('erro put');
+        } else {
+          req.response.statusCode = 200;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      final sessao = await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final webpValido = Uint8List.fromList(<int>[
+        0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+        0x57, 0x45, 0x42, 0x50, 1, 2, 3, 4,
+      ]);
+
+      await expectLater(
+        AutenticacaoNuvemService.sincronizarPerfilNoSupabase(
+          sessao: sessao,
+          nomeCompleto: 'Renato',
+          clubeAssociacao: null,
+          bytesAvatarWebp: webpValido,
+          urlSupabase: 'http://127.0.0.1:${servidor.port}',
+          logger: logger,
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>().having((e) => e.statusCode, 'statusCode', 500),
+        ),
+      );
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('sincronizarPerfilNoSupabase falha explicitamente com RegistroLogger padrão quando PUT /auth/v1/user retorna 500', () async {
+      final servidor = await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else if (req.uri.path == '/auth/v1/user' && req.method == 'PUT') {
+          req.response
+            ..statusCode = 500
+            ..write('erro user');
+        } else {
+          req.response.statusCode = 200;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      RegistroLogger.instancia = logger;
+      addTearDown(RegistroLogger.resetarParaTestes);
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      final sessao = await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await expectLater(
+        AutenticacaoNuvemService.sincronizarPerfilNoSupabase(
+          sessao: sessao,
+          nomeCompleto: 'Renato',
+          clubeAssociacao: null,
+          urlSupabase: 'http://127.0.0.1:${servidor.port}',
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>().having((e) => e.statusCode, 'statusCode', 500),
+        ),
+      );
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('carregarSessaoInicial publica sessão persistida no sessaoListenable', () async {
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final novoServico = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+      );
+      expect(novoServico.sessaoListenable.value, isNull);
+      final carregada = await novoServico.carregarSessaoInicial();
+      expect(carregada, isNotNull);
+      expect(novoServico.sessaoListenable.value?.userId, equals(carregada!.userId));
+    });
+
+    test('reconciliarSessaoEPerfil limpa sessão local com logAviso (zero Sentry) em 401 sem refresh_token', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 401
+          ..headers.contentType = ContentType.json
+          ..write('{"code":"PGRST301"}');
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      expect(await service.reconciliarSessaoEPerfil(), isNull);
+      expect(service.sessaoListenable.value, isNull);
+      expect(logger.avisosRegistrados, isNotEmpty);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('reconciliarSessaoEPerfil descarta resposta tardia após encerrarSessao pelo contador de geração', () async {
+      final travaPerfis = Completer<void>();
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/logout') {
+          req.response.statusCode = 204;
+          await req.response.close();
+          return;
+        }
+        await travaPerfis.future;
+        req.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode(<Map<String, dynamic>>[
+              <String, dynamic>{
+                'autor_id_publico': 'aB12cD34eF56gH',
+                'autor_nome_publico': 'Renato',
+                'exclusao_agendada_em': null,
+                'idioma_preferido': 'es',
+              },
+            ]),
+          );
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final futuroReconciliacao = service.reconciliarSessaoEPerfil();
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      await service.encerrarSessao();
+      travaPerfis.complete();
+
+      expect(await futuroReconciliacao, isNull);
+      expect(service.sessaoListenable.value, isNull);
+    });
+
+    test('reconciliarSessaoEPerfil preserva sessão em cache com logAviso (zero Sentry) quando offline', () async {
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() => AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior);
+      AutenticacaoNuvemService.urlSupabaseAtiva = 'http://127.0.0.1:1';
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final preservada = await service.reconciliarSessaoEPerfil();
+
+      expect(preservada, isNotNull);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    Future<void> persistirSessaoProviderPadrao() async {
+      final sessaoPersistida = SessaoUsuarioNuvem(
+        userId: 'usr-prov',
+        autorIdPublico: 'aB12cD34eF56gH',
+        email: 'p@a.com',
+        provedor: ProvedorOidc.google,
+        nomeCompleto: 'Renato',
+        clubeAssociacao: 'FEMERJ',
+        jwtSupabase: 'jwt-prov',
+        refreshToken: 'rt-prov',
+        atestadoOidcJwt: 'oidc',
+        fingerprintChavePublica: 'fp',
+      );
+      await secureStorage.write(
+        key: 'fixalog_sessao_nuvem_json',
+        value: jsonEncode(sessaoPersistida.paraMapa()),
+      );
+    }
+
+    test('reconciliarSessaoEPerfil adota idioma remoto BCP-47 (pt-BR) localmente via autenticacaoNuvemServiceProvider sem escrever', () async {
+      final upserts = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'clube_associacao': 'FEMERJ',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': 'pt-BR',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upserts.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
+          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+        ],
+      );
+      addTearDown(container.dispose);
+      await persistirSessaoProviderPadrao();
+
+      await container.read(autenticacaoNuvemServiceProvider).reconciliarSessaoEPerfil();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('pt')));
+      expect(upserts, isEmpty);
+    });
+
+    test('reconciliarSessaoEPerfil grava idioma resolvido local quando remoto é null via autenticacaoNuvemServiceProvider', () async {
+      final upserts = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'clube_associacao': 'FEMERJ',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': null,
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upserts.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
+          localeSistemaProvider.overrideWithValue(const Locale('es', 'ES')),
+        ],
+      );
+      addTearDown(container.dispose);
+      await persistirSessaoProviderPadrao();
+
+      await container.read(autenticacaoNuvemServiceProvider).reconciliarSessaoEPerfil();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(upserts, hasLength(1));
+      expect(upserts.single['idioma_preferido'], equals('es'));
+    });
+
+    test('reconciliarSessaoEPerfil grava preferência explícita local diferente do remoto via autenticacaoNuvemServiceProvider', () async {
+      final upserts = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'autor_id_publico': 'aB12cD34eF56gH',
+                  'autor_nome_publico': 'Renato',
+                  'clube_associacao': 'FEMERJ',
+                  'avatar_url': null,
+                  'exclusao_agendada_em': null,
+                  'idioma_preferido': 'es',
+                },
+              ]),
+            );
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upserts.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
+          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+        ],
+      );
+      addTearDown(container.dispose);
+      await persistirSessaoProviderPadrao();
+      await container.read(idiomaAtivoProvider.notifier).selecionarIdioma('fr');
+
+      await container.read(autenticacaoNuvemServiceProvider).reconciliarSessaoEPerfil();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(upserts.last['idioma_preferido'], equals('fr'));
+    });
+
+    test('cancelarExclusaoConta mantém sessão em carência no portão (zero Sentry) em 401 sem refresh_token', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 401
+          ..headers.contentType = ContentType.json
+          ..write('{"code":"PGRST301"}');
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          refreshToken: null,
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.sessaoRevogada));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+      expect(logger.avisosRegistrados, isNotEmpty);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta mantém sessão em carência no portão (zero Sentry) quando refresh está revogado', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 400
+            ..headers.contentType = ContentType.json
+            ..write('{"error_code":"refresh_token_not_found"}');
+        } else {
+          req.response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"PGRST301"}');
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          refreshToken: 'rt-rev',
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.sessaoRevogada));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+      expect(logger.avisosRegistrados, isNotEmpty);
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta mantém sessão em carência no portão (zero Sentry) quando retry ainda responde 401', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"access_token":"jwt-2","refresh_token":"rt-2"}');
+        } else {
+          req.response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"PGRST301"}');
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          refreshToken: 'rt-1',
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.sessaoRevogada));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+      expect(service.sessaoListenable.value?.refreshToken, equals('rt-2'));
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta retorna erroTecnico com Sentry quando refresh retorna access_token vazio', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"access_token":""}');
+        } else {
+          req.response
+            ..statusCode = 401
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"PGRST301"}');
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          refreshToken: 'rt-1',
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.erroTecnico));
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('cancelarExclusaoConta retorna semConexao sem Sentry em HTTP 503 transitório', () async {
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        req.response
+          ..statusCode = 503
+          ..headers.contentType = ContentType.json
+          ..write('{"code":"OVERLOADED"}');
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.semConexao));
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('cancelarExclusaoConta retorna semConexao sem Sentry quando offline (SocketException)', () async {
+      final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
+      addTearDown(() => AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior);
+      AutenticacaoNuvemService.urlSupabaseAtiva = 'http://127.0.0.1:1';
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      final resultado = await service.cancelarExclusaoConta();
+
+      expect(resultado, equals(ResultadoCancelamentoExclusao.semConexao));
+      expect(logger.errosRegistrados, isEmpty);
+    });
+
+    test('sincronizarIdiomaPreferido renova token em 401 e reconcilia em HTTP 403 de carência', () async {
+      var getCount = 0;
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/auth/v1/token') {
+          req.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"access_token":"jwt-renovado","refresh_token":"rt-renovado"}');
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'GET') {
+          getCount++;
+          if (getCount == 1) {
+            req.response
+              ..statusCode = 401
+              ..write('{"code":"PGRST301"}');
+          } else {
+            req.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(
+                jsonEncode(<Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'autor_id_publico': 'aB12cD34eF56gH',
+                    'autor_nome_publico': 'Renato',
+                    'clube_associacao': null,
+                    'avatar_url': null,
+                    'exclusao_agendada_em': getCount >= 3 ? '2026-07-22T10:00:00Z' : null,
+                    'idioma_preferido': 'en',
+                  },
+                ]),
+              );
+          }
+        } else if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          req.response
+            ..statusCode = 403
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"42501","message":"CONTA_EXCLUSAO_AGENDADA"}');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      final logger = RegistroLoggerFake();
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: logger,
+        autenticadorOidc: criarAutenticadorCom(
+          userId: 'usr-lang',
+          jwtSupabase: 'jwt-expirado',
+          refreshToken: 'rt-valido',
+        ),
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.sincronizarIdiomaPreferido(
+        'fr',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      expect(getCount, greaterThanOrEqualTo(3));
+      expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+      expect(logger.errosRegistrados, hasLength(1));
+    });
+
+    test('atualizarPerfilConta envia idioma_preferido apenas na criação inicial e omite em edições posteriores', () async {
+      final upserts = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upserts.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response
+            ..statusCode = 200
+            ..write('{}');
+        }
+        await req.response.close();
+      });
+
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        provedorIdiomaLocal: () => (codigoIdioma: 'pt', explicito: true),
+        autenticadorOidc: autenticadorTesteValido,
+      );
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+
+      await service.atualizarPerfilConta(
+        nomeCompleto: 'Primeiro Nome',
+        clubeAssociacao: '',
+      );
+      await service.atualizarPerfilConta(
+        nomeCompleto: 'Nome Editado',
+        clubeAssociacao: '',
+      );
+
+      expect(upserts, hasLength(2));
+      expect(upserts[0]['idioma_preferido'], equals('pt'));
+      expect(upserts[1].containsKey('idioma_preferido'), isFalse);
+    });
+
+    test('atualizarPerfilConta preserva idioma_preferido remoto (it) após cold boot offline persistindo perfilExisteNoServidor', () async {
+      final upserts = <Map<String, dynamic>>[];
+      await iniciarServidorSupabaseLocal((req) async {
+        final texto = await utf8.decoder.bind(req).join();
+        if (req.uri.path == '/rest/v1/perfis' && req.method == 'POST') {
+          upserts.add(jsonDecode(texto) as Map<String, dynamic>);
+          req.response
+            ..statusCode = 201
+            ..write('[]');
+        } else {
+          req.response
+            ..statusCode = 200
+            ..write('{}');
+        }
+        await req.response.close();
+      });
+
+      // Sessão persistida de conta já existente no servidor (inclusive formato legado sem chave explícita)
+      final servicoLogin = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: criarAutenticadorCom(
+          perfilExisteNoServidor: true,
+          idiomaPreferido: 'it',
+        ),
+      );
+      await servicoLogin.entrarComProvedorOidc(ProvedorOidc.google);
+
+      // Cold boot em nova instância sem reconciliação prévia (offline no boot)
+      final servicoAposColdBoot = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        provedorIdiomaLocal: () => (codigoIdioma: 'en', explicito: false),
+      );
+      final carregada = await servicoAposColdBoot.carregarSessaoInicial();
+      expect(carregada?.perfilExisteNoServidor, isTrue);
+
+      await servicoAposColdBoot.atualizarPerfilConta(
+        nomeCompleto: 'Renato Editado',
+        clubeAssociacao: 'FEMERJ',
+      );
+
+      expect(upserts, hasLength(1));
+      expect(upserts.single.containsKey('idioma_preferido'), isFalse);
+    });
+
+    test('SessaoUsuarioNuvem.deMapa infere perfilExisteNoServidor de sessões legadas sem a chave usando nomeCompleto', () {
+      final mapaLegadoComPerfil = <String, dynamic>{
+        'user_id': 'usr-legado',
+        'autor_id_publico': 'aB12cD34eF56gH',
+        'email': 'l@a.com',
+        'provedor': 'google',
+        'nome_completo': 'Renato',
+        'clube_associacao': '',
+        'jwt_supabase': 'jwt',
+        'atestado_oidc_jwt': 'oidc',
+        'fingerprint_chave_publica': 'fp',
+      };
+      final mapaLegadoSemPerfil = <String, dynamic>{
+        ...mapaLegadoComPerfil,
+        'nome_completo': '   ',
+      };
+
+      expect(
+        SessaoUsuarioNuvem.deMapa(mapaLegadoComPerfil).perfilExisteNoServidor,
+        isTrue,
+      );
+      expect(
+        SessaoUsuarioNuvem.deMapa(mapaLegadoSemPerfil).perfilExisteNoServidor,
+        isFalse,
+      );
+    });
+
+    test('cancelarExclusaoConta descarta PT404 tardio da Conta A após troca para Conta B preservando contaJaExcluida false', () async {
+      final trava = Completer<void>();
+      await iniciarServidorSupabaseLocal((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/rest/v1/rpc/cancelar_exclusao_minha_conta') {
+          await trava.future;
+          req.response
+            ..statusCode = 404
+            ..headers.contentType = ContentType.json
+            ..write('{"code":"PT404"}');
+        } else {
+          req.response.statusCode = 204;
+        }
+        await req.response.close();
+      });
+
+      var userIdAtual = 'usr-A';
+      final service = AutenticacaoNuvemService(
+        cryptoService: cryptoService,
+        secureStorage: secureStorage,
+        logger: RegistroLoggerFake(),
+        autenticadorOidc: (provedor, rawNonce) => criarAutenticadorCom(
+          userId: userIdAtual,
+          exclusaoAgendadaEm: DateTime.utc(2026, 7, 22, 10),
+        )(provedor, rawNonce),
+      );
+
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final futuroPt404A = service.cancelarExclusaoConta();
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      await service.encerrarSessao();
+      userIdAtual = 'usr-B';
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      trava.complete();
+      await futuroPt404A;
+
+      expect(service.sessaoListenable.value?.userId, equals('usr-B'));
+      expect(service.contaJaExcluidaListenable.value, isFalse);
     });
   });
 }

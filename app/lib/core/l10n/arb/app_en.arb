@@ -285,5 +285,22 @@
   "identidadeErroLoginOidc": "Could not complete sign-in. Please try again.",
   "identidadeErroSemConexaoOidc": "No internet connection. Connect to the internet to link your account.",
   "identidadeErroSemContaDispositivoOidc": "No Google account found on this device. Add a Google account in your device settings and try again.",
-  "identidadeErroSalvarGenerico": "Could not save your identity. Please try again."
+  "identidadeErroSalvarGenerico": "Could not save your identity. Please try again.",
+  "exclusaoAgendadaTitulo": "Account scheduled for deletion",
+  "exclusaoAgendadaSubtitulo": "Your Aresta ecosystem account is scheduled for permanent deletion starting on {dataHora}.",
+  "@exclusaoAgendadaSubtitulo": {
+    "placeholders": {
+      "dataHora": {
+        "type": "String"
+      }
+    }
+  },
+  "exclusaoAgendadaResumoImpacto": "While deletion is scheduled, authenticated access to Fixalog is paused. You can cancel deletion now to restore normal access or sign out — your local reports and ECDSA cryptographic keys remain intact on this device.",
+  "exclusaoAgendadaBotaoCancelar": "CANCEL DELETION AND RETURN TO APP",
+  "exclusaoAgendadaBotaoSair": "SIGN OUT",
+  "exclusaoAgendadaCancelando": "CANCELLING DELETION...",
+  "exclusaoAgendadaContaJaExcluida": "This account has already been permanently deleted and can no longer be reactivated. Sign out to continue on this device.",
+  "exclusaoAgendadaErroSemConexao": "No internet connection. Connect to the internet to cancel account deletion.",
+  "exclusaoAgendadaErroSessaoExpirada": "Your session expired or was revoked. Sign out and sign in again to cancel deletion.",
+  "exclusaoAgendadaErroGenerico": "Could not cancel deletion right now. Please try again shortly."
 }

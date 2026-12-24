@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../contratos/identidade_perfil.g.dart';
 import '../contratos/midia_perfil.g.dart';
 import '../contratos/perfil.g.dart';
+import '../l10n/resolvedor_idioma.dart';
+import 'coordenador_carencia_exclusao.dart';
 import 'crypto_service.dart';
 import 'providers.dart';
 import 'registro_logger.dart';
@@ -58,7 +62,7 @@ class ExcecaoAutenticacaoCancelada implements Exception {
   String toString() => mensagem;
 }
 
-/// Exceção operacional lançada em falhas do canal nativo OIDC ou respostas de erro HTTP do Supabase GoTrue.
+/// Exceção operacional lançada em falhas do canal nativo OIDC ou respostas de erro HTTP do Supabase GoTrue/PostgREST.
 class ExcecaoAutenticacaoOidc implements ExcecaoComStatusHttp {
   final String mensagem;
 
@@ -68,6 +72,8 @@ class ExcecaoAutenticacaoOidc implements ExcecaoComStatusHttp {
   final String? codigoErroServidor;
   final String? codigoErroNativo;
   final bool semCredencialDispositivo;
+  final bool sessaoRevogada;
+  final bool contaEmCarencia;
   final Uri? uri;
 
   const ExcecaoAutenticacaoOidc(
@@ -76,6 +82,8 @@ class ExcecaoAutenticacaoOidc implements ExcecaoComStatusHttp {
     this.codigoErroServidor,
     this.codigoErroNativo,
     this.semCredencialDispositivo = false,
+    this.sessaoRevogada = false,
+    this.contaEmCarencia = false,
     this.uri,
   });
 
@@ -98,8 +106,11 @@ class CredencialOidcBruta {
   final String clubeAssociacao;
   final String? avatarUrl;
   final String jwtSupabase;
+  final String? refreshToken;
   final String idTokenOidc;
   final bool perfilExisteNoServidor;
+  final DateTime? exclusaoAgendadaEm;
+  final String? idiomaPreferido;
 
   const CredencialOidcBruta({
     required this.userId,
@@ -110,8 +121,11 @@ class CredencialOidcBruta {
     this.clubeAssociacao = '',
     this.avatarUrl,
     required this.jwtSupabase,
+    this.refreshToken,
     required this.idTokenOidc,
     this.perfilExisteNoServidor = false,
+    this.exclusaoAgendadaEm,
+    this.idiomaPreferido,
   });
 }
 
@@ -125,8 +139,11 @@ class SessaoUsuarioNuvem {
   final String clubeAssociacao;
   final String? avatarUrl;
   final String jwtSupabase;
+  final String? refreshToken;
   final String atestadoOidcJwt;
   final String fingerprintChavePublica;
+  final DateTime? exclusaoAgendadaEm;
+  final bool perfilExisteNoServidor;
 
   const SessaoUsuarioNuvem({
     required this.userId,
@@ -137,9 +154,15 @@ class SessaoUsuarioNuvem {
     required this.clubeAssociacao,
     this.avatarUrl,
     required this.jwtSupabase,
+    this.refreshToken,
     required this.atestadoOidcJwt,
     required this.fingerprintChavePublica,
+    this.exclusaoAgendadaEm,
+    this.perfilExisteNoServidor = false,
   });
+
+  /// Indica se a conta está em período de carência reversível de 7 dias para exclusão definitiva.
+  bool get estaEmCarenciaExclusao => exclusaoAgendadaEm != null;
 
   SessaoUsuarioNuvem copiarCom({
     String? autorIdPublico,
@@ -147,6 +170,11 @@ class SessaoUsuarioNuvem {
     String? clubeAssociacao,
     String? avatarUrl,
     bool limparAvatarUrl = false,
+    String? jwtSupabase,
+    String? refreshToken,
+    DateTime? exclusaoAgendadaEm,
+    bool limparExclusaoAgendadaEm = false,
+    bool? perfilExisteNoServidor,
   }) {
     return SessaoUsuarioNuvem(
       userId: userId,
@@ -156,9 +184,15 @@ class SessaoUsuarioNuvem {
       nomeCompleto: nomeCompleto ?? this.nomeCompleto,
       clubeAssociacao: clubeAssociacao ?? this.clubeAssociacao,
       avatarUrl: limparAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
-      jwtSupabase: jwtSupabase,
+      jwtSupabase: jwtSupabase ?? this.jwtSupabase,
+      refreshToken: refreshToken ?? this.refreshToken,
       atestadoOidcJwt: atestadoOidcJwt,
       fingerprintChavePublica: fingerprintChavePublica,
+      exclusaoAgendadaEm: limparExclusaoAgendadaEm
+          ? null
+          : (exclusaoAgendadaEm ?? this.exclusaoAgendadaEm),
+      perfilExisteNoServidor:
+          perfilExisteNoServidor ?? this.perfilExisteNoServidor,
     );
   }
 
@@ -172,13 +206,35 @@ class SessaoUsuarioNuvem {
       'clube_associacao': clubeAssociacao,
       'avatar_url': avatarUrl,
       'jwt_supabase': jwtSupabase,
+      'refresh_token': refreshToken,
       'atestado_oidc_jwt': atestadoOidcJwt,
       'fingerprint_chave_publica': fingerprintChavePublica,
+      'exclusao_agendada_em': exclusaoAgendadaEm?.toUtc().toIso8601String(),
+      'perfil_existe_no_servidor': perfilExisteNoServidor ? 'true' : 'false',
     };
   }
 
   factory SessaoUsuarioNuvem.deMapa(Map<String, dynamic> mapa) {
     final idBruto = (mapa['autor_id_publico'] as String?)?.trim() ?? '';
+    final refreshBruto = (mapa['refresh_token'] as String?)?.trim();
+    final nomeCompleto = (mapa['nome_completo'] as String?) ?? '';
+    final perfilExisteBruto = mapa['perfil_existe_no_servidor'] as String?;
+    final perfilExisteNoServidor = perfilExisteBruto != null
+        ? perfilExisteBruto == 'true'
+        : nomeCompleto.trim().isNotEmpty;
+    final exclusaoBruta = mapa['exclusao_agendada_em'];
+    DateTime? exclusaoAgendadaEm;
+    if (exclusaoBruta != null) {
+      if (exclusaoBruta is! String) {
+        throw const FormatException(
+          'Campo exclusao_agendada_em persistido deve ser String ISO-8601 UTC.',
+        );
+      }
+      exclusaoAgendadaEm =
+          CoordenadorCarenciaExclusao.parseTimestampUtcObrigatorio(
+            exclusaoBruta,
+          );
+    }
     return SessaoUsuarioNuvem(
       userId: (mapa['user_id'] as String?) ?? '',
       autorIdPublico: validarAutorIdPublico(idBruto)
@@ -186,20 +242,26 @@ class SessaoUsuarioNuvem {
           : gerarAutorIdPublicoNanoId14(),
       email: (mapa['email'] as String?) ?? '',
       provedor: ProvedorOidc.deString((mapa['provedor'] as String?) ?? 'google'),
-      nomeCompleto: (mapa['nome_completo'] as String?) ?? '',
+      nomeCompleto: nomeCompleto,
       clubeAssociacao: (mapa['clube_associacao'] as String?) ?? '',
       avatarUrl: (mapa['avatar_url'] as String?)?.trim(),
       jwtSupabase: (mapa['jwt_supabase'] as String?) ?? '',
+      refreshToken: (refreshBruto != null && refreshBruto.isNotEmpty)
+          ? refreshBruto
+          : null,
       atestadoOidcJwt: (mapa['atestado_oidc_jwt'] as String?) ?? '',
       fingerprintChavePublica:
           (mapa['fingerprint_chave_publica'] as String?) ?? '',
+      exclusaoAgendadaEm: exclusaoAgendadaEm,
+      perfilExisteNoServidor: perfilExisteNoServidor,
     );
   }
 }
 
 /// Serviço responsável pela autenticação OIDC (Sign in with Google e Sign in with Apple)
 /// com vínculo criptográfico OpenPubkey (`nonce` da chave pública ECDSA local),
-/// sincronização unificada com `public.perfis` / Cloudflare R2 e Firebase App Check.
+/// reconciliação *fail-closed* de carência de exclusão (PEA-0036), sincronização unificada
+/// com `public.perfis` / Cloudflare R2 e Firebase App Check.
 class AutenticacaoNuvemService {
   static const String _chaveSessaoJson = 'fixalog_sessao_nuvem_json';
 
@@ -263,6 +325,19 @@ class AutenticacaoNuvemService {
     String nomeCompleto,
     String clubeAssociacao,
   )? _sincronizadorPerfilRemoto;
+  final CoordenadorCarenciaExclusao _coordenador;
+  final RegistroLogger _logger;
+  final ({String codigoIdioma, bool explicito}) Function()?
+      _provedorIdiomaLocal;
+  final Future<void> Function(String codigoIdiomaRemoto)? _aoAdotarIdiomaRemoto;
+
+  final ValueNotifier<SessaoUsuarioNuvem?> _sessaoNotifier =
+      ValueNotifier<SessaoUsuarioNuvem?>(null);
+  final ValueNotifier<bool> _contaJaExcluidaNotifier = ValueNotifier<bool>(
+    false,
+  );
+  int _geracaoSessao = 0;
+  Future<SessaoUsuarioNuvem?>? _reconciliacaoEmVoo;
 
   AutenticacaoNuvemService({
     CryptoService? cryptoService,
@@ -276,12 +351,43 @@ class AutenticacaoNuvemService {
       String nomeCompleto,
       String clubeAssociacao,
     )? sincronizadorPerfilRemoto,
-  })  : _cryptoService = cryptoService ?? CryptoService(),
-        _secureStorage = secureStorage ?? _armazenamentoPadrao,
-        _autenticadorOidc = autenticadorOidc ?? _autenticadorOidcPadrao,
-        _provedorTokenAppCheck =
-            provedorTokenAppCheck ?? _provedorAppCheckPadrao,
-        _sincronizadorPerfilRemoto = sincronizadorPerfilRemoto;
+    CoordenadorCarenciaExclusao? coordenador,
+    RegistroLogger? logger,
+    ({String codigoIdioma, bool explicito}) Function()? provedorIdiomaLocal,
+    Future<void> Function(String codigoIdiomaRemoto)? aoAdotarIdiomaRemoto,
+  }) : _cryptoService = cryptoService ?? CryptoService(),
+       _secureStorage = secureStorage ?? _armazenamentoPadrao,
+       _autenticadorOidc = autenticadorOidc ?? _autenticadorOidcPadrao,
+       _provedorTokenAppCheck =
+           provedorTokenAppCheck ?? _provedorAppCheckPadrao,
+       _sincronizadorPerfilRemoto = sincronizadorPerfilRemoto,
+       _logger = logger ?? RegistroLogger.instancia,
+       _coordenador =
+           coordenador ??
+           CoordenadorCarenciaExclusao(
+             logger: logger ?? RegistroLogger.instancia,
+           ),
+       _provedorIdiomaLocal = provedorIdiomaLocal,
+       _aoAdotarIdiomaRemoto = aoAdotarIdiomaRemoto;
+
+  /// Notificador reativo da sessão autenticada atual (ou `null` quando desautenticado).
+  ValueListenable<SessaoUsuarioNuvem?> get sessaoListenable => _sessaoNotifier;
+
+  /// Notificador reativo indicando que a conta em carência já foi purgada definitivamente (`PT404` ou `GET []`).
+  ValueListenable<bool> get contaJaExcluidaListenable =>
+      _contaJaExcluidaNotifier;
+
+  /// Publica a [sessao] atual no notificador reativo para uso interno e subclasses de teste.
+  @protected
+  void publicarSessaoReativa(SessaoUsuarioNuvem? sessao) {
+    _sessaoNotifier.value = sessao;
+  }
+
+  /// Atualiza o sinalizador de conta já excluída para uso interno e subclasses de teste.
+  @protected
+  void publicarContaJaExcluida(bool jaExcluida) {
+    _contaJaExcluidaNotifier.value = jaExcluida;
+  }
 
   static final RegExp _padraoLoopbackTeste = RegExp(
     r'^http://(127\.0\.0\.1|10\.0\.2\.2|localhost)(:|/|$)',
@@ -321,12 +427,16 @@ class AutenticacaoNuvemService {
       if (convertidos.isNotEmpty) {
         return convertidos;
       }
-    } catch (_) {}
+    } catch (e) {
+      RegistroLogger.instancia.logAviso(
+        'Compressor nativo indisponível ao converter avatar para WebP: $e',
+      );
+    }
     return bytesOriginais;
   }
 
   /// Realiza a troca de um `id_token` OIDC (Google ou Apple) por uma sessão JWT do Supabase GoTrue
-  /// (`POST /auth/v1/token?grant_type=id_token`) e reconcilia a linha unificada em `public.perfis`.
+  /// (`POST /auth/v1/token?grant_type=id_token`) e consulta `public.perfis` em modo estritamente *fail-closed*.
   static Future<CredencialOidcBruta> trocarIdTokenNoSupabase({
     required ProvedorOidc provedor,
     required String idToken,
@@ -356,23 +466,22 @@ class AutenticacaoNuvemService {
       final res = await req.close();
       final corpo = await utf8.decoder.bind(res).join();
       if (res.statusCode < 200 || res.statusCode >= 300) {
-        String? codigoErro;
-        try {
-          final jsonErro = jsonDecode(corpo);
-          if (jsonErro is Map<String, dynamic>) {
-            codigoErro = (jsonErro['error_code'] ?? jsonErro['error'])
-                ?.toString();
-          }
-        } catch (_) {}
         throw ExcecaoAutenticacaoOidc(
           'Falha ao autenticar no Supabase (${res.statusCode}): $corpo',
           statusCode: res.statusCode,
-          codigoErroServidor: codigoErro,
+          codigoErroServidor: CoordenadorCarenciaExclusao.extrairCodigoErroJson(
+            corpo,
+          ),
           uri: uri,
         );
       }
       final dados = jsonDecode(corpo) as Map<String, dynamic>;
       final accessToken = (dados['access_token'] as String?) ?? '';
+      final refreshTokenBruto = (dados['refresh_token'] as String?)?.trim();
+      final refreshToken =
+          (refreshTokenBruto != null && refreshTokenBruto.isNotEmpty)
+          ? refreshTokenBruto
+          : null;
       final usuario =
           (dados['user'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
       final metadados =
@@ -389,52 +498,36 @@ class AutenticacaoNuvemService {
       final avatarMeta =
           ((metadados['avatar_url'] ?? metadados['picture']) as String?)
               ?.trim();
-      final nomeMeta = (metadados['full_name'] as String?) ??
+      final nomeMeta =
+          (metadados['full_name'] as String?) ??
           (metadados['name'] as String?) ??
           '';
 
-      var autorIdPerfil = '';
-      var nomePerfilAresta = '';
-      var clubePerfilAresta = '';
-      String? avatarPerfilAresta;
-      var existeNoServidor = false;
-
+      var perfilRemoto = const DadosPerfilRemoto.vazio();
       if (userId.isNotEmpty && accessToken.isNotEmpty) {
-        final uriPerfil = Uri.parse(
-          '$base$rotaConsultarPerfis?user_id=eq.${Uri.encodeQueryComponent(userId)}&select=autor_id_publico,autor_nome_publico,avatar_url,clube_associacao',
+        final coordenador = CoordenadorCarenciaExclusao();
+        perfilRemoto = await coordenador.consultarPerfilFailClosed(
+          baseSupabase: base,
+          chaveAnonSupabase: chaveAnonSupabase,
+          jwtSupabase: accessToken,
+          userId: userId,
+          clientExistente: client,
         );
-        final reqPerfil = await client.getUrl(uriPerfil);
-        reqPerfil.headers.set('apikey', chaveAnonSupabase);
-        reqPerfil.headers.set('Authorization', 'Bearer $accessToken');
-        final resPerfil = await reqPerfil.close();
-        final corpoPerfil = await utf8.decoder.bind(resPerfil).join();
-        if (resPerfil.statusCode >= 200 && resPerfil.statusCode < 300) {
-          final listaPerfis = jsonDecode(corpoPerfil);
-          if (listaPerfis is List && listaPerfis.isNotEmpty) {
-            final primeiro = listaPerfis.first as Map<String, dynamic>;
-            autorIdPerfil =
-                (primeiro['autor_id_publico'] as String?)?.trim() ?? '';
-            nomePerfilAresta =
-                (primeiro['autor_nome_publico'] as String?)?.trim() ?? '';
-            clubePerfilAresta =
-                (primeiro['clube_associacao'] as String?)?.trim() ?? '';
-            final avatarBruto =
-                (primeiro['avatar_url'] as String?)?.trim() ?? '';
-            avatarPerfilAresta = avatarBruto.isNotEmpty ? avatarBruto : null;
-            existeNoServidor = nomePerfilAresta.isNotEmpty;
-          }
-        }
       }
 
-      final autorIdEfetivo = validarAutorIdPublico(autorIdPerfil)
-          ? autorIdPerfil
+      final existeNoServidor =
+          perfilRemoto.existeNoServidor &&
+          perfilRemoto.autorNomePublico.isNotEmpty;
+
+      final autorIdEfetivo = validarAutorIdPublico(perfilRemoto.autorIdPublico)
+          ? perfilRemoto.autorIdPublico
           : (validarAutorIdPublico(autorIdMeta)
                 ? autorIdMeta
                 : gerarAutorIdPublicoNanoId14());
 
       var nomeEfetivo = '';
       for (final candidato in <String>[
-        nomePerfilAresta,
+        perfilRemoto.autorNomePublico,
         nomePublicoMeta,
         nomeInicial.trim(),
         nomeMeta.trim(),
@@ -446,11 +539,11 @@ class AutenticacaoNuvemService {
       }
 
       final clubeEfetivo = existeNoServidor
-          ? clubePerfilAresta
-          : (clubePerfilAresta.isNotEmpty ? clubePerfilAresta : clubeMeta);
+          ? perfilRemoto.clubeAssociacao
+          : clubeMeta;
       final avatarEfetivo = existeNoServidor
-          ? avatarPerfilAresta
-          : (avatarPerfilAresta ?? avatarMeta ?? fotoInicial);
+          ? perfilRemoto.avatarUrl
+          : (perfilRemoto.avatarUrl ?? avatarMeta ?? fotoInicial);
 
       return CredencialOidcBruta(
         userId: userId,
@@ -459,13 +552,15 @@ class AutenticacaoNuvemService {
         provedor: provedor,
         nomeCompleto: nomeEfetivo,
         clubeAssociacao: clubeEfetivo,
-        avatarUrl:
-            (avatarEfetivo != null && avatarEfetivo.isNotEmpty)
+        avatarUrl: (avatarEfetivo != null && avatarEfetivo.isNotEmpty)
             ? avatarEfetivo
             : null,
         jwtSupabase: accessToken,
+        refreshToken: refreshToken,
         idTokenOidc: idToken,
         perfilExisteNoServidor: existeNoServidor,
+        exclusaoAgendadaEm: perfilRemoto.exclusaoAgendadaEm,
+        idiomaPreferido: perfilRemoto.idiomaPreferido,
       );
     } finally {
       client.close(force: true);
@@ -572,11 +667,49 @@ class AutenticacaoNuvemService {
       if (nonceClaim == null || nonceClaim.isEmpty) {
         return false;
       }
-      final hashDoRawNonce =
-          sha256.convert(utf8.encode(rawNonceEsperado)).toString();
+      final hashDoRawNonce = sha256
+          .convert(utf8.encode(rawNonceEsperado))
+          .toString();
       return nonceClaim == rawNonceEsperado || nonceClaim == hashDoRawNonce;
-    } catch (_) {
+    } on FormatException {
       return false;
+    }
+  }
+
+  /// Carrega a sessão persistida no `FlutterSecureStorage` e sincroniza [sessaoListenable].
+  Future<SessaoUsuarioNuvem?> carregarSessaoInicial() async {
+    final sessao = await obterSessaoAtual();
+    _sessaoNotifier.value = sessao;
+    return sessao;
+  }
+
+  Future<void> _aplicarInteroperabilidadeIdiomaAposLeituraRemota(
+    String? idiomaRemoto,
+  ) async {
+    final provedor = _provedorIdiomaLocal;
+    if (provedor == null) {
+      return;
+    }
+    final local = provedor();
+    if (!local.explicito) {
+      if (idiomaRemoto != null) {
+        if (ResolvedorIdioma.extrairCodigoPrimarioSuportado(idiomaRemoto) !=
+            null) {
+          await _aoAdotarIdiomaRemoto?.call(idiomaRemoto);
+        }
+        return;
+      }
+      await sincronizarIdiomaPreferido(
+        local.codigoIdioma,
+        possuiPreferenciaExplicitaLocal: false,
+      );
+      return;
+    }
+    if (idiomaRemoto != local.codigoIdioma) {
+      await sincronizarIdiomaPreferido(
+        local.codigoIdioma,
+        possuiPreferenciaExplicitaLocal: true,
+      );
     }
   }
 
@@ -621,14 +754,28 @@ class AutenticacaoNuvemService {
       clubeAssociacao: clubeEfetivo,
       avatarUrl: credencial.avatarUrl,
       jwtSupabase: credencial.jwtSupabase,
+      refreshToken: credencial.refreshToken,
       atestadoOidcJwt: credencial.idTokenOidc,
       fingerprintChavePublica: rawNonce,
+      exclusaoAgendadaEm: credencial.exclusaoAgendadaEm,
+      perfilExisteNoServidor: credencial.perfilExisteNoServidor,
     );
 
+    _geracaoSessao++;
+    _contaJaExcluidaNotifier.value = false;
     await _secureStorage.write(
       key: _chaveSessaoJson,
       value: jsonEncode(sessao.paraMapa()),
     );
+    _sessaoNotifier.value = sessao;
+
+    if (!sessao.estaEmCarenciaExclusao && credencial.perfilExisteNoServidor) {
+      unawaited(
+        _aplicarInteroperabilidadeIdiomaAposLeituraRemota(
+          credencial.idiomaPreferido,
+        ),
+      );
+    }
 
     return sessao;
   }
@@ -641,35 +788,493 @@ class AutenticacaoNuvemService {
     return entrarComProvedorOidc(provedor);
   }
 
-  static Future<void> _upsertLinhaPerfisPostgrest({
-    required HttpClient client,
-    required String baseSupabase,
-    required String chaveAnonSupabase,
-    required String jwtSupabase,
-    required LinhaPerfilPublico linha,
+  bool _mesmaSessao(int geracaoInicial, String userIdInicial) {
+    return _geracaoSessao == geracaoInicial &&
+        _sessaoNotifier.value?.userId == userIdInicial;
+  }
+
+  Future<void> _limparSessaoLocalPorRevogacao({
+    required int geracaoInicial,
+    required String userIdInicial,
+    required String motivo,
   }) async {
-    final uri = Uri.parse('$baseSupabase$rotaUpsertPerfil?on_conflict=user_id');
-    final req = await client.postUrl(uri);
-    req.headers.set('Content-Type', 'application/json');
-    req.headers.set('apikey', chaveAnonSupabase);
-    req.headers.set('Authorization', 'Bearer $jwtSupabase');
-    req.headers.set('Prefer', 'resolution=merge-duplicates');
-    req.add(utf8.encode(jsonEncode(linha.toJson())));
-    final res = await req.close();
-    await res.drain<void>();
+    if (!_mesmaSessao(geracaoInicial, userIdInicial)) {
+      return;
+    }
+    _geracaoSessao++;
+    _logger.logAviso(motivo);
+    await _secureStorage.delete(key: _chaveSessaoJson);
+    _contaJaExcluidaNotifier.value = false;
+    _sessaoNotifier.value = null;
+  }
+
+  Future<ResultadoRenovacaoSessao?> _renovarEPersistirTokens({
+    required String baseSupabase,
+    required int geracaoInicial,
+    required String userIdInicial,
+    required String? refreshTokenAtual,
+    required bool limparSessaoSeRevogada,
+    required String contexto,
+  }) async {
+    if (refreshTokenAtual == null || refreshTokenAtual.isEmpty) {
+      final motivo = 'Sessão expirada (401) em $contexto sem refresh_token.';
+      if (limparSessaoSeRevogada) {
+        await _limparSessaoLocalPorRevogacao(
+          geracaoInicial: geracaoInicial,
+          userIdInicial: userIdInicial,
+          motivo: motivo,
+        );
+      } else {
+        _logger.logAviso(motivo);
+      }
+      return null;
+    }
+    try {
+      final renovado = await _coordenador.renovarTokenComRefreshToken(
+        baseSupabase: baseSupabase,
+        chaveAnonSupabase: chaveAnonSupabasePadrao,
+        refreshToken: refreshTokenAtual,
+      );
+      if (_mesmaSessao(geracaoInicial, userIdInicial) &&
+          _sessaoNotifier.value != null) {
+        final comTokensRotacionados = _sessaoNotifier.value!.copiarCom(
+          jwtSupabase: renovado.accessToken,
+          refreshToken: renovado.refreshToken,
+        );
+        await _secureStorage.write(
+          key: _chaveSessaoJson,
+          value: jsonEncode(comTokensRotacionados.paraMapa()),
+        );
+        _sessaoNotifier.value = comTokensRotacionados;
+      }
+      return renovado;
+    } on ExcecaoAutenticacaoOidc catch (e) {
+      if (e.sessaoRevogada) {
+        final motivo =
+            'Sessão revogada em $contexto (${e.codigoErroServidor ?? e.statusCode}).';
+        if (limparSessaoSeRevogada) {
+          await _limparSessaoLocalPorRevogacao(
+            geracaoInicial: geracaoInicial,
+            userIdInicial: userIdInicial,
+            motivo: motivo,
+          );
+        } else {
+          _logger.logAviso(motivo);
+        }
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Reconcilia a sessão autenticada com `public.perfis` de forma coalescida (*single-flight*),
+  /// renovando o JWT via `refresh_token` em `401`, limpando apenas a sessão local em revogação
+  /// definitiva (`logAviso`, sem Sentry) e preservando carência em cache exclusivamente offline.
+  Future<SessaoUsuarioNuvem?> reconciliarSessaoEPerfil({
+    bool forcarRenovacaoToken = false,
+  }) {
+    final emVoo = _reconciliacaoEmVoo;
+    if (emVoo != null) {
+      return emVoo;
+    }
+    final futuro = _executarReconciliacao(
+      forcarRenovacaoToken: forcarRenovacaoToken,
+    );
+    _reconciliacaoEmVoo = futuro;
+    return futuro.whenComplete(() {
+      if (identical(_reconciliacaoEmVoo, futuro)) {
+        _reconciliacaoEmVoo = null;
+      }
+    });
+  }
+
+  Future<SessaoUsuarioNuvem?> _executarReconciliacao({
+    required bool forcarRenovacaoToken,
+  }) async {
+    final atual = _sessaoNotifier.value ?? await obterSessaoAtual();
+    if (atual == null) {
+      return null;
+    }
+    _sessaoNotifier.value = atual;
+    final geracaoInicial = _geracaoSessao;
+    final userIdInicial = atual.userId;
+    final base = urlSupabaseAtiva.replaceAll(RegExp(r'/+$'), '');
+    var jwtAtivo = atual.jwtSupabase;
+    var refreshAtivo = atual.refreshToken;
+
+    Future<bool> renovarToken() async {
+      final renovado = await _renovarEPersistirTokens(
+        baseSupabase: base,
+        geracaoInicial: geracaoInicial,
+        userIdInicial: userIdInicial,
+        refreshTokenAtual: refreshAtivo,
+        limparSessaoSeRevogada: true,
+        contexto: 'reconciliação',
+      );
+      if (renovado == null) {
+        return false;
+      }
+      jwtAtivo = renovado.accessToken;
+      refreshAtivo = renovado.refreshToken;
+      return true;
+    }
+
+    try {
+      if (forcarRenovacaoToken) {
+        final renovou = await renovarToken();
+        if (!renovou) {
+          return null;
+        }
+      }
+
+      DadosPerfilRemoto perfil;
+      try {
+        perfil = await _coordenador.consultarPerfilFailClosed(
+          baseSupabase: base,
+          chaveAnonSupabase: chaveAnonSupabasePadrao,
+          jwtSupabase: jwtAtivo,
+          userId: atual.userId,
+        );
+      } on ExcecaoAutenticacaoOidc catch (e) {
+        if (e.statusCode == 401 && !forcarRenovacaoToken) {
+          final renovou = await renovarToken();
+          if (!renovou) {
+            return null;
+          }
+          perfil = await _coordenador.consultarPerfilFailClosed(
+            baseSupabase: base,
+            chaveAnonSupabase: chaveAnonSupabasePadrao,
+            jwtSupabase: jwtAtivo,
+            userId: atual.userId,
+          );
+        } else {
+          rethrow;
+        }
+      }
+
+      if (!_mesmaSessao(geracaoInicial, userIdInicial)) {
+        return _sessaoNotifier.value;
+      }
+
+      if (!perfil.existeNoServidor) {
+        if (atual.estaEmCarenciaExclusao) {
+          _contaJaExcluidaNotifier.value = true;
+          return _sessaoNotifier.value ?? atual;
+        }
+        final comTokenAtualizado = atual.copiarCom(
+          jwtSupabase: jwtAtivo,
+          refreshToken: refreshAtivo,
+          perfilExisteNoServidor: false,
+        );
+        await _secureStorage.write(
+          key: _chaveSessaoJson,
+          value: jsonEncode(comTokenAtualizado.paraMapa()),
+        );
+        _sessaoNotifier.value = comTokenAtualizado;
+        return comTokenAtualizado;
+      }
+
+      final atualizada = atual.copiarCom(
+        autorIdPublico: perfil.autorIdPublico,
+        nomeCompleto: perfil.autorNomePublico,
+        clubeAssociacao: perfil.clubeAssociacao,
+        avatarUrl: perfil.avatarUrl,
+        limparAvatarUrl: perfil.avatarUrl == null,
+        jwtSupabase: jwtAtivo,
+        refreshToken: refreshAtivo,
+        exclusaoAgendadaEm: perfil.exclusaoAgendadaEm,
+        limparExclusaoAgendadaEm: perfil.exclusaoAgendadaEm == null,
+        perfilExisteNoServidor: true,
+      );
+
+      if (!atualizada.estaEmCarenciaExclusao) {
+        _contaJaExcluidaNotifier.value = false;
+      }
+      await _secureStorage.write(
+        key: _chaveSessaoJson,
+        value: jsonEncode(atualizada.paraMapa()),
+      );
+      _sessaoNotifier.value = atualizada;
+
+      if (!atualizada.estaEmCarenciaExclusao) {
+        unawaited(
+          _aplicarInteroperabilidadeIdiomaAposLeituraRemota(
+            perfil.idiomaPreferido,
+          ),
+        );
+      }
+
+      return atualizada;
+    } catch (e, stackTrace) {
+      _logger.logFalhaSyncOuDownload(
+        'Falha ao reconciliar sessão e perfil na nuvem',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return _sessaoNotifier.value ?? atual;
+    }
+  }
+
+  /// Cancela o agendamento de exclusão via `POST /rest/v1/rpc/cancelar_exclusao_minha_conta`,
+  /// com retry único em `401` reclassificando o resultado final, persistência imediata da rotação
+  /// de `refresh_token`, retenção do portão em sessão expirada/revogada e proteção anti-corrida.
+  Future<ResultadoCancelamentoExclusao> cancelarExclusaoConta() async {
+    final atual = _sessaoNotifier.value ?? await obterSessaoAtual();
+    if (atual == null) {
+      return ResultadoCancelamentoExclusao.sessaoRevogada;
+    }
+    _sessaoNotifier.value = atual;
+    final geracaoInicial = _geracaoSessao;
+    final userIdInicial = atual.userId;
+    final base = urlSupabaseAtiva.replaceAll(RegExp(r'/+$'), '');
+
+    Future<ResultadoCancelamentoExclusao> executar({
+      required String jwt,
+      required String? refresh,
+      required bool permitirRetry401,
+    }) async {
+      final resp = await _coordenador.chamarCancelarExclusaoRpc(
+        baseSupabase: base,
+        chaveAnonSupabase: chaveAnonSupabasePadrao,
+        jwtSupabase: jwt,
+      );
+
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        if (!_mesmaSessao(geracaoInicial, userIdInicial)) {
+          return ResultadoCancelamentoExclusao.cancelado;
+        }
+        _geracaoSessao++;
+        final reativada = atual.copiarCom(
+          jwtSupabase: jwt,
+          refreshToken: refresh,
+          limparExclusaoAgendadaEm: true,
+        );
+        await _secureStorage.write(
+          key: _chaveSessaoJson,
+          value: jsonEncode(reativada.paraMapa()),
+        );
+        _contaJaExcluidaNotifier.value = false;
+        _sessaoNotifier.value = reativada;
+
+        final provedorIdioma = _provedorIdiomaLocal;
+        if (provedorIdioma != null) {
+          final local = provedorIdioma();
+          unawaited(
+            sincronizarIdiomaPreferido(
+              local.codigoIdioma,
+              possuiPreferenciaExplicitaLocal: local.explicito,
+            ),
+          );
+        }
+        return ResultadoCancelamentoExclusao.cancelado;
+      }
+
+      if (resp.statusCode == 404 && resp.codigoErro == 'PT404') {
+        if (_mesmaSessao(geracaoInicial, userIdInicial)) {
+          _contaJaExcluidaNotifier.value = true;
+        }
+        return ResultadoCancelamentoExclusao.contaJaExcluida;
+      }
+
+      if (resp.statusCode == 401 && permitirRetry401) {
+        final renovado = await _renovarEPersistirTokens(
+          baseSupabase: base,
+          geracaoInicial: geracaoInicial,
+          userIdInicial: userIdInicial,
+          refreshTokenAtual: refresh,
+          limparSessaoSeRevogada: false,
+          contexto: 'cancelamento de exclusão',
+        );
+        if (renovado == null) {
+          return ResultadoCancelamentoExclusao.sessaoRevogada;
+        }
+        return await executar(
+          jwt: renovado.accessToken,
+          refresh: renovado.refreshToken,
+          permitirRetry401: false,
+        );
+      }
+
+      if (resp.statusCode == 401) {
+        _logger.logAviso(
+          'Sessão permaneceu inválida (401) após renovação ao cancelar exclusão.',
+        );
+        return ResultadoCancelamentoExclusao.sessaoRevogada;
+      }
+
+      final excecao = ExcecaoAutenticacaoOidc(
+        'Falha HTTP ${resp.statusCode} ao cancelar exclusão da conta: ${resp.corpo}',
+        statusCode: resp.statusCode,
+        codigoErroServidor: resp.codigoErro,
+      );
+      if (RegistroLogger.isFalhaConexaoOuTimeout(excecao)) {
+        _logger.logAviso(
+          'Falha transitória HTTP ${resp.statusCode} ao cancelar exclusão da conta.',
+        );
+        return ResultadoCancelamentoExclusao.semConexao;
+      }
+      _logger.logError(
+        'Falha ao cancelar exclusão da conta (HTTP ${resp.statusCode})',
+        error: excecao,
+        stackTrace: StackTrace.current,
+      );
+      return ResultadoCancelamentoExclusao.erroTecnico;
+    }
+
+    try {
+      return await executar(
+        jwt: atual.jwtSupabase,
+        refresh: atual.refreshToken,
+        permitirRetry401: true,
+      );
+    } catch (e, stackTrace) {
+      if (RegistroLogger.isFalhaConexaoOuTimeout(e)) {
+        _logger.logAviso('Sem conexão ao cancelar exclusão da conta: $e');
+        return ResultadoCancelamentoExclusao.semConexao;
+      }
+      _logger.logError(
+        'Erro inesperado ao cancelar exclusão da conta',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResultadoCancelamentoExclusao.erroTecnico;
+    }
+  }
+
+  /// Sincroniza `idioma_preferido` em `public.perfis` lendo antes a linha fresca do servidor
+  /// para preservar nome, avatar e clube remotos, respeitando a interoperabilidade 9 vs 7 idiomas,
+  /// persistindo imediatamente qualquer rotação de `refresh_token` e abortando em carência.
+  Future<void> sincronizarIdiomaPreferido(
+    String codigoIdioma, {
+    required bool possuiPreferenciaExplicitaLocal,
+  }) async {
+    final idiomaDesejado = normalizarIdiomaPreferido(codigoIdioma);
+    if (idiomaDesejado == null) {
+      return;
+    }
+    final atual = _sessaoNotifier.value ?? await obterSessaoAtual();
+    if (atual == null || atual.estaEmCarenciaExclusao) {
+      return;
+    }
+    _sessaoNotifier.value = atual;
+    final geracaoInicial = _geracaoSessao;
+    final userIdInicial = atual.userId;
+    final base = urlSupabaseAtiva.replaceAll(RegExp(r'/+$'), '');
+    var jwtAtivo = atual.jwtSupabase;
+    var refreshAtivo = atual.refreshToken;
+
+    try {
+      DadosPerfilRemoto perfil;
+      try {
+        perfil = await _coordenador.consultarPerfilFailClosed(
+          baseSupabase: base,
+          chaveAnonSupabase: chaveAnonSupabasePadrao,
+          jwtSupabase: jwtAtivo,
+          userId: atual.userId,
+        );
+      } on ExcecaoAutenticacaoOidc catch (e) {
+        if (e.statusCode == 401) {
+          final renovado = await _renovarEPersistirTokens(
+            baseSupabase: base,
+            geracaoInicial: geracaoInicial,
+            userIdInicial: userIdInicial,
+            refreshTokenAtual: refreshAtivo,
+            limparSessaoSeRevogada: true,
+            contexto: 'sincronização de idioma',
+          );
+          if (renovado == null) {
+            return;
+          }
+          jwtAtivo = renovado.accessToken;
+          refreshAtivo = renovado.refreshToken;
+          perfil = await _coordenador.consultarPerfilFailClosed(
+            baseSupabase: base,
+            chaveAnonSupabase: chaveAnonSupabasePadrao,
+            jwtSupabase: jwtAtivo,
+            userId: atual.userId,
+          );
+        } else {
+          rethrow;
+        }
+      }
+
+      if (!_mesmaSessao(geracaoInicial, userIdInicial) ||
+          !perfil.existeNoServidor) {
+        return;
+      }
+
+      if (perfil.exclusaoAgendadaEm != null) {
+        final bloqueada = atual.copiarCom(
+          jwtSupabase: jwtAtivo,
+          refreshToken: refreshAtivo,
+          exclusaoAgendadaEm: perfil.exclusaoAgendadaEm,
+          perfilExisteNoServidor: true,
+        );
+        await _secureStorage.write(
+          key: _chaveSessaoJson,
+          value: jsonEncode(bloqueada.paraMapa()),
+        );
+        _sessaoNotifier.value = bloqueada;
+        return;
+      }
+
+      if (!possuiPreferenciaExplicitaLocal) {
+        if (perfil.idiomaPreferido != null) {
+          if (ResolvedorIdioma.extrairCodigoPrimarioSuportado(
+                perfil.idiomaPreferido,
+              ) !=
+              null) {
+            await _aoAdotarIdiomaRemoto?.call(perfil.idiomaPreferido!);
+          }
+          return;
+        }
+      } else if (perfil.idiomaPreferido == idiomaDesejado) {
+        return;
+      }
+
+      await _coordenador.upsertLinhaPerfisFailFast(
+        baseSupabase: base,
+        chaveAnonSupabase: chaveAnonSupabasePadrao,
+        jwtSupabase: jwtAtivo,
+        linha: LinhaPerfilPublico(
+          userId: atual.userId,
+          autorIdPublico: perfil.autorIdPublico,
+          autorNomePublico: perfil.autorNomePublico,
+          avatarUrl: perfil.avatarUrl,
+          clubeAssociacao: perfil.clubeAssociacao.isEmpty
+              ? null
+              : perfil.clubeAssociacao,
+          idiomaPreferido: idiomaDesejado,
+        ),
+      );
+    } catch (e, stackTrace) {
+      if (e is ExcecaoAutenticacaoOidc && e.contaEmCarencia) {
+        unawaited(reconciliarSessaoEPerfil());
+      }
+      _logger.logFalhaSyncOuDownload(
+        'Falha ao sincronizar idioma_preferido em public.perfis',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// Sincroniza unificadamente `autor_id_publico`, `autor_nome_publico`, `clube_associacao`
-  /// e `avatar_url` (`512x512` WebP no Cloudflare R2) em `public.perfis` e GoTrue (`PUT /auth/v1/user`).
+  /// e `avatar_url` (`512x512` WebP no Cloudflare R2) em `public.perfis` e GoTrue (`PUT /auth/v1/user`),
+  /// validando HTTP 2xx em todas as 4 etapas remotas (sem engolir erros silenciosamente).
   static Future<String?> sincronizarPerfilNoSupabase({
     required SessaoUsuarioNuvem sessao,
     required String nomeCompleto,
     required String? clubeAssociacao,
     Uint8List? bytesAvatarWebp,
     bool removerAvatar = false,
+    String? idiomaPreferidoInicial,
     String? urlSupabase,
     String chaveAnonSupabase = chaveAnonSupabasePadrao,
+    RegistroLogger? logger,
   }) async {
+    final log = logger ?? RegistroLogger.instancia;
+    final coordenador = CoordenadorCarenciaExclusao(logger: log);
     final client = HttpClient();
     final autorId = sessao.autorIdPublico;
     var avatarResolvido = removerAvatar
@@ -686,8 +1291,8 @@ class AutenticacaoNuvemService {
       final urlMidia = _resolverUrlMidiaPerfil(base);
 
       // 1. Upsert inicial em public.perfis garantindo posse sob RLS para o Worker R2
-      await _upsertLinhaPerfisPostgrest(
-        client: client,
+      await coordenador.upsertLinhaPerfisFailFast(
+        clientExistente: client,
         baseSupabase: base,
         chaveAnonSupabase: chaveAnonSupabase,
         jwtSupabase: sessao.jwtSupabase,
@@ -697,17 +1302,30 @@ class AutenticacaoNuvemService {
           autorNomePublico: nomeCompleto,
           avatarUrl: avatarResolvido,
           clubeAssociacao: clubeAssociacao,
+          idiomaPreferido: idiomaPreferidoInicial,
         ),
       );
 
       // 2. Upload ou remoção de avatar 512x512 WebP no Cloudflare R2
       if (removerAvatar) {
-        final reqDel = await client.deleteUrl(
-          Uri.parse('$urlMidia$rotaRemoverMidiaPerfil'),
-        );
+        final uriDel = Uri.parse('$urlMidia$rotaRemoverMidiaPerfil');
+        final reqDel = await client.deleteUrl(uriDel);
         reqDel.headers.set('Authorization', 'Bearer ${sessao.jwtSupabase}');
         final resDel = await reqDel.close();
-        await resDel.drain<void>();
+        final corpoDel = await utf8.decoder.bind(resDel).join();
+        if (resDel.statusCode < 200 || resDel.statusCode >= 300) {
+          throw ExcecaoAutenticacaoOidc(
+            'Falha ao remover avatar no R2 (${resDel.statusCode}): $corpoDel',
+            statusCode: resDel.statusCode,
+            codigoErroServidor:
+                CoordenadorCarenciaExclusao.extrairCodigoErroJson(corpoDel),
+            contaEmCarencia: CoordenadorCarenciaExclusao.ehErroCarenciaExclusao(
+              resDel.statusCode,
+              corpoDel,
+            ),
+            uri: uriDel,
+          );
+        }
         avatarResolvido = null;
       } else {
         var bytesUpload = bytesAvatarWebp;
@@ -736,33 +1354,44 @@ class AutenticacaoNuvemService {
           final bytesNormalizados = await converterImagemParaAvatarWebp(
             bytesUpload,
           );
-          final reqPut = await client.putUrl(
-            Uri.parse('$urlMidia$rotaEnviarAvatarMidiaPerfil'),
-          );
+          final uriPut = Uri.parse('$urlMidia$rotaEnviarAvatarMidiaPerfil');
+          final reqPut = await client.putUrl(uriPut);
           reqPut.headers.set('Authorization', 'Bearer ${sessao.jwtSupabase}');
           reqPut.headers.set('Content-Type', 'image/webp');
           reqPut.add(bytesNormalizados);
           final resPut = await reqPut.close();
           final corpoPut = await utf8.decoder.bind(resPut).join();
-          if (resPut.statusCode >= 200 && resPut.statusCode < 300) {
-            final jsonPut = jsonDecode(corpoPut) as Map<String, dynamic>;
-            avatarResolvido = RespostaUploadMidiaPerfil.fromJson(
-              jsonPut,
-            ).avatarUrl;
-            await _upsertLinhaPerfisPostgrest(
-              client: client,
-              baseSupabase: base,
-              chaveAnonSupabase: chaveAnonSupabase,
-              jwtSupabase: sessao.jwtSupabase,
-              linha: LinhaPerfilPublico(
-                userId: sessao.userId,
-                autorIdPublico: autorId,
-                autorNomePublico: nomeCompleto,
-                avatarUrl: avatarResolvido,
-                clubeAssociacao: clubeAssociacao,
-              ),
+          if (resPut.statusCode < 200 || resPut.statusCode >= 300) {
+            throw ExcecaoAutenticacaoOidc(
+              'Falha ao enviar avatar no R2 (${resPut.statusCode}): $corpoPut',
+              statusCode: resPut.statusCode,
+              codigoErroServidor:
+                  CoordenadorCarenciaExclusao.extrairCodigoErroJson(corpoPut),
+              contaEmCarencia:
+                  CoordenadorCarenciaExclusao.ehErroCarenciaExclusao(
+                    resPut.statusCode,
+                    corpoPut,
+                  ),
+              uri: uriPut,
             );
           }
+          final jsonPut = jsonDecode(corpoPut) as Map<String, dynamic>;
+          avatarResolvido = RespostaUploadMidiaPerfil.fromJson(
+            jsonPut,
+          ).avatarUrl;
+          await coordenador.upsertLinhaPerfisFailFast(
+            clientExistente: client,
+            baseSupabase: base,
+            chaveAnonSupabase: chaveAnonSupabase,
+            jwtSupabase: sessao.jwtSupabase,
+            linha: LinhaPerfilPublico(
+              userId: sessao.userId,
+              autorIdPublico: autorId,
+              autorNomePublico: nomeCompleto,
+              avatarUrl: avatarResolvido,
+              clubeAssociacao: clubeAssociacao,
+            ),
+          );
         }
       }
 
@@ -790,13 +1419,32 @@ class AutenticacaoNuvemService {
         ),
       );
       final resUser = await reqUser.close();
-      await resUser.drain<void>();
-    } catch (_) {
-      // Sincronização em nuvem é best-effort para não bloquear operação offline-first em campo.
+      final corpoUser = await utf8.decoder.bind(resUser).join();
+      if (resUser.statusCode < 200 || resUser.statusCode >= 300) {
+        throw ExcecaoAutenticacaoOidc(
+          'Falha ao atualizar metadados no GoTrue (${resUser.statusCode}): $corpoUser',
+          statusCode: resUser.statusCode,
+          codigoErroServidor: CoordenadorCarenciaExclusao.extrairCodigoErroJson(
+            corpoUser,
+          ),
+          contaEmCarencia: CoordenadorCarenciaExclusao.ehErroCarenciaExclusao(
+            resUser.statusCode,
+            corpoUser,
+          ),
+          uri: uriUser,
+        );
+      }
+      return avatarResolvido;
+    } catch (e, stackTrace) {
+      log.logFalhaSyncOuDownload(
+        'Falha ao sincronizar perfil no Supabase/R2',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     } finally {
       client.close(force: true);
     }
-    return avatarResolvido;
   }
 
   /// Atualiza o Nome Público, Clube/Associação e Avatar da conta autenticada em `public.perfis` / R2
@@ -811,6 +1459,16 @@ class AutenticacaoNuvemService {
     final clubeNormalizado = normalizarClubeAssociacao(clubeAssociacao);
     final clubeTextoLocal = clubeNormalizado ?? '';
 
+    final sessaoAtual = await obterSessaoAtual();
+    if (sessaoAtual != null && sessaoAtual.estaEmCarenciaExclusao) {
+      throw const ExcecaoAutenticacaoOidc(
+        'Não é possível editar o perfil enquanto a conta estiver agendada para exclusão.',
+        statusCode: 403,
+        codigoErroServidor: codigoErroContaExclusaoAgendada,
+        contaEmCarencia: true,
+      );
+    }
+
     await _cryptoService.generateAndStoreKeysIfNeeded();
     await _cryptoService.generateX509Certificate(
       nomeLimpo,
@@ -821,20 +1479,32 @@ class AutenticacaoNuvemService {
       await _sincronizadorPerfilRemoto(nomeLimpo, clubeTextoLocal);
     }
 
-    final sessaoAtual = await obterSessaoAtual();
     if (sessaoAtual == null) {
       return null;
     }
 
     var avatarFinal = removerAvatar ? null : sessaoAtual.avatarUrl;
     if (_sincronizadorPerfilRemoto == null) {
-      avatarFinal = await sincronizarPerfilNoSupabase(
-        sessao: sessaoAtual,
-        nomeCompleto: nomeLimpo,
-        clubeAssociacao: clubeNormalizado,
-        bytesAvatarWebp: bytesAvatarWebp,
-        removerAvatar: removerAvatar,
-      );
+      final idiomaInicial =
+          (!sessaoAtual.perfilExisteNoServidor && _provedorIdiomaLocal != null)
+          ? _provedorIdiomaLocal().codigoIdioma
+          : null;
+      try {
+        avatarFinal = await sincronizarPerfilNoSupabase(
+          sessao: sessaoAtual,
+          nomeCompleto: nomeLimpo,
+          clubeAssociacao: clubeNormalizado,
+          bytesAvatarWebp: bytesAvatarWebp,
+          removerAvatar: removerAvatar,
+          idiomaPreferidoInicial: idiomaInicial,
+          logger: _logger,
+        );
+      } on ExcecaoAutenticacaoOidc catch (e) {
+        if (e.contaEmCarencia) {
+          unawaited(reconciliarSessaoEPerfil());
+        }
+        rethrow;
+      }
     }
 
     final atualizada = sessaoAtual.copiarCom(
@@ -842,11 +1512,14 @@ class AutenticacaoNuvemService {
       clubeAssociacao: clubeTextoLocal,
       avatarUrl: avatarFinal,
       limparAvatarUrl: avatarFinal == null,
+      perfilExisteNoServidor: true,
     );
+    _geracaoSessao++;
     await _secureStorage.write(
       key: _chaveSessaoJson,
       value: jsonEncode(atualizada.paraMapa()),
     );
+    _sessaoNotifier.value = atualizada;
     return atualizada;
   }
 
@@ -860,7 +1533,7 @@ class AutenticacaoNuvemService {
       final mapa = jsonDecode(bruto) as Map<String, dynamic>;
       return SessaoUsuarioNuvem.deMapa(mapa);
     } catch (e) {
-      RegistroLogger.instancia.logAviso(
+      _logger.logAviso(
         'Falha ao decodificar sessão OIDC persistida localmente: $e',
       );
       return null;
@@ -872,9 +1545,26 @@ class AutenticacaoNuvemService {
     return _provedorTokenAppCheck();
   }
 
-  /// Encerra a sessão de nuvem mantendo as chaves ECDSA locais intactas.
+  /// Encerra exclusivamente a sessão na nuvem (preservando laudos SQLite e chaves ECDSA),
+  /// incrementa a geração anti-corrida e dispara `POST /auth/v1/logout?scope=local` de forma não bloqueante.
   Future<void> encerrarSessao() async {
+    _geracaoSessao++;
+    _contaJaExcluidaNotifier.value = false;
+    final sessaoAnterior = _sessaoNotifier.value ?? await obterSessaoAtual();
     await _secureStorage.delete(key: _chaveSessaoJson);
+    _sessaoNotifier.value = null;
+
+    final jwt = sessaoAnterior?.jwtSupabase.trim() ?? '';
+    if (jwt.isNotEmpty) {
+      final base = urlSupabaseAtiva.replaceAll(RegExp(r'/+$'), '');
+      unawaited(
+        _coordenador.encerrarSessaoRemotaLocal(
+          baseSupabase: base,
+          chaveAnonSupabase: chaveAnonSupabasePadrao,
+          jwtSupabase: jwt,
+        ),
+      );
+    }
   }
 }
 
@@ -882,5 +1572,16 @@ final autenticacaoNuvemServiceProvider = Provider<AutenticacaoNuvemService>((
   ref,
 ) {
   final cryptoService = ref.watch(cryptoServiceProvider);
-  return AutenticacaoNuvemService(cryptoService: cryptoService);
+  return AutenticacaoNuvemService(
+    cryptoService: cryptoService,
+    provedorIdiomaLocal: () {
+      final locale = ref.read(idiomaAtivoProvider);
+      final explicito =
+          ref.read(idiomaAtivoProvider.notifier).possuiPreferenciaExplicita;
+      return (codigoIdioma: locale.languageCode, explicito: explicito);
+    },
+    aoAdotarIdiomaRemoto: (codigoRemoto) async {
+      ref.read(idiomaAtivoProvider.notifier).adotarIdiomaRemoto(codigoRemoto);
+    },
+  );
 });

@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -629,4 +630,42 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'Impossible d\'enregistrer l\'identité. Veuillez réessayer.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'Compte programmé pour suppression';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'Votre compte de l\'écosystème Aresta est programmé pour une suppression définitive à partir du $dataHora.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'Tant que la suppression est programmée, l\'accès authentifié à Fixalog est suspendu. Vous pouvez annuler la suppression maintenant pour retrouver votre accès ou vous déconnecter — vos rapports locaux et clés cryptographiques ECDSA restent intacts sur cet appareil.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar =>
+      'ANNULER LA SUPPRESSION ET REVENIR À L\'APP';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'SE DÉCONNECTER';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'ANNULATION DE LA SUPPRESSION...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'Ce compte a déjà été supprimé définitivement et ne peut plus être réactivé. Déconnectez-vous pour continuer sur cet appareil.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'Aucune connexion Internet. Connectez-vous pour annuler la suppression du compte.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'Votre session a expiré ou a été révoquée. Déconnectez-vous et reconnectez-vous pour annuler la suppression.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'Impossible d\'annuler la suppression pour le moment. Veuillez réessayer dans un instant.';
 }

@@ -4,6 +4,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
+import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../fakes/crypto_service_fake.dart';
 import 'autenticacao_nuvem_service_fake.dart';
@@ -133,6 +134,121 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('login em carência expõe sessão bloqueada e impede edição de perfil e sincronização de idioma', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+      );
+
+      final sessao = await fake.entrarComProvedorOidc(ProvedorOidc.google);
+      expect(sessao.estaEmCarenciaExclusao, isTrue);
+      expect(fake.sessaoListenable.value, equals(sessao));
+      expect(await fake.carregarSessaoInicial(), equals(sessao));
+
+      await fake.sincronizarIdiomaPreferido(
+        'es',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+      expect(fake.idiomasSincronizados, isEmpty);
+      await expectLater(
+        fake.atualizarPerfilConta(nomeCompleto: 'Novo', clubeAssociacao: ''),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>().having(
+            (e) => e.contaEmCarencia,
+            'contaEmCarencia',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
+    test('reconciliarSessaoEPerfil contabiliza chamadas e respeita reconciliacaoOverride', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+      );
+      final sessao = await fake.entrarComProvedorOidc(ProvedorOidc.google);
+
+      expect(await fake.reconciliarSessaoEPerfil(), equals(sessao));
+      expect(fake.chamadasReconciliacao, equals(1));
+
+      final sessaoReativada = sessao.copiarCom(limparExclusaoAgendadaEm: true);
+      fake.reconciliacaoOverride = () async => sessaoReativada;
+      expect(await fake.reconciliarSessaoEPerfil(), equals(sessaoReativada));
+      expect(fake.chamadasReconciliacao, equals(2));
+    });
+
+    test('cancelarExclusaoConta ativa contaJaExcluidaListenable quando contaJaExcluida', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+        resultadoCancelamentoConfigurado:
+            ResultadoCancelamentoExclusao.contaJaExcluida,
+      );
+      await fake.entrarComProvedorOidc(ProvedorOidc.google);
+
+      expect(
+        await fake.cancelarExclusaoConta(),
+        equals(ResultadoCancelamentoExclusao.contaJaExcluida),
+      );
+      expect(fake.contaJaExcluidaListenable.value, isTrue);
+    });
+
+    test('cancelarExclusaoConta remove carência e libera sincronização de idioma quando cancelado', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+        resultadoCancelamentoConfigurado:
+            ResultadoCancelamentoExclusao.cancelado,
+      );
+      await fake.entrarComProvedorOidc(ProvedorOidc.google);
+
+      expect(
+        await fake.cancelarExclusaoConta(),
+        equals(ResultadoCancelamentoExclusao.cancelado),
+      );
+      expect(fake.sessaoListenable.value?.estaEmCarenciaExclusao, isFalse);
+      expect(fake.contaJaExcluidaListenable.value, isFalse);
+
+      await fake.sincronizarIdiomaPreferido(
+        'fr',
+        possuiPreferenciaExplicitaLocal: true,
+      );
+      expect(fake.idiomasSincronizados.single.codigoIdioma, equals('fr'));
+    });
+
+    test('cancelarExclusaoConta mantém sessão em carência no portão quando sessaoRevogada', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+        resultadoCancelamentoConfigurado:
+            ResultadoCancelamentoExclusao.sessaoRevogada,
+      );
+      final sessao = await fake.entrarComProvedorOidc(ProvedorOidc.google);
+
+      expect(
+        await fake.cancelarExclusaoConta(),
+        equals(ResultadoCancelamentoExclusao.sessaoRevogada),
+      );
+      expect(fake.sessaoListenable.value, equals(sessao));
+      expect(fake.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
+    });
+
+    test('helpers de teste atualizam sessaoListenable e contaJaExcluidaListenable reativamente', () async {
+      final fake = AutenticacaoNuvemServiceFake(
+        crypto: CryptoServiceFake(),
+        exclusaoAgendadaRetornadaOidc: DateTime.utc(2026, 7, 22, 10),
+      );
+      final sessao = await fake.entrarComProvedorOidc(ProvedorOidc.google);
+      await fake.encerrarSessao();
+
+      fake.atualizarSessaoParaTeste(sessao);
+      expect(fake.sessaoListenable.value, equals(sessao));
+
+      fake.marcarContaJaExcluidaParaTeste(true);
+      expect(fake.contaJaExcluidaListenable.value, isTrue);
     });
   });
 }

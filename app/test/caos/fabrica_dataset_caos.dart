@@ -292,25 +292,14 @@ class AmbienteAppCaos {
       );
     });
 
-    final autenticacaoService = AutenticacaoNuvemService(
-      cryptoService: cryptoServiceFake,
-      autenticadorOidc: (provedor, rawNonce) async => CredencialOidcBruta(
-        userId: sessaoOidc.userId,
-        email: sessaoOidc.email,
-        provedor: provedor,
-        nomeCompleto: sessaoOidc.nomeCompleto,
-        clubeAssociacao: sessaoOidc.clubeAssociacao,
-        jwtSupabase: sessaoOidc.jwtSupabase,
-        idTokenOidc: AutenticacaoNuvemServiceFake.construirIdTokenOidcComNonce(
-          provedor: provedor,
-          sub: sessaoOidc.userId,
-          email: sessaoOidc.email,
-          nomeCompleto: sessaoOidc.nomeCompleto,
-          rawNonce: rawNonce,
-        ),
-      ),
-      provedorTokenAppCheck: () async => 'appcheck-token-caos',
-      sincronizadorPerfilRemoto: (nome, clube) async {},
+    final autenticacaoService = AutenticacaoNuvemServiceFake(
+      crypto: cryptoServiceFake,
+      userIdRetornadoOidc: sessaoOidc.userId,
+      emailRetornadoOidc: sessaoOidc.email,
+      nomeRetornadoOidc: sessaoOidc.nomeCompleto,
+      clubeRetornadoOidc: sessaoOidc.clubeAssociacao,
+      tokenAppCheckRetornado: 'appcheck-token-caos',
+      sessaoArmazenada: sessaoOidc,
     );
 
     final sincronizadorService = SincronizadorNuvemService(

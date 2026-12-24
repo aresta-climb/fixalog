@@ -1193,6 +1193,66 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Não foi possível salvar a identidade. Tente novamente.'**
   String get identidadeErroSalvarGenerico;
+
+  /// No description provided for @exclusaoAgendadaTitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Conta agendada para exclusão'**
+  String get exclusaoAgendadaTitulo;
+
+  /// No description provided for @exclusaoAgendadaSubtitulo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sua conta do ecossistema Aresta está agendada para exclusão definitiva a partir de {dataHora}.'**
+  String exclusaoAgendadaSubtitulo(String dataHora);
+
+  /// No description provided for @exclusaoAgendadaResumoImpacto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Enquanto o agendamento estiver ativo, o uso autenticado no Fixalog fica suspenso. Você pode cancelar a exclusão agora para retomar o acesso normal ou sair da conta — seus laudos locais e chaves criptográficas ECDSA permanecem intactos neste aparelho.'**
+  String get exclusaoAgendadaResumoImpacto;
+
+  /// No description provided for @exclusaoAgendadaBotaoCancelar.
+  ///
+  /// In pt, this message translates to:
+  /// **'CANCELAR EXCLUSÃO E VOLTAR AO APP'**
+  String get exclusaoAgendadaBotaoCancelar;
+
+  /// No description provided for @exclusaoAgendadaBotaoSair.
+  ///
+  /// In pt, this message translates to:
+  /// **'SAIR DA CONTA'**
+  String get exclusaoAgendadaBotaoSair;
+
+  /// No description provided for @exclusaoAgendadaCancelando.
+  ///
+  /// In pt, this message translates to:
+  /// **'CANCELANDO EXCLUSÃO...'**
+  String get exclusaoAgendadaCancelando;
+
+  /// No description provided for @exclusaoAgendadaContaJaExcluida.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esta conta já foi excluída definitivamente e não pode mais ser reativada. Saia da conta para continuar no dispositivo.'**
+  String get exclusaoAgendadaContaJaExcluida;
+
+  /// No description provided for @exclusaoAgendadaErroSemConexao.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem conexão com a internet. Conecte-se para cancelar a exclusão da conta.'**
+  String get exclusaoAgendadaErroSemConexao;
+
+  /// No description provided for @exclusaoAgendadaErroSessaoExpirada.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sua sessão expirou ou foi revogada. Saia e entre novamente para tentar cancelar a exclusão.'**
+  String get exclusaoAgendadaErroSessaoExpirada;
+
+  /// No description provided for @exclusaoAgendadaErroGenerico.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível cancelar a exclusão no momento. Tente novamente em instantes.'**
+  String get exclusaoAgendadaErroGenerico;
 }
 
 class _AppLocalizationsDelegate

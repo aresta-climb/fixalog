@@ -285,5 +285,22 @@
   "identidadeErroLoginOidc": "Não foi possível concluir a autenticação. Tente novamente.",
   "identidadeErroSemConexaoOidc": "Sem conexão com a internet. Conecte-se para vincular sua conta.",
   "identidadeErroSemContaDispositivoOidc": "Nenhuma conta Google encontrada neste aparelho. Adicione uma conta Google nas configurações do dispositivo e tente novamente.",
-  "identidadeErroSalvarGenerico": "Não foi possível salvar a identidade. Tente novamente."
+  "identidadeErroSalvarGenerico": "Não foi possível salvar a identidade. Tente novamente.",
+  "exclusaoAgendadaTitulo": "Conta agendada para exclusão",
+  "exclusaoAgendadaSubtitulo": "Sua conta do ecossistema Aresta está agendada para exclusão definitiva a partir de {dataHora}.",
+  "@exclusaoAgendadaSubtitulo": {
+    "placeholders": {
+      "dataHora": {
+        "type": "String"
+      }
+    }
+  },
+  "exclusaoAgendadaResumoImpacto": "Enquanto o agendamento estiver ativo, o uso autenticado no Fixalog fica suspenso. Você pode cancelar a exclusão agora para retomar o acesso normal ou sair da conta — seus laudos locais e chaves criptográficas ECDSA permanecem intactos neste aparelho.",
+  "exclusaoAgendadaBotaoCancelar": "CANCELAR EXCLUSÃO E VOLTAR AO APP",
+  "exclusaoAgendadaBotaoSair": "SAIR DA CONTA",
+  "exclusaoAgendadaCancelando": "CANCELANDO EXCLUSÃO...",
+  "exclusaoAgendadaContaJaExcluida": "Esta conta já foi excluída definitivamente e não pode mais ser reativada. Saia da conta para continuar no dispositivo.",
+  "exclusaoAgendadaErroSemConexao": "Sem conexão com a internet. Conecte-se para cancelar a exclusão da conta.",
+  "exclusaoAgendadaErroSessaoExpirada": "Sua sessão expirou ou foi revogada. Saia e entre novamente para tentar cancelar a exclusão.",
+  "exclusaoAgendadaErroGenerico": "Não foi possível cancelar a exclusão no momento. Tente novamente em instantes."
 }

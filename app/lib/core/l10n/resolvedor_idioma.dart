@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/local/app_config_record.dart';
 import '../services/banco_dados_local.dart';
+import '../services/sincronizador_idioma_perfil.dart';
 import 'generated/app_localizations.dart';
 
 /// Metadados de um idioma oficialmente suportado pelo Fixalog.
@@ -59,6 +60,14 @@ class ResolvedorIdioma {
     if (codigo == null) return false;
     final normalizado = codigo.trim().toLowerCase();
     return idiomasSuportados.any((i) => i.codigo == normalizado);
+  }
+
+  /// Extrai o código primário de 2 letras suportado pelo Fixalog a partir de uma tag BCP-47
+  /// (ex.: `'pt-BR'` -> `'pt'`, `'es-AR'` -> `'es'`), retornando `null` se não suportado.
+  static String? extrairCodigoPrimarioSuportado(String? codigo) {
+    if (codigo == null) return null;
+    final primario = codigo.trim().split(RegExp(r'[-_]')).first.toLowerCase();
+    return ehSuportado(primario) ? primario : null;
   }
 
   /// Retorna a [OpcaoIdiomaSuportado] correspondente ao [codigo], ou a opção em Inglês (`en`) como fallback.
@@ -156,7 +165,21 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
   static bool ehSuportadoCasoConfigurado(String? codigo) =>
       ResolvedorIdioma.ehSuportado(codigo);
 
-  /// Altera imediatamente o idioma ativo na interface e persiste a preferência na tabela `configuracao_app`.
+  /// Adota localmente um idioma remoto suportado vindo de `public.perfis` (incluindo
+  /// subtags BCP-47 como `'pt-BR'` ou `'es-AR'`) quando não há preferência explícita local,
+  /// sem reescrever `public.perfis.idioma_preferido`.
+  void adotarIdiomaRemoto(String codigoIdioma) {
+    final codigoPrimario = ResolvedorIdioma.extrairCodigoPrimarioSuportado(
+      codigoIdioma,
+    );
+    if (_selecionadoManualmente || codigoPrimario == null) {
+      return;
+    }
+    state = Locale(codigoPrimario);
+  }
+
+  /// Altera imediatamente o idioma ativo na interface, persiste a preferência na tabela
+  /// `configuracao_app` e agenda sincronização em nuvem com *debounce*.
   Future<void> selecionarIdioma(String codigoIdioma) async {
     final novoLocale = ResolvedorIdioma.resolver(
       idiomaPreferidoSalvo: codigoIdioma,
@@ -171,6 +194,13 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
       configExistente.idiomaPreferido = novoLocale.languageCode;
       await banco.salvarConfiguracao(configExistente);
     }
+
+    ref
+        .read(sincronizadorIdiomaPerfilProvider)
+        .agendarSincronizacao(
+          novoLocale.languageCode,
+          possuiPreferenciaExplicitaLocal: true,
+        );
   }
 }
 

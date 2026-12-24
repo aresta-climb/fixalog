@@ -3,6 +3,7 @@
 
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -631,4 +632,41 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get identidadeErroSalvarGenerico =>
       'Identität konnte nicht gespeichert werden. Bitte erneut versuchen.';
+
+  @override
+  String get exclusaoAgendadaTitulo => 'Konto zur Löschung vorgemerkt';
+
+  @override
+  String exclusaoAgendadaSubtitulo(String dataHora) {
+    return 'Ihr Konto im Aresta-Ökosystem ist für die endgültige Löschung ab dem $dataHora vorgemerkt.';
+  }
+
+  @override
+  String get exclusaoAgendadaResumoImpacto =>
+      'Solange die Löschung vorgemerkt ist, bleibt der angemeldete Zugriff auf Fixalog gesperrt. Sie können die Löschung jetzt abbrechen oder sich abmelden — Ihre lokalen Berichte und kryptografischen ECDSA-Schlüssel bleiben auf diesem Gerät unverändert erhalten.';
+
+  @override
+  String get exclusaoAgendadaBotaoCancelar => 'LÖSCHUNG ABBRECHEN UND ZUR APP';
+
+  @override
+  String get exclusaoAgendadaBotaoSair => 'ABMELDEN';
+
+  @override
+  String get exclusaoAgendadaCancelando => 'LÖSCHUNG WIRD ABGEBROCHEN...';
+
+  @override
+  String get exclusaoAgendadaContaJaExcluida =>
+      'Dieses Konto wurde bereits endgültig gelöscht und kann nicht mehr reaktiviert werden. Melden Sie sich ab, um auf diesem Gerät fortzufahren.';
+
+  @override
+  String get exclusaoAgendadaErroSemConexao =>
+      'Keine Internetverbindung. Verbinden Sie sich, um die Kontolöschung abzubrechen.';
+
+  @override
+  String get exclusaoAgendadaErroSessaoExpirada =>
+      'Ihre Sitzung ist abgelaufen oder wurde widerrufen. Melden Sie sich ab und erneut an, um die Löschung abzubrechen.';
+
+  @override
+  String get exclusaoAgendadaErroGenerico =>
+      'Die Löschung konnte derzeit nicht abgebrochen werden. Bitte versuchen Sie es gleich erneut.';
 }

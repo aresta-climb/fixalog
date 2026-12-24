@@ -1,22 +1,22 @@
 // GERADO AUTOMATICAMENTE. NÃO EDITE.
 // Atualizado pelo pacote ferramentas/atualizador_legal
 
-const int kVersaoLegal = 12;
-const String kDataUltimaAtualizacaoLegal = '2026-12-22';
+const int kVersaoLegal = 13;
+const String kDataUltimaAtualizacaoLegal = '2026-12-24';
 
 const Map<String, String> kHashesLegais = {
-  'termos-de-uso-fixalog.md': '501be4f2d9e92c928975073a0d633670105b4af647a3ddccb4c834e62e704aaf',
-  'politica-de-privacidade-fixalog.md': 'e731c608d6631b8da149f77ff888d963df9695ef756a7804acd90c3b7d59a1fd',
-  'ar/termos-de-uso-fixalog.md': '695685f4a72f038746d620512593c17aeb6e743536eac01b45c28271b6a4767b',
-  'ar/politica-de-privacidade-fixalog.md': '62c07853c3018c14cf1878ff661b77e8445be83d345388df45de300e1927413c',
-  'de/termos-de-uso-fixalog.md': '7cbbf598f1408c7369205c657790d753d37d3e54890b1d379bef39b01fc9e038',
-  'de/politica-de-privacidade-fixalog.md': '0da7b3f04327c41e707fa4dc54254b11a79153cb1425dd0f010b63588b7034cd',
-  'en/termos-de-uso-fixalog.md': '0954bc605a43fc559d6d5b57c9b7eca44a208f538ea645708a9119b163edcac2',
-  'en/politica-de-privacidade-fixalog.md': '2720db7cad8584bdb00d71822d35111b959c110329b2e5fb0a45006935bfe7aa',
-  'es/termos-de-uso-fixalog.md': 'f477ad75edcadb9c1ed11bacffd6f9102d75315f6181798dffb71843c6ba73b0',
-  'es/politica-de-privacidade-fixalog.md': '5fa474eb384bede53e35e3cfd4e17c304505905e4c816df101b3a6c657e58c0b',
-  'fr/termos-de-uso-fixalog.md': '6d26ff7c680dcab5e9ce72faa306ba48552ba99082388f8c0a9789ceae62eb69',
-  'fr/politica-de-privacidade-fixalog.md': '14e27d2939d74a17a3abf81dcdf76b0c3a9a6d25834e1d08526ac4f6a4a07400',
-  'ja/termos-de-uso-fixalog.md': 'a160d1a9c826f2c21d753c7855c7f95ab9b9d7c68cc37558c27e5c6d31f7692d',
-  'ja/politica-de-privacidade-fixalog.md': '5c5d9a58128fec179dab3ac6a694347f3bbe494abcd21268cf6bf8d4b208b17b',
+  'termos-de-uso-fixalog.md': '7cf16ee0d246c752d968ec2e41d3a0f211aac9b7083326b00259f14dd005c46a',
+  'politica-de-privacidade-fixalog.md': 'fae4aa488a60bd62e547efa98cfd2117a608ba5669dfaf0a3ee65a694fa1f949',
+  'ar/termos-de-uso-fixalog.md': '52ceeae3c3b3ebed99d3dc9e8d2f23430b91df22a5ae42923729d665aa9a786b',
+  'ar/politica-de-privacidade-fixalog.md': '82062c5af52cd4eb3445f5593973833d7d125829350b3488a6fe11e9ecdadf17',
+  'de/termos-de-uso-fixalog.md': 'bbaf29e6f640ac35508e8ff3937d2e1518bbd44efa377cc314e9bf6cd094dc1a',
+  'de/politica-de-privacidade-fixalog.md': '6db6d289a30dda5aced911e06d0ec8ab0f3e0e472e5085cc0d4a6b6d54680101',
+  'en/termos-de-uso-fixalog.md': '7d66a63d3ea7b5738a79a8c8b57d6cd555eb3b47a1c576105fe1891d40c283b1',
+  'en/politica-de-privacidade-fixalog.md': 'cd2db7054b926fccea1be28b1dca30ea48fd8f03197054736dd15ebf71ccf1be',
+  'es/termos-de-uso-fixalog.md': '23d959c67ac61d1de97a6ec5230fb7dedb72aa25062f8ae33c6305d90c6a0934',
+  'es/politica-de-privacidade-fixalog.md': '611633aef91b60e20f5d274a8693c4ce3bb938ff44082ed78201318a7c3d1a73',
+  'fr/termos-de-uso-fixalog.md': 'c2d2fbfaf616d6151ec7302f4782b9216fba9a15ccdcf256587f6f16249908ea',
+  'fr/politica-de-privacidade-fixalog.md': '44138330455ee9d024af9e698a2b1d8b9c20dce39e73e1acd7dd8ae4ed937e0d',
+  'ja/termos-de-uso-fixalog.md': 'daf72facda229d01441011669fd3208aaf16d1d214fa73a253b66b87d645c359',
+  'ja/politica-de-privacidade-fixalog.md': '76510fd49ca471bdb2eec8b4a40570285881d8a68ef81c341f2c6202bf4722fa',
 };

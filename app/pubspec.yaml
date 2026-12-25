@@ -14,6 +14,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  slang: ^4.7.2
+  slang_flutter: ^4.7.0
   flutter_riverpod: ^2.6.1
   flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.6
@@ -74,7 +76,6 @@ dev_dependencies:
   ffmpeg_kit_flutter_platform_interface: any
   cross_file: any
 flutter:
-  generate: true
   uses-material-design: true
 
   assets:
@@ -85,6 +86,8 @@ flutter:
     - assets/protocols/i18n/es/
     - assets/protocols/i18n/fr/
     - assets/protocols/i18n/de/
+    - assets/protocols/i18n/it/
+    - assets/protocols/i18n/nl/
     - assets/protocols/i18n/ar/
     - assets/protocols/i18n/ja/
     - assets/fonts/
@@ -96,6 +99,8 @@ flutter:
     - legal/repo/public/docs/es/
     - legal/repo/public/docs/fr/
     - legal/repo/public/docs/de/
+    - legal/repo/public/docs/it/
+    - legal/repo/public/docs/nl/
     - legal/repo/public/docs/ar/
     - legal/repo/public/docs/ja/
 

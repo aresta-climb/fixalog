@@ -8,7 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/epub_extrator_service.dart';
@@ -20,6 +20,7 @@ import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
 import '../../../core/services/autenticacao_nuvem_service_fake.dart';
 import '../../../core/services/sincronizador_nuvem_service_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 class FakeEpubExtratorService extends EpubExtratorService {
   final String? caminhoRetorno;
@@ -103,6 +104,7 @@ void main() {
     return ProviderScope(
       key: UniqueKey(),
       overrides: [
+        overrideLocalePtBr,
         sincronizadorNuvemServiceProvider.overrideWithValue(
           sincronizadorOverride ?? sincronizador,
         ),
@@ -463,7 +465,7 @@ void main() {
             localeSistemaProvider.overrideWithValue(const Locale('en')),
           ],
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: ResolvedorIdioma.localesSuportados,
             home: Consumer(
               builder: (context, ref, _) {

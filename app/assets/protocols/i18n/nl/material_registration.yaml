@@ -1,0 +1,235 @@
+protocolo:
+  nome: "Registratie van Onderhoudsmateriaal"
+  descricao: "Protocol voor catalogisering, traceerbaarheid, kwaliteitstests en fabricageprocessen van onderhoudsmaterialen of sets"
+blocos:
+  material_identification:
+    titulo: "Blok 1 — Algemene Identificatie"
+    subtitulo: "Identificatie van het afzonderlijke materiaal of de materiaalset"
+  material_composition:
+    titulo: "Blok 2 — Materiaalspecificaties"
+    subtitulo: "Voeg elk materiaal toe dat onderdeel uitmaakt van deze registratie, inclusief factuur, tests en details"
+conteudos:
+  mat_instruction:
+    titulo: "Identificatie van Materiaal of Set"
+    corpo: "Geef een duidelijke naam aan dit materiaal of deze set (bijv.: 'Set Keilbout 10mm + Haakplaatje' of 'Draadeind RVS 316 14cm'). Deze naam verschijnt in de catalogus wanneer je materialen selecteert tijdens onderhoud."
+  mat_name:
+    label: "Naam van Materiaal of Set"
+    sublabel: "Beschrijvende naam voor snelle herkenning in de catalogus"
+  mat_association_code:
+    label: "Traceercode van de Vereniging"
+    sublabel: "Interne controlecode van de vereniging (optioneel)"
+  mat_date:
+    label: "Registratiedatum"
+    sublabel: "Automatisch ingevuld met de huidige datum (aanpasbaar)"
+  eb_brand:
+    label: "Merk / Fabrikant"
+  eb_alloy:
+    label: "Legering / Materiaal"
+    opcoes:
+      stainless_steel_316:
+        label: "Roestvrij Staal 316 / 316L"
+      stainless_steel_304:
+        label: "Roestvrij Staal 304"
+      titanium:
+        label: "Titanium"
+      other:
+        label: "Overig"
+  eb_dimensions:
+    label: "Diameter en Lengte"
+    sublabel: "Bijv.: 3/8 x 90mm of 10mm x 100mm"
+  eb_batch:
+    label: "Batch- / Partijnummer"
+  eb_expiry:
+    label: "Vervaldatum (indien van toepassing)"
+  eb_media:
+    label: "Foto van het materiaal"
+  eb_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  eb_invoice_supplier:
+    label: "Leverancier / Winkel"
+  eb_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  qt_type:
+    label: "Type Test / Beproeving"
+  qt_result:
+    label: "Resultaat / Behaalde Belasting"
+  qt_media:
+    label: "Media bij Test / Rapport toevoegen"
+  eb_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg trekproeven, schuifproeven of partij-inspecties toe (optioneel)"
+  det_title:
+    label: "Titel van Detail of Stap"
+  det_description:
+    label: "Gedetailleerde Beschrijving"
+  det_media:
+    label: "Media bij Stap / Detail toevoegen"
+  eb_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg extra informatie of stapsgewijze voorbereiding/fabricage toe (optioneel)"
+  hg_brand:
+    label: "Merk / Fabrikant"
+  hg_alloy:
+    label: "Legering / Materiaal"
+    opcoes:
+      stainless_steel_316:
+        label: "Roestvrij Staal 316 / 316L"
+      stainless_steel_304:
+        label: "Roestvrij Staal 304"
+      titanium:
+        label: "Titanium"
+      other:
+        label: "Overig"
+  hg_hole_diameter:
+    label: "Gatdiameter"
+    sublabel: "Bijv.: 3/8 (10mm) of 1/2 (12mm)"
+  hg_batch:
+    label: "Batch- / Partijnummer"
+  hg_media:
+    label: "Foto van het materiaal"
+  hg_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  hg_invoice_supplier:
+    label: "Leverancier / Winkel"
+  hg_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  hg_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg proeven of partij-inspecties toe (optioneel)"
+  hg_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg extra informatie of fabricagestappen toe (optioneel)"
+  rh_brand:
+    label: "Merk / Fabrikant"
+  rh_alloy:
+    label: "Legering / Materiaal"
+    opcoes:
+      stainless_steel_316:
+        label: "Roestvrij Staal 316 / 316L"
+      stainless_steel_304:
+        label: "Roestvrij Staal 304"
+      titanium:
+        label: "Titanium"
+      other:
+        label: "Overig"
+  rh_batch:
+    label: "Batch- / Partijnummer"
+  rh_media:
+    label: "Foto van het materiaal"
+  rh_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  rh_invoice_supplier:
+    label: "Leverancier / Winkel"
+  rh_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  rh_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg proeven of partij-inspecties toe (optioneel)"
+  rh_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg extra informatie of fabricagestappen toe (optioneel)"
+  ca_brand:
+    label: "Merk / Product"
+  ca_expiry:
+    label: "Vervaldatum"
+  ca_batch:
+    label: "Batch- / Partijnummer"
+  ca_media:
+    label: "Foto van verpakking / materiaal"
+  ca_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  ca_invoice_supplier:
+    label: "Leverancier / Winkel"
+  ca_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  ca_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg uithardings-, uittrek- of inspectietests toe (optioneel)"
+  ca_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg extra informatie of voorbereidingsprocedures toe (optioneel)"
+  pq_brand:
+    label: "Merk / Fabrikant"
+  pq_alloy:
+    label: "Materiaal / Legering"
+    opcoes:
+      stainless_steel_316:
+        label: "Roestvrij Staal 316 / 316L"
+      galvanized_steel:
+        label: "Gegalvaniseerd Koolstofstaal"
+      titanium:
+        label: "Titanium"
+      other:
+        label: "Overig"
+  pq_breaking_load:
+    label: "Nominale Breeksterkte (kN)"
+  pq_batch:
+    label: "Batch- / Partijnummer"
+  pq_media:
+    label: "Foto van het materiaal"
+  pq_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  pq_invoice_supplier:
+    label: "Leverancier / Winkel"
+  pq_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  pq_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg proeven of partij-inspecties toe (optioneel)"
+  pq_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg extra informatie of montagegegevens toe (optioneel)"
+  oth_instruction:
+    titulo: "Aangepast Materiaal of Eigen Fabricage"
+    corpo: "Registreer hieronder het aankoopbewijs van de grondstof, eventuele kwaliteitstests en alle fabricagestappen of technische details."
+  oth_invoice_number:
+    label: "Factuur / Bon (Nummer of Sleutel)"
+  oth_invoice_supplier:
+    label: "Leverancier / Winkel"
+  oth_invoice_media:
+    label: "Foto of pdf van de Factuur / Bon"
+  oth_tests:
+    label: "Kwaliteitstests"
+    sublabel: "Voeg uitgevoerde proeven of tests toe (optioneel)"
+  oth_details:
+    label: "Details en Fabricageproces"
+    sublabel: "Voeg elke fabricagestap of technische specificatie toe. Minimaal 1."
+  material_items_list_c:
+    label: "Geregistreerde Materialen"
+    sublabel: "Voeg 1 afzonderlijk materiaal of meerdere onderdelen toe die samen de set vormen. Minimaal 1."
+tipos_acao:
+  expansion_bolt:
+    label: "Mechanisch Anker / Keilbout"
+    sublabel: "Expansiebout of mechanisch draadanker"
+  quality_test:
+    label: "Kwaliteitstest"
+    sublabel: "Mechanische of chemische proef of testrapport"
+  manufacturing_detail:
+    label: "Detail / Fabricagestap"
+    sublabel: "Vrije beschrijving met foto's, video's of pdf's"
+  hanger:
+    label: "Haakplaatje"
+    sublabel: "Ankerplaatje zonder ring"
+  ring_hanger:
+    label: "Haakplaatje met Ring"
+    sublabel: "Standplaats- / abseilset met geïntegreerde ring"
+  chemical_anchor:
+    label: "Chemisch Anker / Lijmhaak"
+    sublabel: "Chemische hars, ampul of lijmhaak"
+  permanent_quickdraw:
+    label: "Permanent Setje"
+    sublabel: "Vast setje, snelschakel en permanente karabiner"
+  other:
+    label: "Overig"
+    sublabel: "Eigen fabricage, aangepaste sets of overige materialen"
+opcoes:
+  stainless_steel_316:
+    label: "Roestvrij Staal 316 / 316L"
+  stainless_steel_304:
+    label: "Roestvrij Staal 304"
+  titanium:
+    label: "Titanium"
+  other:
+    label: "Overig"
+  galvanized_steel:
+    label: "Gegalvaniseerd Koolstofstaal"

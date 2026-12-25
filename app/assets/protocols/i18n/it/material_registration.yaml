@@ -1,0 +1,235 @@
+protocolo:
+  nome: "Registrazione Materiale di Manutenzione"
+  descricao: "Protocollo per la catalogazione, tracciabilità, test di qualità e processi di fabbricazione di materiali o kit di manutenzione"
+blocos:
+  material_identification:
+    titulo: "Blocco 1 — Identificazione Generale"
+    subtitulo: "Identificazione del singolo materiale o del kit di materiali"
+  material_composition:
+    titulo: "Blocco 2 — Specifiche dei Materiali"
+    subtitulo: "Aggiungi ogni materiale che compone questa registrazione, inclusi fattura, test e dettagli"
+conteudos:
+  mat_instruction:
+    titulo: "Identificazione del Materiale o del Kit"
+    corpo: "Definisci un nome chiaro per questo materiale o kit (es.: 'Kit Tassello 10mm + Piastrina' o 'Barra Filettata Inox 316 14cm'). Questo nome apparirà nel catalogo al momento della selezione dei materiali durante una manutenzione."
+  mat_name:
+    label: "Nome del Materiale o del Kit"
+    sublabel: "Nome descrittivo per una rapida identificazione nel catalogo"
+  mat_association_code:
+    label: "Codice di Tracciamento dell'Associazione"
+    sublabel: "Codice interno di controllo dell'associazione (opzionale)"
+  mat_date:
+    label: "Data della Registrazione"
+    sublabel: "Compilata automaticamente con la data odierna (modificabile)"
+  eb_brand:
+    label: "Marca / Produttore"
+  eb_alloy:
+    label: "Lega / Materiale"
+    opcoes:
+      stainless_steel_316:
+        label: "Acciaio Inox 316 / 316L"
+      stainless_steel_304:
+        label: "Acciaio Inox 304"
+      titanium:
+        label: "Titanio"
+      other:
+        label: "Altro"
+  eb_dimensions:
+    label: "Diametro e Lunghezza"
+    sublabel: "Es.: 3/8 x 90mm o 10mm x 100mm"
+  eb_batch:
+    label: "Numero di lotto"
+  eb_expiry:
+    label: "Scadenza (se applicabile)"
+  eb_media:
+    label: "Foto del materiale"
+  eb_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  eb_invoice_supplier:
+    label: "Fornitore / Negozio"
+  eb_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  qt_type:
+    label: "Tipo di Prova / Test"
+  qt_result:
+    label: "Risultato / Carico Ottenuto"
+  qt_media:
+    label: "Allega Media alla Prova / Rapporto"
+  eb_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove di trazione, taglio o ispezioni di lotto (opzionale)"
+  det_title:
+    label: "Titolo del Dettaglio o della Fase"
+  det_description:
+    label: "Descrizione Dettagliata"
+  det_media:
+    label: "Allega Media alla Fase / Dettaglio"
+  eb_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi informazioni extra o fasi di preparazione/fabbricazione (opzionale)"
+  hg_brand:
+    label: "Marca / Produttore"
+  hg_alloy:
+    label: "Lega / Materiale"
+    opcoes:
+      stainless_steel_316:
+        label: "Acciaio Inox 316 / 316L"
+      stainless_steel_304:
+        label: "Acciaio Inox 304"
+      titanium:
+        label: "Titanio"
+      other:
+        label: "Altro"
+  hg_hole_diameter:
+    label: "Diametro del Foro"
+    sublabel: "Es.: 3/8 (10mm) o 1/2 (12mm)"
+  hg_batch:
+    label: "Numero di lotto"
+  hg_media:
+    label: "Foto del materiale"
+  hg_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  hg_invoice_supplier:
+    label: "Fornitore / Negozio"
+  hg_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  hg_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove o ispezioni di lotto (opzionale)"
+  hg_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi informazioni extra o fasi di fabbricazione (opzionale)"
+  rh_brand:
+    label: "Marca / Produttore"
+  rh_alloy:
+    label: "Lega / Materiale"
+    opcoes:
+      stainless_steel_316:
+        label: "Acciaio Inox 316 / 316L"
+      stainless_steel_304:
+        label: "Acciaio Inox 304"
+      titanium:
+        label: "Titanio"
+      other:
+        label: "Altro"
+  rh_batch:
+    label: "Numero di lotto"
+  rh_media:
+    label: "Foto del materiale"
+  rh_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  rh_invoice_supplier:
+    label: "Fornitore / Negozio"
+  rh_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  rh_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove o ispezioni di lotto (opzionale)"
+  rh_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi informazioni extra o fasi di fabbricazione (opzionale)"
+  ca_brand:
+    label: "Marca / Prodotto"
+  ca_expiry:
+    label: "Scadenza"
+  ca_batch:
+    label: "Numero di lotto"
+  ca_media:
+    label: "Foto della confezione / materiale"
+  ca_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  ca_invoice_supplier:
+    label: "Fornitore / Negozio"
+  ca_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  ca_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove di polimerizzazione, estrazione o ispezioni (opzionale)"
+  ca_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi informazioni extra o procedure di preparazione (opzionale)"
+  pq_brand:
+    label: "Marca / Produttore"
+  pq_alloy:
+    label: "Materiale / Lega"
+    opcoes:
+      stainless_steel_316:
+        label: "Acciaio Inox 316 / 316L"
+      galvanized_steel:
+        label: "Acciaio al Carbonio Zincato"
+      titanium:
+        label: "Titanio"
+      other:
+        label: "Altro"
+  pq_breaking_load:
+    label: "Carico di Rottura Nominale (kN)"
+  pq_batch:
+    label: "Numero di lotto"
+  pq_media:
+    label: "Foto del materiale"
+  pq_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  pq_invoice_supplier:
+    label: "Fornitore / Negozio"
+  pq_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  pq_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove o ispezioni di lotto (opzionale)"
+  pq_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi informazioni extra o dettagli di assemblaggio (opzionale)"
+  oth_instruction:
+    titulo: "Materiale Personalizzato o Produzione Propria"
+    corpo: "Registra qui sotto la ricevuta di acquisto della materia prima, eventuali test di qualità e tutte le fasi di fabbricazione o i dettagli tecnici."
+  oth_invoice_number:
+    label: "Fattura / Ricevuta (Numero o Codice)"
+  oth_invoice_supplier:
+    label: "Fornitore / Negozio"
+  oth_invoice_media:
+    label: "Foto o PDF della Fattura / Ricevuta"
+  oth_tests:
+    label: "Test di Qualità"
+    sublabel: "Aggiungi prove o test eseguiti (opzionale)"
+  oth_details:
+    label: "Dettagli e Processo di Fabbricazione"
+    sublabel: "Aggiungi ciascuna fase di fabbricazione o specifica tecnica. Minimo 1."
+  material_items_list_c:
+    label: "Materiali Registrati"
+    sublabel: "Aggiungi 1 materiale singolo o più elementi che compongono il kit. Minimo 1."
+tipos_acao:
+  expansion_bolt:
+    label: "Tassello Meccanico / Fix"
+    sublabel: "Tassello ad espansione o prigioniero meccanico"
+  quality_test:
+    label: "Test di Qualità"
+    sublabel: "Prova meccanica, chimica o certificato"
+  manufacturing_detail:
+    label: "Dettaglio / Fase di Fabbricazione"
+    sublabel: "Descrizione libera con foto, video o PDF"
+  hanger:
+    label: "Piastrina"
+    sublabel: "Piastrina di ancoraggio senza anello"
+  ring_hanger:
+    label: "Piastrina con Anello"
+    sublabel: "Gruppo di sosta / calata con anello integrato"
+  chemical_anchor:
+    label: "Ancoraggio Chimico"
+    sublabel: "Resina chimica, fiala o fittone resinato"
+  permanent_quickdraw:
+    label: "Rinvio Fisso"
+    sublabel: "Rinvio permanente, maglia rapida e connettore fisso"
+  other:
+    label: "Altro"
+    sublabel: "Produzione propria, kit personalizzati o altri materiali"
+opcoes:
+  stainless_steel_316:
+    label: "Acciaio Inox 316 / 316L"
+  stainless_steel_304:
+    label: "Acciaio Inox 304"
+  titanium:
+    label: "Titanio"
+  other:
+    label: "Altro"
+  galvanized_steel:
+    label: "Acciaio al Carbonio Zincato"

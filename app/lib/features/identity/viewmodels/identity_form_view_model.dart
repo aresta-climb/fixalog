@@ -140,7 +140,9 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
   }
 
   /// Seleciona uma nova imagem da galeria e converte para `512x512` WebP (`q=80`).
-  Future<void> selecionarFotoAvatar() async {
+  Future<void> selecionarFotoAvatar({
+    Locale locale = ResolvedorIdioma.localeFallback,
+  }) async {
     try {
       final bytes = await _seletorBytesFoto();
       if (bytes != null && bytes.isNotEmpty) {
@@ -153,10 +155,9 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
         );
       }
     } catch (e) {
+      final tIdentidade = ResolvedorIdioma.obterTraducoes(locale).identidade;
       _logger.logAviso('Falha ao selecionar ou converter foto de avatar: $e');
-      state = state.copyWith(
-        errorMessage: 'Não foi possível processar a imagem selecionada.',
-      );
+      state = state.copyWith(errorMessage: tIdentidade.erroProcessarAvatar);
     }
   }
 
@@ -178,7 +179,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
   /// pública ECDSA local ao `id_token` OIDC e carregando `public.perfis`.
   Future<void> autenticarComProvedor(
     ProvedorOidc provedor, {
-    Locale locale = const Locale('pt'),
+    Locale locale = ResolvedorIdioma.localeFallback,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
@@ -200,7 +201,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     } on ExcecaoAutenticacaoCancelada {
       state = state.copyWith(isLoading: false, errorMessage: null);
     } catch (e, stackTrace) {
-      final l10n = ResolvedorIdioma.obterTraducoes(locale);
+      final tIdentidade = ResolvedorIdioma.obterTraducoes(locale).identidade;
       final semContaDispositivo =
           e is ExcecaoAutenticacaoOidc && e.semCredencialDispositivo;
       final semRede =
@@ -223,10 +224,10 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage: semContaDispositivo
-            ? l10n.identidadeErroSemContaDispositivoOidc
+            ? tIdentidade.erroSemContaDispositivoOidc
             : (semRede
-                  ? l10n.identidadeErroSemConexaoOidc
-                  : l10n.identidadeErroLoginOidc),
+                  ? tIdentidade.erroSemConexaoOidc
+                  : tIdentidade.erroLoginOidc),
       );
     }
   }
@@ -237,13 +238,12 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
     String nome,
     String clube, {
     bool exigirAutenticacaoOidc = false,
-    Locale locale = const Locale('pt'),
+    Locale locale = ResolvedorIdioma.localeFallback,
   }) async {
+    final tIdentidade = ResolvedorIdioma.obterTraducoes(locale).identidade;
     final nomeTratado = nome.trim();
     if (nomeTratado.isEmpty) {
-      state = state.copyWith(
-        errorMessage: 'Atenção. O nome não pode estar vazio.',
-      );
+      state = state.copyWith(errorMessage: tIdentidade.erroNomeVazio);
       return;
     }
 
@@ -251,7 +251,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
       final sessaoSalva = await _autenticacaoService.obterSessaoAtual();
       if (sessaoSalva == null) {
         state = state.copyWith(
-          errorMessage: 'Autentique-se com Google ou Apple antes de continuar.',
+          errorMessage: tIdentidade.erroAutenticacaoObrigatoria,
         );
         return;
       }
@@ -290,7 +290,6 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
 
       state = state.copyWith(isLoading: false, isSuccess: true);
     } catch (e, stackTrace) {
-      final l10n = ResolvedorIdioma.obterTraducoes(locale);
       _logger.logError(
         'Falha ao registrar identidade local e certificado X.509',
         error: e,
@@ -298,7 +297,7 @@ class IdentityFormViewModel extends StateNotifier<IdentityFormState> {
       );
       state = state.copyWith(
         isLoading: false,
-        errorMessage: l10n.identidadeErroSalvarGenerico,
+        errorMessage: tIdentidade.erroSalvarGenerico,
       );
     }
   }

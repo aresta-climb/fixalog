@@ -2,19 +2,21 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/home/views/new_protocol_screen.dart';
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/core/models/local/identity_record.dart';
 import 'package:fixalog/features/wizard/views/wizard_screen.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 // Helper: monta a tela com um provider de identidade configurado.
 Widget _buildScreen({IdentityRecord? identity}) {
   return ProviderScope(
     overrides: [
+      overrideLocalePtBr,
       currentIdentityProvider.overrideWith(
         (ref) async => identity ?? IdentityRecord(),
       ),
@@ -200,7 +202,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: Scaffold(
                 body: Consumer(
@@ -216,23 +218,23 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('SELECT PROTOCOL'), findsOneWidget);
-        expect(find.text('Visual Inspection'), findsOneWidget);
+        expect(find.text('NEW MAINTENANCE LOG'), findsOneWidget);
+        expect(find.text('Visual Inspection of\nFixed Hardware'), findsOneWidget);
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('ar');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('اختر البروتوكول'), findsOneWidget);
+        expect(find.text('سجل صيانة جديد'), findsOneWidget);
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('ja');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('プロトコルを選択'), findsOneWidget);
-        expect(find.text('目視点検'), findsOneWidget);
+        expect(find.text('新規メンテナンス記録'), findsOneWidget);
+        expect(find.text('固定支点の\n目視点検'), findsOneWidget);
       },
     );
   });

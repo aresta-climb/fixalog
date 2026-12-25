@@ -386,9 +386,56 @@ void main() {
       final zipAr = ZipDecoder().decodeBytes(epubAr);
       final navAr = utf8.decode(zipAr.files.firstWhere((f) => f.name == 'OEBPS/nav.xhtml').content as List<int>);
       expect(navAr, contains('lang="ar" dir="rtl"'));
+      expect(navAr, contains('<title>الفهرس</title>'));
+      expect(navAr, contains('تقرير الفحص'));
       final opfAr = utf8.decode(zipAr.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content as List<int>);
       expect(opfAr, contains('<dc:language>ar</dc:language>'));
       expect(opfAr, contains('href="fonts/NotoSansArabic-Regular.ttf" media-type="font/ttf"'));
+
+      // Verifica localização do nav.xhtml e dc:language em Italiano (it) e Neerlandês (nl)
+      final epubIt = empacotador.empacotarEpub(
+        idSessao: 'sessao_it',
+        idProtocolo: 'visual_inspection_v1',
+        xhtmlConteudo: '<html lang="it"><body>Rapporto</body></html>',
+        cssConteudo: 'body {}',
+        binarypb: Uint8List.fromList([1]),
+        codigoIdioma: 'it',
+        materiaisAninhados: {
+          'mat-it': {'OEBPS/relatorio.xhtml': Uint8List.fromList([1])},
+        },
+        titulosMateriais: {'mat-it': 'Fittone Inox 316L'},
+      );
+      final zipIt = ZipDecoder().decodeBytes(epubIt);
+      final navIt = utf8.decode(zipIt.files.firstWhere((f) => f.name == 'OEBPS/nav.xhtml').content as List<int>);
+      expect(navIt, contains('lang="it"'));
+      expect(navIt, contains('Indice di Navigazione'));
+      expect(navIt, contains('Rapporto di Ispezione'));
+      expect(navIt, contains('Materiale: Fittone Inox 316L'));
+
+      final epubNl = empacotador.empacotarEpub(
+        idSessao: 'sessao_nl&1',
+        idProtocolo: 'visual_inspection_<v1>',
+        xhtmlConteudo: '<html lang="nl"><body>Rapport</body></html>',
+        cssConteudo: 'body {}',
+        binarypb: Uint8List.fromList([1]),
+        codigoIdioma: 'nl',
+        materiaisAninhados: {
+          'mat-nl': {'OEBPS/relatorio.xhtml': Uint8List.fromList([1])},
+        },
+        titulosMateriais: {'mat-nl': 'Kit Plaqueta & Parabolt <316L> "A"'},
+      );
+      final zipNl = ZipDecoder().decodeBytes(epubNl);
+      final navNl = utf8.decode(zipNl.files.firstWhere((f) => f.name == 'OEBPS/nav.xhtml').content as List<int>);
+      expect(navNl, contains('lang="nl"'));
+      expect(navNl, contains('Navigatie-inhoudsopgave'));
+      expect(navNl, contains('Inspectierapport'));
+      expect(
+        navNl,
+        contains('Materiaal: Kit Plaqueta &amp; Parabolt &lt;316L&gt; &quot;A&quot;'),
+      );
+      final opfNl = utf8.decode(zipNl.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content as List<int>);
+      expect(opfNl, contains('<dc:identifier id="pub-id">sessao_nl&amp;1</dc:identifier>'));
+      expect(opfNl, contains('<dc:title>visual_inspection_&lt;v1&gt;</dc:title>'));
     });
 
     test('carregarFontesNotoSansParaIdioma deve carregar fontes via AssetBundle e fazer fallback para arquivo local se o bundle falhar', () async {

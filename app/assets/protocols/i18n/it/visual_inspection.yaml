@@ -1,0 +1,141 @@
+protocolo:
+  nome: "Ispezione Visiva delle Protezioni Fisse"
+  descricao: "Rapporto di monitoraggio periodico e ispezione visiva punto per punto delle protezioni fisse esistenti senza intervento meccanico."
+blocos:
+  route:
+    titulo: "Blocco 1 — Identificazione della Via"
+    subtitulo: "Dati di data, posizione e identificazione della via ispezionata"
+  inspection:
+    titulo: "Blocco 2 — Ispezione Punto per Punto"
+    subtitulo: "Registra lo stato visivo di ciascun punto valutato lungo la via. Minimo 1."
+  assessment:
+    titulo: "Blocco 3 — Stato Finale della Via"
+    subtitulo: "Riepilogo generale dello stato della via dopo l'ispezione visiva"
+conteudos:
+  route_notice:
+    titulo: "Identificazione della Via"
+    corpo: "Compila i dati di posizione e la data dell'ispezione visiva. Le coordinate GPS sono obbligatorie."
+  route_date:
+    label: "Data dell'Ispezione"
+    sublabel: "Compilata automaticamente con la data odierna (modificabile)"
+  route_gps:
+    label: "Posizione GPS"
+  route_name:
+    label: "Nome della Via"
+  route_sector:
+    label: "Settore / Falesia"
+  route_peak:
+    label: "Vetta / Area"
+  vi_ap_position:
+    label: "Posizione / Identificazione del Punto"
+    sublabel: "Es.: 1ª protezione, 3º fittone, protezione del passo chiave"
+  vi_ap_condition:
+    label: "Stato Generale della Protezione"
+    sublabel: "Valuta visivamente l'integrità fisica del metallo e del fissaggio."
+    opcoes:
+      good:
+        label: "Buono"
+        sublabel: "NESSUNA ANOMALIA"
+      worn:
+        label: "Usurato / Attenzione"
+        sublabel: "MONITORARE"
+      critical:
+        label: "Critico / Non Idoneo"
+        sublabel: "RICHIEDE SOSTITUZIONE"
+  vi_ap_corrosion:
+    label: "Presenza di Corrosione o Gioco?"
+    sublabel: "Verifica segni di ossidazione, crepe o rotazione della piastrina."
+  vi_ap_notes:
+    label: "Osservazioni"
+  vi_ap_media:
+    label: "Media di Evidenza"
+    sublabel: "Allega foto o video che mostrino lo stato del punto"
+  vi_ba_position:
+    label: "Identificazione della Sosta"
+    sublabel: "Es.: Sosta S1, Sosta Finale"
+  vi_ba_condition:
+    label: "Stato Generale della Sosta"
+    opcoes:
+      good:
+        label: "Buono"
+        sublabel: "NESSUNA ANOMALIA"
+      worn:
+        label: "Usurato / Attenzione"
+        sublabel: "MONITORARE USURA ANELLO/MAGLIA"
+      critical:
+        label: "Critico / Non Idoneo"
+        sublabel: "RICHIEDE MANUTENZIONE IMMEDIATA"
+  vi_ba_corrosion:
+    label: "Presenza di Corrosione o Solco Profondo?"
+  vi_ba_notes:
+    label: "Osservazioni"
+  vi_ba_media:
+    label: "Media di Evidenza"
+  vi_re_description:
+    label: "Posizione e Descrizione della Segnalazione"
+  vi_re_condition:
+    label: "Livello di Attenzione"
+    opcoes:
+      informative:
+        label: "Informativo / Basso Rischio"
+        sublabel: "Nessun impatto immediato sulla sicurezza"
+      warning:
+        label: "Attenzione"
+        sublabel: "Richiede cautela in arrampicata o pulizia futura"
+      critical:
+        label: "Rischio Critico"
+        sublabel: "Rischio di caduta massi o incidente"
+  vi_re_media:
+    label: "Media di Evidenza (opzionale)"
+  inspection_list_c:
+    label: "Punti Ispezionati"
+    sublabel: "Aggiungi ogni protezione, sosta o condizione della roccia valutata. Minimo 1."
+  assessment_condition:
+    label: "Stato finale della via per l'arrampicata"
+    opcoes:
+      open:
+        label: "Aperta all'arrampicata"
+        sublabel: "Protezioni in buone condizioni visive"
+      open_with_restrictions:
+        label: "Aperta con restrizioni"
+        sublabel: "Alcuni punti richiedono attenzione — verificare le osservazioni"
+      closed:
+        label: "Chiusa / In Attesa di Manutenzione"
+        sublabel: "Non arrampicare fino all'esecuzione della manutenzione"
+  assessment_comments:
+    label: "Riepilogo e osservazioni generali dell'ispezione (opzionale)"
+tipos_acao:
+  anchor_protection:
+    label: "Protezione / Ancoraggio"
+    sublabel: "Piastrina, tassello ad espansione, fittone o ancoraggio chimico intermedio"
+  belay_rappel_station:
+    label: "Sosta / Calata"
+    sublabel: "Sosta doppia/tripla, anelli o catene"
+  rock_environment:
+    label: "Roccia / Ambiente"
+    sublabel: "Masso instabile, lama precaria, vegetazione o accesso"
+opcoes:
+  good:
+    label: "Buono"
+    sublabel: "NESSUNA ANOMALIA"
+  worn:
+    label: "Usurato / Attenzione"
+    sublabel: "MONITORARE"
+  critical:
+    label: "Critico / Non Idoneo"
+    sublabel: "RICHIEDE SOSTITUZIONE"
+  informative:
+    label: "Informativo / Basso Rischio"
+    sublabel: "Nessun impatto immediato sulla sicurezza"
+  warning:
+    label: "Attenzione"
+    sublabel: "Richiede cautela in arrampicata o pulizia futura"
+  open:
+    label: "Aperta all'arrampicata"
+    sublabel: "Protezioni in buone condizioni visive"
+  open_with_restrictions:
+    label: "Aperta con restrizioni"
+    sublabel: "Alcuni punti richiedono attenzione — verificare le osservazioni"
+  closed:
+    label: "Chiusa / In Attesa di Manutenzione"
+    sublabel: "Non arrampicare fino all'esecuzione della manutenzione"

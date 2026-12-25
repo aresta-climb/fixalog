@@ -8,6 +8,7 @@ void main() {
   group('Paridade de Contratos Canônicos aresta_api', () {
     const contratosSincronizados = <String>[
       'identidade_perfil',
+      'idiomas_oficiais',
       'midia_perfil',
       'perfil',
     ];

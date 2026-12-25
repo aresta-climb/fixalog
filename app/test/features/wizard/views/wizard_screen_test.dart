@@ -3,11 +3,13 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/protocol_parser.dart';
@@ -25,6 +27,14 @@ import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
 import '../../../fakes/servico_galeria_dispositivo_fake.dart';
 import '../../../fakes/video_transcoder_service_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
+
+class _FakeGeolocatorDesativado extends Fake
+    with MockPlatformInterfaceMixin
+    implements GeolocatorPlatform {
+  @override
+  Future<bool> isLocationServiceEnabled() async => false;
+}
 
 void main() {
   const testYaml = '''
@@ -49,8 +59,9 @@ blocos:
   group('WizardScreen Widget Tests', () {
     testWidgets('renderiza o cabeçalho e campo de texto do protocolo YAML', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: testYaml),
           ),
         ),
@@ -65,8 +76,9 @@ blocos:
 
     testWidgets('botão de avanço habilita após preencher campo obrigatório', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: testYaml),
           ),
         ),
@@ -108,8 +120,9 @@ blocos:
               obrigatorio: true
 ''';
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: videoYaml),
           ),
         ),
@@ -155,8 +168,9 @@ blocos:
               obrigatorio: true
 ''';
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: fotoYaml),
           ),
         ),
@@ -200,8 +214,9 @@ blocos:
               preencher_data_atual: true
 ''';
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: dataYaml),
           ),
         ),
@@ -260,8 +275,9 @@ blocos:
                                   obrigatorio: true
 ''';
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: yamlAninhado),
           ),
         ),
@@ -323,7 +339,7 @@ blocos:
           obrigatorio: true
 ''';
 
-      final containerPai = ProviderContainer();
+      final containerPai = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(containerPai.dispose);
 
       await tester.pumpWidget(
@@ -383,7 +399,7 @@ blocos:
               obrigatorio: true
 ''';
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(container.dispose);
 
       await tester.pumpWidget(
@@ -448,7 +464,7 @@ blocos:
                             obrigatorio: true
 ''';
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(container.dispose);
 
       await tester.pumpWidget(
@@ -496,7 +512,7 @@ blocos:
     testWidgets('BottomSheet de seleção de tipo permite rolar sem overflow e selecionar a 6ª opção Outro', (tester) async {
       final yamlCadastroMat = File('assets/protocols/cadastro_material.yaml').readAsStringSync();
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(container.dispose);
 
       await tester.pumpWidget(
@@ -562,6 +578,7 @@ blocos:
 
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
@@ -614,6 +631,7 @@ blocos:
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [overrideLocalePtBr],
           child: MaterialApp(
             builder: (context, child) {
               final mq = MediaQuery.of(context);
@@ -662,6 +680,7 @@ blocos:
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [overrideLocalePtBr],
           child: MaterialApp(
             home: WizardScreen(initialYaml: yamlCadastro),
           ),
@@ -784,8 +803,9 @@ blocos:
 ''';
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: ramoInlineYaml),
           ),
         ),
@@ -851,6 +871,7 @@ blocos:
       int contadorPdfs = 0;
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
@@ -971,6 +992,7 @@ blocos:
       final completerRaster = Completer<List<Uint8List>>();
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
@@ -1116,8 +1138,9 @@ blocos:
 ''';
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: const MaterialApp(
             home: WizardScreen(initialYaml: detalheLongoYaml),
           ),
         ),
@@ -1208,6 +1231,7 @@ blocos:
 
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
@@ -1292,7 +1316,7 @@ blocos:
               obrigatorio: true
 ''';
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(container.dispose);
 
       await tester.pumpWidget(
@@ -1417,6 +1441,7 @@ blocos:
       final transcoderFake = VideoTranscoderServiceFake(duracaoPadraoSegundos: 30.0);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
@@ -1523,6 +1548,20 @@ blocos:
             btnSeguinte: '次へ',
             dirEsperada: TextDirection.ltr,
           ),
+          (
+            locale: const Locale('it'),
+            labelData: "Data dell'Ispezione",
+            labelVia: 'Nome della Via',
+            btnSeguinte: 'AVANTI',
+            dirEsperada: TextDirection.ltr,
+          ),
+          (
+            locale: const Locale('nl'),
+            labelData: 'Inspectiedatum',
+            labelVia: 'Routenaam',
+            btnSeguinte: 'VOLGENDE',
+            dirEsperada: TextDirection.ltr,
+          ),
         ]) {
           await tester.pumpWidget(
             ProviderScope(
@@ -1532,8 +1571,8 @@ blocos:
               ],
               child: MaterialApp(
                 locale: caso.locale,
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
-                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                supportedLocales: ResolvedorIdioma.localesSuportados,
                 home: WizardScreen(initialYaml: yamlInspecao),
               ),
             ),
@@ -1592,6 +1631,7 @@ blocos:
 
         final container = ProviderContainer(
           overrides: [
+            overrideLocalePtBr,
             sessionBundleManagerProvider.overrideWithValue(
               SessionBundleManager(baseDirectoryGetter: () async => tempDir),
             ),
@@ -1723,6 +1763,7 @@ blocos:
 
         final container = ProviderContainer(
           overrides: [
+            overrideLocalePtBr,
             bancoDadosLocalProvider.overrideWithValue(banco),
             sessionBundleManagerProvider.overrideWithValue(sessionManager),
             generationRecoveryProvider.overrideWithValue(recoveryService),
@@ -1795,6 +1836,224 @@ blocos:
           container.read(generationProvider).outputPath,
           equals(esperado),
         );
+      },
+    );
+
+    testWidgets(
+      'Exibe avisos localizados de campos obrigatórios, passo bloqueado, remoção de item, GPS desativado, tipos não suportados, refMateriais de bloco vazio e erro na geração',
+      (tester) async {
+        // 1. Aviso de campos obrigatórios + aviso ao tocar passo bloqueado + remoção de item em lista
+        const yamlFluxoAvisos = '''
+id: "fluxo_avisos"
+nome: "Fluxo Avisos"
+versao: "1"
+blocos:
+  - id: "b1"
+    titulo: "Bloco 1"
+    steps:
+      - id: "s1"
+        titulo: "Passo Um"
+        conteudos:
+          - id: "campo_obrig"
+            campo_simples:
+              label: "Campo Obrigatório"
+              tipo: "TEXT"
+              obrigatorio: true
+          - id: "lista_teste"
+            lista_acoes:
+              label: "Itens"
+              tipos_disponiveis:
+                - id: "t1"
+                  label: "Grampo"
+                  steps:
+                    - id: "st1"
+                      conteudos:
+                        - id: "desc"
+                          campo_simples:
+                            label: "Descrição"
+                            tipo: "TEXT"
+      - id: "s2"
+        titulo: "Passo Bloqueado"
+        conteudos:
+          - id: "campo_2"
+            campo_simples:
+              label: "Segundo Campo"
+              tipo: "TEXT"
+''';
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [overrideLocalePtBr],
+            child: const MaterialApp(
+              home: WizardScreen(initialYaml: yamlFluxoAvisos),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tenta avançar sem preencher campo obrigatório -> SnackBar localizado
+        final btnAvancar = find.text('PULAR');
+        await tester.ensureVisible(btnAvancar);
+        await tester.tap(btnAvancar);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Preencha todos os campos obrigatórios para prosseguir.'),
+          findsOneWidget,
+        );
+        ScaffoldMessenger.of(
+          tester.element(find.byType(WizardScreen)),
+        ).clearSnackBars();
+        await tester.pumpAndSettle();
+
+        // Toca no passo 2 bloqueado -> SnackBar de passo anterior obrigatório
+        final passoBloqueado = find.text('Segundo Campo');
+        await tester.ensureVisible(passoBloqueado);
+        await tester.tap(passoBloqueado, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Preencha todos os campos obrigatórios do passo anterior para prosseguir.',
+          ),
+          findsOneWidget,
+        );
+
+        // Adiciona 1 item na lista e testa diálogo de remoção (CANCELAR e depois REMOVER)
+        final btnAdd = find.text('ADICIONAR ITEM');
+        await tester.ensureVisible(btnAdd);
+        await tester.tap(btnAdd);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Grampo').last);
+        await tester.pumpAndSettle();
+
+        final btnRemoverIcone = find.byIcon(Icons.delete_outline).first;
+        await tester.ensureVisible(btnRemoverIcone);
+        await tester.tap(btnRemoverIcone);
+        await tester.pumpAndSettle();
+        expect(find.text('Remover item?'), findsOneWidget);
+        expect(find.text('Remover "Grampo"?'), findsOneWidget);
+        await tester.tap(find.text('CANCELAR'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.delete_outline).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('REMOVER'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.delete_outline), findsNothing);
+
+        // 2. Tipo de conteúdo não suportado, tipo de campo não implementado (SIGNATURE), refMateriais vazio do bloco 1 e GPS desativado
+        final geolocatorOriginal = GeolocatorPlatform.instance;
+        GeolocatorPlatform.instance = _FakeGeolocatorDesativado();
+        addTearDown(() => GeolocatorPlatform.instance = geolocatorOriginal);
+
+        final container = ProviderContainer(
+          overrides: [
+            overrideLocalePtBr,
+            sessionBundleManagerProvider.overrideWithValue(
+              SessionBundleManager(
+                baseDirectoryGetter: () async =>
+                    throw StateError('Disco indisponível'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final protoEspecial = DefinicaoProtocolo(
+          id: 'proto_especial',
+          nome: 'Especial',
+          versao: '1',
+          blocos: [
+            Bloco(
+              id: 'b1',
+              titulo: 'Bloco Especial',
+              steps: [
+                Step(
+                  id: 's1',
+                  conteudos: [
+                    ConteudoStep(id: 'vazio_nao_suportado'),
+                    ConteudoStep(
+                      id: 'campo_sig',
+                      campoSimples: StepCampoSimples(
+                        label: 'Assinatura',
+                        tipo: StepCampoSimples_TipoCampo.SIGNATURE,
+                      ),
+                    ),
+                    ConteudoStep(
+                      id: 'campo_gps',
+                      campoSimples: StepCampoSimples(
+                        label: 'GPS',
+                        tipo: StepCampoSimples_TipoCampo.GPS,
+                      ),
+                    ),
+                    ConteudoStep(
+                      id: 'ref_bloco',
+                      refMateriais: StepRefMateriais(
+                        label: 'Materiais do Bloco',
+                        origemCatalogo: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+        container.read(wizardControllerProvider.notifier).loadProtocol(protoEspecial);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: WizardScreen(initialYaml: '', isEditing: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tipo de conteúdo não suportado'), findsOneWidget);
+        expect(find.text('Tipo não implementado: SIGNATURE'), findsOneWidget);
+        expect(
+          find.textContaining('Nenhum material registrado no Bloco 1.'),
+          findsOneWidget,
+        );
+
+        final btnGps = find.text('CAPTURAR POSIÇÃO GPS');
+        await tester.ensureVisible(btnGps);
+        await tester.tap(btnGps);
+        await tester.pumpAndSettle();
+        expect(find.text('Serviço de localização desativado.'), findsOneWidget);
+
+        // 3. Erro ao gerar relatório no SummaryConclusionCard exibe SnackBar localizado
+        final containerErroGeracao = ProviderContainer(
+          overrides: [
+            overrideLocalePtBr,
+            sessionBundleManagerProvider.overrideWithValue(
+              SessionBundleManager(
+                baseDirectoryGetter: () async =>
+                    throw StateError('Disco indisponível'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(containerErroGeracao.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            key: UniqueKey(),
+            container: containerErroGeracao,
+            child: MaterialApp(
+              key: UniqueKey(),
+              home: const Scaffold(
+                body: SummaryConclusionCard(retornarAoConcluir: true),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('GERAR RELATÓRIO'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Erro ao gerar relatório:'), findsOneWidget);
       },
     );
   });

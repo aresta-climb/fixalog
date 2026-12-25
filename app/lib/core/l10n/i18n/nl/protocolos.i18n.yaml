@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "ONAFHANKELIJK BEHAKER"
+saudacaoComNome: "Goede dag, {nome}."
+saudacaoSemNome: "Goede dag."
+secaoNovoRegistro: "NIEUWE ONDERHOUDSREGISTRATIE"
+botaoIniciar: "STARTEN"
+tagPreventivo: "PREVENTIEF PROTOCOL"
+tagTecnico: "TECHNISCH PROTOCOL"
+tagRegistroLivre: "VRIJE REGISTRATIE"
+tagCatalogoInsumos: "MATERIAALCATALOGUS"
+cardInspecaoTitulo: "Visuele Inspectie van\nVaste Zekeringen"
+cardManutencaoTitulo: "Onderhoud van\nVaste Zekeringen"
+cardAberturaTitulo: "Route-opening"
+cardExpressoTitulo: "Snelle Registratie\n(Foto's + Locatie)"
+cardMaterialTitulo: "Registratie van\nMaterialen"

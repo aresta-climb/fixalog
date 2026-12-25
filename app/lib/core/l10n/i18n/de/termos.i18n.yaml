@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+tituloTela: "Nutzungsbedingungen und Technische Prüfung"
+erroCarregar: "Die lokalen Nutzungsbedingungen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+botaoTentarNovamente: "Erneut Versuchen"
+botaoLerPolitica: "Datenschutzerklärung Lesen"
+checkboxDeclaro: "Ich habe die Nutzungsbedingungen und die Datenschutzerklärung gelesen und stimme ihnen zu."
+botaoAceitar: "Bedingungen Akzeptieren und Fortfahren"
+politicaPrivacidadeTitulo: "Datenschutzerklärung - Fixalog"

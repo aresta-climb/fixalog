@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+tituloTela: "Conditions d'Utilisation et Audit Technique"
+erroCarregar: "Impossible de charger les conditions d'utilisation locales. Veuillez réessayer."
+botaoTentarNovamente: "Réessayer"
+botaoLerPolitica: "Lire la Politique de Confidentialité"
+checkboxDeclaro: "J'ai lu et j'accepte les Conditions d'Utilisation et la Politique de Confidentialité."
+botaoAceitar: "Accepter les Conditions et Continuer"
+politicaPrivacidadeTitulo: "Politique de Confidentialité - Fixalog"

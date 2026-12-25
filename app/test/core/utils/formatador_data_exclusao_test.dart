@@ -10,6 +10,8 @@ void main() {
   setUpAll(() async {
     await initializeDateFormatting('pt');
     await initializeDateFormatting('en');
+    await initializeDateFormatting('it');
+    await initializeDateFormatting('nl');
     await initializeDateFormatting('ar');
     await initializeDateFormatting('ja');
   });
@@ -51,6 +53,23 @@ void main() {
 
       expect(emArabe, isNotEmpty);
       expect(emJapones, contains('2026'));
+    });
+
+    test('formata data UTC no fuso local em italiano (it) e holandês (nl)', () {
+      final dataUtc = DateTime.utc(2026, 7, 15, 14, 30);
+      final emItaliano = formatarDataHoraExclusaoLocal(
+        dataUtc,
+        const Locale('it'),
+      );
+      final emHolandes = formatarDataHoraExclusaoLocal(
+        dataUtc,
+        const Locale('nl'),
+      );
+
+      expect(emItaliano, contains('2026'));
+      expect(emItaliano.toLowerCase(), contains('lug'));
+      expect(emHolandes, contains('2026'));
+      expect(emHolandes.toLowerCase(), contains('jul'));
     });
   });
 }

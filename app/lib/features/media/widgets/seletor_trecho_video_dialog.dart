@@ -3,6 +3,8 @@
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/media/services/video_transcoder_service.dart';
 
 /// Representa o intervalo de tempo selecionado pelo usuário para corte de um vídeo.
@@ -24,7 +26,7 @@ class IntervaloTrechoVideo {
 
 /// Diálogo modal que permite ao usuário selecionar um período de até 60 segundos
 /// quando um vídeo gravado pela câmera ou escolhido da galeria ultrapassa o limite.
-class SeletorTrechoVideoDialog extends StatefulWidget {
+class SeletorTrechoVideoDialog extends ConsumerStatefulWidget {
   final double duracaoTotalSegundos;
   final double limiteMaximoSegundos;
   final ValueChanged<IntervaloTrechoVideo>? aoConfirmar;
@@ -53,11 +55,12 @@ class SeletorTrechoVideoDialog extends StatefulWidget {
   }
 
   @override
-  State<SeletorTrechoVideoDialog> createState() =>
+  ConsumerState<SeletorTrechoVideoDialog> createState() =>
       _SeletorTrechoVideoDialogState();
 }
 
-class _SeletorTrechoVideoDialogState extends State<SeletorTrechoVideoDialog> {
+class _SeletorTrechoVideoDialogState
+    extends ConsumerState<SeletorTrechoVideoDialog> {
   late double _inicio;
   late double _fim;
 
@@ -99,18 +102,22 @@ class _SeletorTrechoVideoDialogState extends State<SeletorTrechoVideoDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tVideo = traducoes.wizard.seletorVideo;
     final duracaoSelecionada = (_fim - _inicio).round();
     final limiteInt = widget.limiteMaximoSegundos.round();
 
     return AlertDialog(
-      title: Text('Selecionar trecho do vídeo (máx. ${limiteInt}s)'),
+      title: Text(tVideo.titulo(limite: limiteInt)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'O vídeo possui ${_formatarTempo(widget.duracaoTotalSegundos)}. '
-            'Selecione um período de até $limiteInt segundos para incluir no relatório:',
+            tVideo.descricao(
+              duracao: _formatarTempo(widget.duracaoTotalSegundos),
+              limite: limiteInt,
+            ),
           ),
           const SizedBox(height: 16),
           Center(
@@ -133,7 +140,7 @@ class _SeletorTrechoVideoDialogState extends State<SeletorTrechoVideoDialog> {
         TextButton(
           key: const Key('btn_cancelar_trecho_video'),
           onPressed: () => Navigator.of(context).maybePop(),
-          child: const Text('Cancelar'),
+          child: Text(traducoes.comum.cancelar),
         ),
         FilledButton(
           key: const Key('btn_confirmar_trecho_video'),
@@ -145,7 +152,7 @@ class _SeletorTrechoVideoDialogState extends State<SeletorTrechoVideoDialog> {
             widget.aoConfirmar?.call(intervalo);
             Navigator.of(context).maybePop(intervalo);
           },
-          child: const Text('Confirmar trecho'),
+          child: Text(tVideo.botaoConfirmar),
         ),
       ],
     );

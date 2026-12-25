@@ -8,17 +8,19 @@ import 'package:feedback/feedback.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'firebase_options.dart';
+import 'features/feedback/l10n/delegado_localizacao_feedback.dart';
 import 'features/feedback/views/construtor_feedback_usuario.dart';
 import 'features/home/views/home_screen.dart';
 import 'features/identity/views/identity_setup_screen.dart';
 import 'features/identity/viewmodels/identity_form_view_model.dart';
 import 'features/onboarding/views/tela_termos_de_uso.dart' as fixalog_onboarding;
 import 'core/constantes/versao_legal.g.dart';
-import 'core/l10n/generated/app_localizations.dart';
+import 'core/l10n/generated/strings.g.dart';
 import 'core/l10n/resolvedor_idioma.dart';
 import 'core/services/banco_dados_local.dart';
 import 'core/services/classificador_dispositivo.dart';
@@ -187,27 +189,40 @@ class _FixalogAppState extends ConsumerState<FixalogApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
+  void initState() {
+    super.initState();
+    ResolvedorIdioma.sincronizarLocaleSlang(ref.read(idiomaAtivoProvider));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final localeAtivo = ref.watch(idiomaAtivoProvider);
+    ref.listen<Locale>(idiomaAtivoProvider, (_, novoLocale) {
+      ResolvedorIdioma.sincronizarLocaleSlang(novoLocale);
+    });
 
-    return BetterFeedback(
-      feedbackBuilder: construtorFeedbackUsuario,
-      localeOverride: localeAtivo,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: FeedbackThemeData(
-        background: const Color(0xFF060908),
-        feedbackSheetColor: const Color(0xFF121416),
-        activeFeedbackModeColor: const Color(0xFFFF6B00),
-        bottomSheetDescriptionStyle: const TextStyle(color: Colors.white),
-        dragHandleColor: Colors.white54,
-      ),
-      child: MaterialApp(
-        navigatorKey: _navigatorKey,
-        title: 'Fixalog',
-        themeMode: ThemeMode.dark,
-        locale: localeAtivo,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: ResolvedorIdioma.localesSuportados,
+    return TranslationProvider(
+      child: BetterFeedback(
+        feedbackBuilder: construtorFeedbackUsuario,
+        localeOverride: localeAtivo,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          DelegadoLocalizacaoFeedback.instancia,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        theme: FeedbackThemeData(
+          background: const Color(0xFF060908),
+          feedbackSheetColor: const Color(0xFF121416),
+          activeFeedbackModeColor: const Color(0xFFFF6B00),
+          bottomSheetDescriptionStyle: const TextStyle(color: Colors.white),
+          dragHandleColor: Colors.white54,
+        ),
+        child: MaterialApp(
+          navigatorKey: _navigatorKey,
+          title: 'Fixalog',
+          themeMode: ThemeMode.dark,
+          locale: localeAtivo,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: ResolvedorIdioma.localesSuportados,
         builder: (context, child) {
           final mediaQueryData = MediaQuery.of(context);
           return MediaQuery(
@@ -274,6 +289,7 @@ class _FixalogAppState extends ConsumerState<FixalogApp> {
         ),
         home: _StartupRouter(navigatorKey: _navigatorKey),
       ),
+    ),
     );
   }
 }
@@ -321,11 +337,17 @@ class _StartupRouterState extends ConsumerState<_StartupRouter> {
             child: CircularProgressIndicator(),
           ),
         ),
-        error: (e, st) => Scaffold(
-          body: Center(
-            child: Text('Erro fatal ao ler banco: $e'),
-          ),
-        ),
+        error: (e, st) {
+          final traducoes = ResolvedorIdioma.obterTraducoesContexto(
+            context,
+            ref,
+          );
+          return Scaffold(
+            body: Center(
+              child: Text(traducoes.comum.erroFatalBanco(erro: '$e')),
+            ),
+          );
+        },
       ),
     );
   }

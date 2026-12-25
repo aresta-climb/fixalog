@@ -2,8 +2,10 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixalog/features/media/widgets/seletor_trecho_video_dialog.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 void main() {
   group('SeletorTrechoVideoDialog', () {
@@ -11,17 +13,20 @@ void main() {
       IntervaloTrechoVideo? resultado;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  resultado = await SeletorTrechoVideoDialog.exibir(
-                    context,
-                    duracaoTotalSegundos: 95.0,
-                  );
-                },
-                child: const Text('Abrir'),
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    resultado = await SeletorTrechoVideoDialog.exibir(
+                      context,
+                      duracaoTotalSegundos: 95.0,
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
               ),
             ),
           ),
@@ -47,11 +52,14 @@ void main() {
       IntervaloTrechoVideo? resultado;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SeletorTrechoVideoDialog(
-              duracaoTotalSegundos: 100.0,
-              aoConfirmar: (trecho) => resultado = trecho,
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SeletorTrechoVideoDialog(
+                duracaoTotalSegundos: 100.0,
+                aoConfirmar: (trecho) => resultado = trecho,
+              ),
             ),
           ),
         ),
@@ -99,17 +107,20 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => ElevatedButton(
-                onPressed: () async {
-                  resultado = await SeletorTrechoVideoDialog.exibir(
-                    context,
-                    duracaoTotalSegundos: 90.0,
-                  );
-                },
-                child: const Text('Abrir'),
+        ProviderScope(
+          overrides: [overrideLocalePtBr],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    resultado = await SeletorTrechoVideoDialog.exibir(
+                      context,
+                      duracaoTotalSegundos: 90.0,
+                    );
+                  },
+                  child: const Text('Abrir'),
+                ),
               ),
             ),
           ),

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "独立メンテナンス担当者"
+saudacaoComNome: "良い一日を、{nome}さん。"
+saudacaoSemNome: "良い一日を。"
+secaoNovoRegistro: "新規メンテナンス記録"
+botaoIniciar: "開始"
+tagPreventivo: "予防点検プロトコル"
+tagTecnico: "技術プロトコル"
+tagRegistroLivre: "フリー記録"
+tagCatalogoInsumos: "資材カタログ"
+cardInspecaoTitulo: "固定支点の\n目視点検"
+cardManutencaoTitulo: "固定支点の\nメンテナンス"
+cardAberturaTitulo: "ルート開拓"
+cardExpressoTitulo: "クイック記録\n（写真＋位置情報）"
+cardMaterialTitulo: "資材の\n登録"

@@ -4,8 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 import 'package:fixalog/features/pdf_generation/ui/generation_progress_dialog.dart';
 import 'package:fixalog/features/pdf_generation/providers/generation_provider.dart';
 import 'package:fixalog/features/pdf_generation/views/visualizador_relatorio_screen.dart';
@@ -26,6 +27,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            overrideLocalePtBr,
             generationProvider.overrideWith(
               (ref) => _FakeGenerationNotifier(
                 GenerationState(
@@ -53,6 +55,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               generationProvider.overrideWith(
                 (ref) => _FakeGenerationNotifier(
                   GenerationState(
@@ -95,6 +98,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            overrideLocalePtBr,
             generationProvider.overrideWith(
               (ref) => _FakeGenerationNotifier(
                 GenerationState(
@@ -125,6 +129,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               generationProvider.overrideWith(
                 (ref) => _FakeGenerationNotifier(
                   GenerationState(
@@ -154,6 +159,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('VISUALIZAR RELATÓRIO'), findsOneWidget);
+
+        // Exercita fallback do título padrão quando state.title é nulo
+        await tester.tap(find.text('VISUALIZAR RELATÓRIO'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final visualizadorPadrao = tester.widget<VisualizadorRelatorioScreen>(
+          find.byType(VisualizadorRelatorioScreen),
+        );
+        expect(visualizadorPadrao.titulo, equals('Relatório Técnico'));
       },
     );
 
@@ -177,7 +191,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: Scaffold(
                 body: Consumer(
@@ -193,9 +207,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('REPORT READY'), findsOneWidget);
+        expect(find.text('Report Ready'), findsOneWidget);
         expect(find.text('CLOSE'), findsOneWidget);
-        expect(find.text('OPEN REPORT'), findsOneWidget);
+        expect(find.text('VIEW REPORT'), findsOneWidget);
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
@@ -221,7 +235,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: const Scaffold(body: GenerationProgressDialog()),
             ),
@@ -247,7 +261,7 @@ void main() {
               ),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: const Scaffold(body: GenerationProgressDialog()),
             ),

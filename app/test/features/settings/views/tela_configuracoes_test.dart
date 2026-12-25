@@ -5,9 +5,9 @@ import 'dart:typed_data';
 
 import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
 import 'package:fixalog/core/models/local/identity_record.dart';
@@ -85,7 +85,7 @@ void main() {
             child: BetterFeedback(
               feedbackBuilder: construtorFeedbackUsuario,
               child: MaterialApp(
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
                 supportedLocales: ResolvedorIdioma.localesSuportados,
                 home: Scaffold(
                   body: TelaConfiguracoes(
@@ -191,7 +191,7 @@ void main() {
               feedbackBuilder: construtorFeedbackUsuario,
               child: MaterialApp(
                 locale: const Locale('pt'),
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
                 supportedLocales: ResolvedorIdioma.localesSuportados,
                 home: const Scaffold(
                   body: TelaConfiguracoes(),

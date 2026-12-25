@@ -4,8 +4,10 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
+import '../l10n/resolvedor_idioma.dart';
 import '../models/proto/protos/wizard.pb.dart';
 import 'migrador_protocolo_registro.dart';
+import 'registro_logger.dart';
 
 /// Converte um arquivo YAML de protocolo em um [DefinicaoProtocolo] proto,
 /// aplicando opcionalmente o dicionário de localização (`i18n/<locale>/<id>.yaml`)
@@ -27,23 +29,47 @@ class ProtocolParser {
     _cacheTraducoes.clear();
   }
 
+  /// Normaliza uma tag BCP 47 (ex.: `'it-IT'`, `'nl_NL'`, `'pt-BR'`) para o código
+  /// primário suportado pelo Fixalog, aplicando fallback seguro para Inglês (`'en'`).
+  static String _normalizarCodigoIdioma(String? codigo) {
+    return ResolvedorIdioma.extrairCodigoPrimarioSuportado(codigo) ?? 'en';
+  }
+
   /// Pré-carrega em memória via `rootBundle` (ou sistema de arquivos local) os dicionários
-  /// dos protocolos para o [codigoIdioma] informado e para o fallback `'en'`.
-  static Future<void> garantirTraducoesCarregadas(String codigoIdioma) async {
-    final idiomas = <String>{'en', codigoIdioma.trim().toLowerCase()};
+  /// dos protocolos para o [codigoIdioma] informado (aceitando tags BCP 47) e para o fallback `'en'`.
+  ///
+  /// Caso um dos 5 protocolos canônicos do catálogo falhe tanto no `AssetBundle` quanto
+  /// no disco local, registra o incidente com `StackTrace` no [RegistroLogger].
+  static Future<void> garantirTraducoesCarregadas(
+    String codigoIdioma, {
+    AssetBundle? bundle,
+    String? diretorioBaseDisco,
+  }) async {
+    final idiomaNormalizado = _normalizarCodigoIdioma(codigoIdioma);
+    final idiomas = <String>{'en', idiomaNormalizado};
+    final bundleAtivo = bundle ?? rootBundle;
     for (final lang in idiomas) {
       final porProtocolo = _cacheTraducoes.putIfAbsent(lang, () => {});
       for (final idProto in _idsProtocolosCatalogo) {
         if (porProtocolo.containsKey(idProto)) continue;
-        final caminho = 'assets/protocols/i18n/$lang/$idProto.yaml';
+        final caminhoRelativo = 'assets/protocols/i18n/$lang/$idProto.yaml';
         try {
-          final conteudo = await rootBundle.loadString(caminho);
+          final conteudo = await bundleAtivo.loadString(caminhoRelativo);
           porProtocolo[idProto] = carregarTraducoesYaml(conteudo);
-        } catch (_) {
-          final arq = File(caminho);
+        } catch (e, stackTrace) {
+          final caminhoDisco = diretorioBaseDisco == null
+              ? caminhoRelativo
+              : '$diretorioBaseDisco${Platform.pathSeparator}$caminhoRelativo';
+          final arq = File(caminhoDisco);
           if (arq.existsSync()) {
             porProtocolo[idProto] = carregarTraducoesYaml(
               arq.readAsStringSync(),
+            );
+          } else {
+            RegistroLogger.instancia.logError(
+              'Falha inesperada ao carregar dicionário de protocolo $caminhoRelativo',
+              error: e,
+              stackTrace: stackTrace,
             );
           }
         }
@@ -52,7 +78,7 @@ class ProtocolParser {
   }
 
   /// Obtém sincronamente o dicionário de traduções de um protocolo [idProtocolo]
-  /// para o [codigoIdioma] a partir do cache em memória ou do disco local.
+  /// para o [codigoIdioma] (aceitando tags BCP 47) a partir do cache em memória ou do disco local.
   static Map<String, dynamic>? obterTraducoesLocais(
     String idProtocolo,
     String codigoIdioma,
@@ -60,7 +86,7 @@ class ProtocolParser {
     final idCanonico = MigradorProtocoloRegistro.normalizarIdProtocolo(
       idProtocolo,
     );
-    final lang = codigoIdioma.trim().toLowerCase();
+    final lang = _normalizarCodigoIdioma(codigoIdioma);
     final porProtocolo = _cacheTraducoes.putIfAbsent(lang, () => {});
     if (porProtocolo.containsKey(idCanonico)) {
       return porProtocolo[idCanonico];
@@ -117,10 +143,13 @@ class ProtocolParser {
       if (fallbackEn != null) {
         _aplicarTraducoes(definicao, fallbackEn);
       }
-      if (codigoIdioma != null && codigoIdioma.trim().toLowerCase() != 'en') {
-        final mapaIdioma = obterTraducoesLocais(definicao.id, codigoIdioma);
-        if (mapaIdioma != null) {
-          _aplicarTraducoes(definicao, mapaIdioma);
+      if (codigoIdioma != null) {
+        final langNormalizado = _normalizarCodigoIdioma(codigoIdioma);
+        if (langNormalizado != 'en') {
+          final mapaIdioma = obterTraducoesLocais(definicao.id, langNormalizado);
+          if (mapaIdioma != null) {
+            _aplicarTraducoes(definicao, mapaIdioma);
+          }
         }
       }
       if (traducoes != null) {

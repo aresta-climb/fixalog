@@ -87,18 +87,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
 
     return Scaffold(
       backgroundColor: const Color(0xFF060908),
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: _FixalogBottomBar(
         currentIndex: _currentIndex,
-        labelNovo: ehPt ? 'Novo Protocolo' : l10n.homeAbaNovo,
-        labelHistorico: ehPt ? 'Histórico' : l10n.homeAbaHistorico,
-        labelConfig: ehPt ? 'Configurações' : l10n.homeAbaConfig,
+        labelNovo: traducoes.navegacao.abaNovo,
+        labelHistorico: traducoes.navegacao.abaHistorico,
+        labelConfig: traducoes.navegacao.abaConfig,
         onTap: (index) {
           setState(() => _currentIndex = index);
           const nomesAbas = <String>[

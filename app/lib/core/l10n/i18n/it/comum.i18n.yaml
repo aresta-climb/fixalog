@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+sim: "Sì"
+nao: "No"
+cancelar: "Annulla"
+cancelarCaixaAlta: "ANNULLA"
+removerCaixaAlta: "RIMUOVI"
+fechar: "Chiudi"
+fecharCaixaAlta: "CHIUDI"
+tentarNovamente: "Riprova"
+erro: "Errore: {detalhe}"
+erroFatalBanco: "Errore critico nella lettura del database: {erro}"

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+tituloTela: "Termini di Utilizzo e Audit Tecnico"
+erroCarregar: "Impossibile caricare i termini di utilizzo locali. Riprova."
+botaoTentarNovamente: "Riprova"
+botaoLerPolitica: "Leggi l'Informativa sulla Privacy"
+checkboxDeclaro: "Ho letto e accetto i Termini di Utilizzo e l'Informativa sulla Privacy."
+botaoAceitar: "Accetta i Termini e Continua"
+politicaPrivacidadeTitulo: "Informativa sulla Privacy - Fixalog"

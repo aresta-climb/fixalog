@@ -13,17 +13,17 @@ class GenerationProgressDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(generationProvider);
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tGeracao = traducoes.relatorios.geracao;
 
-    final String titulo = ehPt
-        ? 'Selando Laudo Fixalog'
-        : (state.hasError
-              ? l10n.geracaoFalhaTitulo
-              : (state.isComplete
-                    ? l10n.geracaoConcluidaTitulo
-                    : l10n.geracaoEmAndamentoTitulo));
+    final String titulo = state.hasError
+        ? tGeracao.tituloFalha
+        : (state.isComplete
+              ? tGeracao.tituloConcluido
+              : tGeracao.tituloEmAndamento);
+    final String textoStatus = state.hasError
+        ? state.errorMessage!
+        : (state.status.isNotEmpty ? state.status : tGeracao.statusIniciando);
 
     return PopScope(
       canPop: state.isComplete || state.hasError,
@@ -40,7 +40,7 @@ class GenerationProgressDialog extends ConsumerWidget {
               const CircularProgressIndicator(),
             const SizedBox(height: 16),
             Text(
-              state.hasError ? state.errorMessage! : state.status,
+              textoStatus,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -55,7 +55,7 @@ class GenerationProgressDialog extends ConsumerWidget {
                 Navigator.of(context).pop();
               },
               child: Text(
-                l10n.comumFechar,
+                traducoes.comum.fecharCaixaAlta,
                 style: const TextStyle(color: Colors.white),
               ),
             ),
@@ -72,9 +72,7 @@ class GenerationProgressDialog extends ConsumerWidget {
                 ),
               ),
               icon: const Icon(Icons.visibility),
-              label: Text(
-                ehPt ? 'VISUALIZAR RELATÓRIO' : l10n.geracaoBotaoAbrirRelatorio,
-              ),
+              label: Text(tGeracao.botaoVisualizar),
               onPressed: () {
                 final epub = state.epubPath ??
                     (state.outputPath?.endsWith('.epub') == true
@@ -83,7 +81,7 @@ class GenerationProgressDialog extends ConsumerWidget {
                 final tituloRelatorio =
                     (state.title != null && state.title!.trim().isNotEmpty)
                         ? state.title!.trim()
-                        : 'Relatório Técnico';
+                        : traducoes.relatorios.tituloPadrao;
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => VisualizadorRelatorioScreen(

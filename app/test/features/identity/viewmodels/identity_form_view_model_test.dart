@@ -35,11 +35,16 @@ void main() {
       final logger = RegistroLoggerFake();
       final viewModel = IdentityFormViewModel(repo, crypto, auth, logger);
 
-      await viewModel.submitIdentity('', 'Clube');
+      await viewModel.submitIdentity('', 'Clube', locale: const Locale('pt'));
 
       expect(
         viewModel.state.errorMessage,
         'Atenção. O nome não pode estar vazio.',
+      );
+      await viewModel.submitIdentity('', 'Clube');
+      expect(
+        viewModel.state.errorMessage,
+        'Attention. Name cannot be empty.',
       );
       expect(await repo.hasIdentity(), isFalse);
       expect(logger.errosRegistrados, isEmpty);
@@ -56,6 +61,7 @@ void main() {
         'Alex Honnold',
         'Yosemite',
         exigirAutenticacaoOidc: true,
+        locale: const Locale('pt'),
       );
 
       expect(viewModel.state.isSuccess, isFalse);
@@ -310,7 +316,11 @@ void main() {
       );
       expect(viewModel.state.errorMessage, isNot(contains('provider_disabled')));
 
-      await viewModel.submitIdentity('Tommy Caldwell', 'El Cap');
+      await viewModel.submitIdentity(
+        'Tommy Caldwell',
+        'El Cap',
+        locale: const Locale('pt'),
+      );
       expect(viewModel.state.isSuccess, isFalse);
       expect(viewModel.state.isLoading, isFalse);
       expect(logger.errosRegistrados, hasLength(2));
@@ -406,7 +416,7 @@ void main() {
         logger,
         () async => throw Exception('Arquivo corrompido'),
       );
-      await vmFalhaFoto.selecionarFotoAvatar();
+      await vmFalhaFoto.selecionarFotoAvatar(locale: const Locale('pt'));
       expect(
         vmFalhaFoto.state.errorMessage,
         equals('Não foi possível processar a imagem selecionada.'),

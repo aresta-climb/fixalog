@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+sim: "Ja"
+nao: "Nee"
+cancelar: "Annuleren"
+cancelarCaixaAlta: "ANNULEREN"
+removerCaixaAlta: "VERWIJDEREN"
+fechar: "Sluiten"
+fecharCaixaAlta: "SLUITEN"
+tentarNovamente: "Opnieuw proberen"
+erro: "Fout: {detalhe}"
+erroFatalBanco: "Fatale fout bij lezen van database: {erro}"

@@ -1454,7 +1454,7 @@ void main() {
       expect(service.sessaoListenable.value?.estaEmCarenciaExclusao, isTrue);
     });
 
-    test('sincronizarIdiomaPreferido preserva idioma remoto não suportado (it) sem preferência explícita local', () async {
+    test('sincronizarIdiomaPreferido preserva idioma remoto não suportado (ko) sem preferência explícita local', () async {
       final upsertsRecebidos = <Map<String, dynamic>>[];
       await iniciarServidorSupabaseLocal((req) async {
         final texto = await utf8.decoder.bind(req).join();
@@ -1470,7 +1470,7 @@ void main() {
                   'clube_associacao': 'FEMESP',
                   'avatar_url': null,
                   'exclusao_agendada_em': null,
-                  'idioma_preferido': 'it',
+                  'idioma_preferido': 'ko',
                 },
               ]),
             );

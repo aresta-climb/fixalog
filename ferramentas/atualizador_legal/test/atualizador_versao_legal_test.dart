@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:atualizador_legal/atualizador_versao_legal.dart';
 
+String _sha256Lf(String texto) =>
+    sha256.convert(utf8.encode(texto.replaceAll('\r\n', '\n'))).toString();
+
 void main() {
+  const termosBase =
+      '### TERMOS DE USO - FIXALOG\n\n**7. Vigência:** Estes termos entram em vigor a partir de 24 de Dezembro de 2026.\n';
+  const politicaBase =
+      '# Política de Privacidade - Fixalog\n\nEsta política entra em vigor a partir de 24 de Dezembro de 2026.\n';
+
   late Directory diretorioTemporario;
   late String caminhoDocs;
   late String arquivoTermos;
@@ -19,10 +29,11 @@ void main() {
 
     arquivoTermos = '$caminhoDocs/termos-de-uso-fixalog.md';
     arquivoPolitica = '$caminhoDocs/politica-de-privacidade-fixalog.md';
-    arquivoSaida = '${diretorioTemporario.path}/lib/core/constantes/versao_legal.g.dart';
+    arquivoSaida =
+        '${diretorioTemporario.path}/lib/core/constantes/versao_legal.g.dart';
 
-    await File(arquivoTermos).writeAsString('Conteudo inicial dos termos fixalog');
-    await File(arquivoPolitica).writeAsString('Conteudo inicial da politica fixalog');
+    await File(arquivoTermos).writeAsString(termosBase);
+    await File(arquivoPolitica).writeAsString(politicaBase);
   });
 
   tearDown(() async {
@@ -31,78 +42,114 @@ void main() {
     }
   });
 
-  test('Gera arquivo inicial com kVersaoLegal = 1 quando arquivo de saida nao existe', () async {
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+  test(
+    'Gera arquivo inicial com kVersaoLegal = 1 e data extraída do Markdown quando saída não existe',
+    () async {
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    final atualizou = await atualizador.verificarEAtualizar();
+      final atualizou = await atualizador.verificarEAtualizar();
 
-    expect(atualizou, isTrue);
-    expect(File(arquivoSaida).existsSync(), isTrue);
+      expect(atualizou, isTrue);
+      expect(File(arquivoSaida).existsSync(), isTrue);
 
-    final conteudo = await File(arquivoSaida).readAsString();
-    expect(conteudo, contains('const int kVersaoLegal = 1;'));
-    expect(conteudo, contains('kDataUltimaAtualizacaoLegal'));
-    expect(conteudo, contains('kHashesLegais'));
-    expect(conteudo, contains('termos-de-uso-fixalog.md'));
-    expect(conteudo, contains('politica-de-privacidade-fixalog.md'));
-  });
+      final conteudo = await File(arquivoSaida).readAsString();
+      expect(conteudo, contains('const int kVersaoLegal = 1;'));
+      expect(
+        conteudo,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
+      expect(conteudo, contains('kHashesLegais'));
+      expect(
+        conteudo,
+        contains("'termos-de-uso-fixalog.md': '${_sha256Lf(termosBase)}'"),
+      );
+      expect(
+        conteudo,
+        contains(
+          "'politica-de-privacidade-fixalog.md': '${_sha256Lf(politicaBase)}'",
+        ),
+      );
+    },
+  );
 
-  test('Retorna false e nao altera arquivo quando hashes sao identicos', () async {
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+  test(
+    'Retorna false e não altera arquivo quando hashes e data canônica são idênticos',
+    () async {
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    await atualizador.verificarEAtualizar();
-    final conteudoPrimeiraExecucao = await File(arquivoSaida).readAsString();
+      await atualizador.verificarEAtualizar();
+      final conteudoPrimeiraExecucao = await File(arquivoSaida).readAsString();
 
-    final atualizouNovamente = await atualizador.verificarEAtualizar();
-    expect(atualizouNovamente, isFalse);
+      final atualizouNovamente = await atualizador.verificarEAtualizar();
+      expect(atualizouNovamente, isFalse);
 
-    final conteudoSegundaExecucao = await File(arquivoSaida).readAsString();
-    expect(conteudoSegundaExecucao, equals(conteudoPrimeiraExecucao));
-  });
+      final conteudoSegundaExecucao = await File(arquivoSaida).readAsString();
+      expect(conteudoSegundaExecucao, equals(conteudoPrimeiraExecucao));
+    },
+  );
 
-  test('Incrementa kVersaoLegal quando o conteudo dos termos de uso e modificado', () async {
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+  test(
+    'Incrementa kVersaoLegal e atualiza data ISO quando os termos de uso são modificados',
+    () async {
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    await atualizador.verificarEAtualizar();
+      await atualizador.verificarEAtualizar();
 
-    // Modifica termos
-    await File(arquivoTermos).writeAsString('Conteudo alterado dos termos');
+      await File(arquivoTermos).writeAsString(
+        '### TERMOS ATUALIZADOS\n\n**7. Vigência:** Estes termos entram em vigor a partir de 04 de Março de 2027.\n',
+      );
+      await File(arquivoPolitica).writeAsString(
+        '# Política\n\nEsta política entra em vigor em 4 de março de 2027.\n',
+      );
 
-    final atualizouAposMudanca = await atualizador.verificarEAtualizar();
-    expect(atualizouAposMudanca, isTrue);
+      final atualizouAposMudanca = await atualizador.verificarEAtualizar();
+      expect(atualizouAposMudanca, isTrue);
 
-    final conteudoNovo = await File(arquivoSaida).readAsString();
-    expect(conteudoNovo, contains('const int kVersaoLegal = 2;'));
-  });
+      final conteudoNovo = await File(arquivoSaida).readAsString();
+      expect(conteudoNovo, contains('const int kVersaoLegal = 2;'));
+      expect(
+        conteudoNovo,
+        contains("const String kDataUltimaAtualizacaoLegal = '2027-03-04';"),
+      );
+    },
+  );
 
-  test('Incrementa kVersaoLegal quando o conteudo da politica de privacidade e modificado', () async {
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+  test(
+    'Incrementa kVersaoLegal quando a política de privacidade é modificada mantendo a mesma data',
+    () async {
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    await atualizador.verificarEAtualizar();
+      await atualizador.verificarEAtualizar();
 
-    // Modifica politica
-    await File(arquivoPolitica).writeAsString('Nova secao de privacidade');
+      await File(arquivoPolitica).writeAsString(
+        '# Política de Privacidade - Fixalog\n\nNova seção.\n\nEsta política entra em vigor a partir de 24 de Dezembro de 2026.\n',
+      );
 
-    final atualizouAposMudanca = await atualizador.verificarEAtualizar();
-    expect(atualizouAposMudanca, isTrue);
+      final atualizouAposMudanca = await atualizador.verificarEAtualizar();
+      expect(atualizouAposMudanca, isTrue);
 
-    final conteudoNovo = await File(arquivoSaida).readAsString();
-    expect(conteudoNovo, contains('const int kVersaoLegal = 2;'));
-  });
+      final conteudoNovo = await File(arquivoSaida).readAsString();
+      expect(conteudoNovo, contains('const int kVersaoLegal = 2;'));
+      expect(
+        conteudoNovo,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
+    },
+  );
 
-  test('Retorna false e registra erro quando arquivos de termos nao existem', () async {
+  test('Retorna false quando arquivos de termos não existem', () async {
     await File(arquivoTermos).delete();
 
     final atualizador = AtualizadorVersaoLegal(
@@ -115,47 +162,197 @@ void main() {
     expect(File(arquivoSaida).existsSync(), isFalse);
   });
 
-  test('Trata erro ao ler arquivo de saida com encoding invalido e regera com sucesso', () async {
-    final file = File(arquivoSaida);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes([0xFF, 0xFE, 0xFD]);
+  test(
+    'Trata erro ao ler arquivo de saída com encoding inválido e regera com sucesso',
+    () async {
+      final file = File(arquivoSaida);
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes([0xFF, 0xFE, 0xFD]);
 
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    final atualizou = await atualizador.verificarEAtualizar();
-    expect(atualizou, isTrue);
-  });
+      final atualizou = await atualizador.verificarEAtualizar();
+      expect(atualizou, isTrue);
+      final conteudo = await file.readAsString();
+      expect(conteudo, contains('const int kVersaoLegal = 1;'));
+      expect(
+        conteudo,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
+    },
+  );
 
-  test('Atualiza hashes das traducoes sem incrementar kVersaoLegal nem alterar data quando pt-BR nao muda', () async {
-    await Directory('$caminhoDocs/en').create(recursive: true);
-    final termosEn = File('$caminhoDocs/en/termos-de-uso-fixalog.md');
-    final politicaEn = File('$caminhoDocs/en/politica-de-privacidade-fixalog.md');
-    await termosEn.writeAsString('Initial EN terms');
-    await politicaEn.writeAsString('Initial EN privacy');
+  test(
+    'Atualiza hashes das traduções sem incrementar kVersaoLegal nem alterar data quando pt-BR não muda',
+    () async {
+      await Directory('$caminhoDocs/en').create(recursive: true);
+      final termosEn = File('$caminhoDocs/en/termos-de-uso-fixalog.md');
+      final politicaEn =
+          File('$caminhoDocs/en/politica-de-privacidade-fixalog.md');
+      await termosEn.writeAsString('Initial EN terms');
+      await politicaEn.writeAsString('Initial EN privacy');
 
-    final atualizador = AtualizadorVersaoLegal(
-      caminhoRepositorio: diretorioTemporario.path,
-      caminhoArquivoSaida: arquivoSaida,
-    );
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
 
-    expect(await atualizador.verificarEAtualizar(), isTrue);
-    final inicial = await File(arquivoSaida).readAsString();
-    expect(inicial, contains('const int kVersaoLegal = 1;'));
-    expect(inicial, contains("'en/termos-de-uso-fixalog.md':"));
-    expect(inicial, contains("'en/politica-de-privacidade-fixalog.md':"));
+      expect(await atualizador.verificarEAtualizar(), isTrue);
+      final inicial = await File(arquivoSaida).readAsString();
+      expect(inicial, contains('const int kVersaoLegal = 1;'));
+      expect(
+        inicial,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
 
-    // Modifica apenas a traducao em ingles
-    await termosEn.writeAsString('Updated EN terms typo fix');
-    expect(await atualizador.verificarEAtualizar(), isTrue);
+      await termosEn.writeAsString('Updated EN terms typo fix');
+      expect(await atualizador.verificarEAtualizar(), isTrue);
 
-    final aposTraducao = await File(arquivoSaida).readAsString();
-    expect(aposTraducao, contains('const int kVersaoLegal = 1;'));
-    expect(aposTraducao, isNot(equals(inicial)));
+      final aposTraducao = await File(arquivoSaida).readAsString();
+      expect(aposTraducao, contains('const int kVersaoLegal = 1;'));
+      expect(
+        aposTraducao,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
+      expect(aposTraducao, isNot(equals(inicial)));
 
-    // Sem novas mudancas, retorna false
-    expect(await atualizador.verificarEAtualizar(), isFalse);
-  });
+      expect(await atualizador.verificarEAtualizar(), isFalse);
+    },
+  );
+
+  test(
+    'Normaliza quebras de linha CRLF e LF no cálculo SHA-256 sem gerar bump falso',
+    () async {
+      await File(arquivoTermos)
+          .writeAsString(termosBase.replaceAll('\n', '\r\n'));
+      await File(arquivoPolitica)
+          .writeAsString(politicaBase.replaceAll('\n', '\r\n'));
+
+      final file = File(arquivoSaida);
+      await file.parent.create(recursive: true);
+      await file.writeAsString('''
+const int kVersaoLegal = 13;
+const String kDataUltimaAtualizacaoLegal = '2026-12-24';
+
+const Map<String, String> kHashesLegais = {
+  'termos-de-uso-fixalog.md': '${_sha256Lf(termosBase)}',
+  'politica-de-privacidade-fixalog.md': '${_sha256Lf(politicaBase)}',
+};
+''');
+
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
+
+      expect(await atualizador.verificarEAtualizar(), isFalse);
+    },
+  );
+
+  test(
+    'Corrige kDataUltimaAtualizacaoLegal divergente sem incrementar kVersaoLegal quando hashes não mudam',
+    () async {
+      final file = File(arquivoSaida);
+      await file.parent.create(recursive: true);
+      await file.writeAsString('''
+const int kVersaoLegal = 13;
+const String kDataUltimaAtualizacaoLegal = '2026-12-25';
+
+const Map<String, String> kHashesLegais = {
+  'termos-de-uso-fixalog.md': '${_sha256Lf(termosBase)}',
+  'politica-de-privacidade-fixalog.md': '${_sha256Lf(politicaBase)}',
+};
+''');
+
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
+
+      expect(await atualizador.verificarEAtualizar(), isTrue);
+      final conteudo = await file.readAsString();
+      expect(conteudo, contains('const int kVersaoLegal = 13;'));
+      expect(
+        conteudo,
+        contains("const String kDataUltimaAtualizacaoLegal = '2026-12-24';"),
+      );
+    },
+  );
+
+  test(
+    'Lança FormatException sem sobrescrever saída quando data de vigência estiver ausente ou inválida',
+    () async {
+      final file = File(arquivoSaida);
+      await file.parent.create(recursive: true);
+      await file.writeAsString('conteudo preservado');
+
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
+
+      await File(arquivoTermos).writeAsString('### TERMOS SEM DATA');
+      await expectLater(
+        atualizador.verificarEAtualizar(),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await file.readAsString(), equals('conteudo preservado'));
+
+      await File(arquivoTermos).writeAsString(
+        'Estes termos entram em vigor a partir de 31 de Fevereiro de 2026.',
+      );
+      await expectLater(
+        atualizador.verificarEAtualizar(),
+        throwsA(isA<FormatException>()),
+      );
+
+      await File(arquivoTermos).writeAsString(
+        'Estes termos entram em vigor a partir de 10 de Mesinvalido de 2026.',
+      );
+      await expectLater(
+        atualizador.verificarEAtualizar(),
+        throwsA(isA<FormatException>()),
+      );
+
+      await File(arquivoTermos).writeAsString(termosBase);
+      await File(arquivoPolitica).writeAsString('# Política sem data');
+      await expectLater(
+        atualizador.verificarEAtualizar(),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
+
+  test(
+    'Lança StateError sem sobrescrever saída quando Termos e Política têm datas divergentes',
+    () async {
+      final file = File(arquivoSaida);
+      await file.parent.create(recursive: true);
+      await file.writeAsString('conteudo preservado');
+
+      await File(arquivoTermos).writeAsString(
+        '**7. Vigência:** Estes termos entram em vigor a partir de 25 de Outubro de 2026.',
+      );
+
+      final atualizador = AtualizadorVersaoLegal(
+        caminhoRepositorio: diretorioTemporario.path,
+        caminhoArquivoSaida: arquivoSaida,
+      );
+
+      await expectLater(
+        atualizador.verificarEAtualizar(),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('2026-10-25'), contains('2026-12-24')),
+          ),
+        ),
+      );
+      expect(await file.readAsString(), equals('conteudo preservado'));
+    },
+  );
 }

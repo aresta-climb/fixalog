@@ -9,6 +9,7 @@ Todo o código-fonte e documentação interna do repositório devem **OBRIGATORI
 *Exceções:*
 - **Identificadores Técnicos Canônicos (Wire Format)**: Os identificadores estruturais de protocolos (`id` de protocolo, blocos, steps, conteúdos e `valor` de opções em `app/assets/protocols/*.yaml`) e chaves persistidas nos artefatos periciais (`registro.binarypb` e pacotes `.epub`) DEVEM ser em **inglês** para garantir interoperabilidade internacional dos laudos assinados.
 - **Arquivos de Localização e Conteúdo Multilíngue**: Os dicionários de tradução de interface (`app/lib/core/l10n/arb/*.arb`), dicionários de tradução de protocolos (`app/assets/protocols/i18n/<locale>/*.yaml`) e documentos jurídicos traduzidos (`legal/repo/public/docs/<locale>/*.md`) contêm textos nos respectivos idiomas suportados (`pt`, `en`, `es`, `fr`, `de`, `ar`, `ja`).
+- **Integridade de RTL e Internacionalização no Flutter**: É proibido usar `letterSpacing > 0` em estilos de texto da UI (desconecta letras cursivas e quebra ligaduras do árabe), usar `EdgeInsets`/`Alignment` fixos não direcionais em lugar de `*Directional`, ou introduzir desvios inline por idioma (`ehPt` / `locale.languageCode ==`) fora do sistema oficial de localização.
 - **Ecossistema e Ferramentas**: Nomes de pacotes de terceiros, APIs nativas do Flutter/Dart, termos técnicos consolidados do ecossistema e títulos de seção exigidos em inglês pelo schema do OpenSpec.
 
 ## II. Modularidade e Desacoplamento (Library-First)

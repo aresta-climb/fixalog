@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Fixalog heeft toegang tot je camera nodig om standplaatsen, vaste zekeringen en materiaal te fotograferen en te filmen tijdens de technische inspectie en het onderhoud van de klimroute.";
+"NSMicrophoneUsageDescription" = "Fixalog heeft toegang tot de microfoon nodig om geluid op te nemen bij technische inspectie- en materiaaltestvideo's die aan het onderhoudsrapport worden toegevoegd.";
+"NSPhotoLibraryUsageDescription" = "Fixalog heeft toegang tot je fotobibliotheek nodig om foto's en video's van standplaatsen, vaste zekeringen en materiaal toe te voegen aan technische onderhoudsrapporten en materiaalregistraties.";
+"NSPhotoLibraryAddUsageDescription" = "Fixalog heeft toestemming nodig om een kopie van foto's en video's die tijdens de inspectie en het onderhoud van de klimroute zijn gemaakt op te slaan in je fotobibliotheek.";
+"NSLocationWhenInUseUsageDescription" = "Fixalog heeft toegang tot je GPS-locatie nodig om de exacte locatie van het onderhoud vast te leggen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Fixalog heeft toegang tot je GPS-locatie nodig om de exacte locatie van het onderhoud vast te leggen.";
+"NSFaceIDUsageDescription" = "Fixalog heeft biometrische authenticatie nodig om de digitale handtekening van het document te autoriseren.";

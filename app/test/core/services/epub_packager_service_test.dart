@@ -368,6 +368,8 @@ void main() {
 
       final opfEn = utf8.decode(zipEn.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content as List<int>);
       expect(opfEn, contains('<dc:language>en</dc:language>'));
+      expect(opfEn, contains('<spine>'));
+      expect(opfEn, isNot(contains('page-progression-direction="rtl"')));
       expect(opfEn, contains('href="fonts/NotoSans-Regular.ttf" media-type="font/ttf"'));
       expect(opfEn, contains('href="fonts/NotoSans-Bold.ttf" media-type="font/ttf"'));
 
@@ -390,6 +392,7 @@ void main() {
       expect(navAr, contains('تقرير الفحص'));
       final opfAr = utf8.decode(zipAr.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content as List<int>);
       expect(opfAr, contains('<dc:language>ar</dc:language>'));
+      expect(opfAr, contains('<spine page-progression-direction="rtl">'));
       expect(opfAr, contains('href="fonts/NotoSansArabic-Regular.ttf" media-type="font/ttf"'));
 
       // Verifica localização do nav.xhtml e dc:language em Italiano (it) e Neerlandês (nl)

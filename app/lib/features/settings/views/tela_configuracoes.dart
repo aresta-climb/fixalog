@@ -94,15 +94,15 @@ class TelaConfiguracoes extends ConsumerWidget {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
               colors: [Color(0xFF0A1F16), Color(0xFF060908)],
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           top: -150,
-          right: -150,
+          end: -150,
           child: Container(
             width: 600,
             height: 600,
@@ -144,7 +144,6 @@ class TelaConfiguracoes extends ConsumerWidget {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        letterSpacing: 2.0,
                       ),
                     ),
                   ],
@@ -156,7 +155,6 @@ class TelaConfiguracoes extends ConsumerWidget {
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -653,25 +651,24 @@ class TelaConfiguracoes extends ConsumerWidget {
   }
 
   Widget _construirLinhaMetadado(String rotulo, String valor) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      spacing: 4,
+      runSpacing: 2,
       children: [
         Text(
-          '$rotulo: ',
+          '$rotulo:',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.6),
             fontSize: 12,
             fontWeight: FontWeight.w500,
           ),
         ),
-        Expanded(
-          child: Text(
-            valor,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+        Text(
+          valor,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],

@@ -630,10 +630,7 @@ class _VisualizadorRelatorioScreenState
                 icon: const Icon(Icons.share, size: 20),
                 label: Text(
                   tVis.botaoCompartilhar,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 onPressed: _compartilharLinkPublicoComVerificacao,
               ),

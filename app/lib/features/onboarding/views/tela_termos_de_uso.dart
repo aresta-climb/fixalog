@@ -272,50 +272,89 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
             },
             itemBuilder: (_) => ResolvedorIdioma.idiomasSuportados
                 .map(
-                  (opcao) => PopupMenuItem<String>(
-                    value: opcao.codigo,
-                    child: Row(
-                      children: [
-                        Text(
-                          opcao.codigo.toUpperCase(),
-                          style: TextStyle(
-                            color: opcao.codigo == localeAtivo.languageCode
-                                ? const Color(0xFFFF6B00)
-                                : Colors.white54,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                  (opcao) {
+                    final selecionado =
+                        opcao.codigo == localeAtivo.languageCode;
+                    return PopupMenuItem<String>(
+                      value: opcao.codigo,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 28,
+                            child: Text(
+                              opcao.codigo.toUpperCase(),
+                              style: TextStyle(
+                                color: selecionado
+                                    ? const Color(0xFFFF6B00)
+                                    : Colors.white54,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          opcao.nomeNativo,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              opcao.nomeNativo,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: selecionado
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                          if (selecionado)
+                            const Icon(
+                              Icons.check,
+                              color: Color(0xFFFF6B00),
+                              size: 16,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
                 )
                 .toList(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.language,
-                    color: Color(0xFFFF6B00),
-                    size: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10.0,
+                  vertical: 6.0,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1A1C1E),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    localeAtivo.languageCode.toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.language,
+                      color: Color(0xFFFF6B00),
+                      size: 18,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      localeAtivo.languageCode.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white70,
+                      size: 16,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

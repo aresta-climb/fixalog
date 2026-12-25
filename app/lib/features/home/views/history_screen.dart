@@ -141,17 +141,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
               colors: [Color(0xFF0A1F16), Color(0xFF060908)],
             ),
           ),
         ),
 
         // 2. Blobs de Cor com Gradiente Radial Suave
-        Positioned(
+        PositionedDirectional(
           top: -150,
-          right: -150,
+          end: -150,
           child: Container(
             width: 600,
             height: 600,
@@ -163,9 +163,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           bottom: 100,
-          left: -200,
+          start: -200,
           child: Container(
             width: 800,
             height: 800,
@@ -209,7 +209,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        letterSpacing: 2.0,
                       ),
                     ),
                     const Spacer(),
@@ -237,7 +236,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -640,7 +638,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     color: !_mostrarMateriais ? Colors.white : Colors.white54,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -678,7 +675,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     color: _mostrarMateriais ? Colors.white : Colors.white54,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -705,7 +701,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               color: Colors.white.withValues(alpha: 0.7),
               fontSize: 9,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1.0,
             ),
           ),
           const SizedBox(height: 8),

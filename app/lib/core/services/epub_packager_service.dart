@@ -353,8 +353,10 @@ ${itensNavMateriais.toString().trimRight()}
       }
     }
 
+    final atributoSpine =
+        codigoNorm == 'ar' ? ' page-progression-direction="rtl"' : '';
     bufferOpf.writeln('  </manifest>');
-    bufferOpf.writeln('  <spine>');
+    bufferOpf.writeln('  <spine$atributoSpine>');
     bufferOpf.writeln('    <itemref idref="relatorio"/>');
     bufferOpf.writeln('  </spine>');
     bufferOpf.writeln('</package>');

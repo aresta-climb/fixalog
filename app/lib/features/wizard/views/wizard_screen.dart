@@ -7,7 +7,7 @@ import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../controllers/wizard_state_controller.dart';
-import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/l10n/generated/strings.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/models/proto/protos/wizard.pb.dart';
 import '../../../core/models/proto/protos/registro.pb.dart';
@@ -82,19 +82,7 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
       if (!widget.isEditing && mounted) {
         _cardKeys.clear();
         final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-        if (locale.languageCode == 'pt' &&
-            ProtocolParser.obterTraducoesLocais('visual_inspection', 'pt') !=
-                null) {
-          final protocol = ProtocolParser.fromYaml(widget.initialYaml);
-          ref
-              .read(wizardControllerProvider.notifier)
-              .loadProtocol(protocol, rawYaml: widget.initialYaml);
-          setState(() {
-            _protocoloInicializado = true;
-          });
-        } else {
-          _carregarProtocoloLocalizado(locale.languageCode);
-        }
+        _carregarProtocoloLocalizado(locale.languageCode);
       }
     });
   }
@@ -130,11 +118,12 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
     if (success) {
       _scrollToIndex(idxBefore + 1);
     } else if (mounted) {
-      final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+      final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+      final tWiz = traducoes.wizard;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            l10n.wizardAvisoCamposObrigatorios,
+            tWiz.avisoCamposObrigatorios,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
@@ -212,15 +201,15 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
                   colors: [Color(0xFF0A1F16), Color(0xFF060908)],
                 ),
               ),
             ),
-            Positioned(
+            PositionedDirectional(
               top: -150,
-              left: -100,
+              start: -100,
               child: Container(
                 width: 700,
                 height: 700,
@@ -257,7 +246,6 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
                             color: Color(0xFFFF6B00),
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            letterSpacing: 2.0,
                           ),
                         ),
                       const Spacer(),
@@ -360,7 +348,8 @@ class _StepCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(wizardControllerProvider);
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     final notifier = ref.read(wizardControllerProvider.notifier);
     final zeroBasedIndex = stepIndex - 1;
     final podeAcessar = notifier.podeAcessarStep(zeroBasedIndex);
@@ -389,14 +378,13 @@ class _StepCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                l10n.wizardPassoNumero(stepIndex),
+                tWiz.passoNumero(numero: stepIndex),
                 style: TextStyle(
                   color: isCurrent
                       ? const Color(0xFFFF6B00)
                       : Colors.white.withValues(alpha: 0.35),
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 16),
@@ -415,7 +403,7 @@ class _StepCard extends ConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                l10n.wizardAvisoPassoAnteriorObrigatorio,
+                                tWiz.avisoPassoAnteriorObrigatorio,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -457,16 +445,15 @@ class _StepCard extends ConsumerWidget {
               if (isCompleted) ...[
                 const SizedBox(height: 16),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: OutlinedButton.icon(
                     onPressed: onBackToStep,
                     icon: const Icon(Icons.history, size: 14),
                     label: Text(
-                      l10n.wizardBotaoVoltarPasso,
+                      tWiz.botaoVoltarPasso,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 10,
-                        letterSpacing: 0.5,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
@@ -489,7 +476,7 @@ class _StepCard extends ConsumerWidget {
               if (isCurrent) ...[
                 const SizedBox(height: 24),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: _NextButton(
                     flowStep: flowStep,
                     isLastStep: isLastStep,
@@ -515,6 +502,7 @@ class _ConteudoWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tWiz = ResolvedorIdioma.obterTraducoesContexto(context, ref).wizard;
     return switch (conteudo.whichTipo()) {
       ConteudoStep_Tipo.instrucao => InstrucaoWidget(
         instrucao: conteudo.instrucao,
@@ -523,9 +511,9 @@ class _ConteudoWidget extends ConsumerWidget {
       ConteudoStep_Tipo.selecaoRamo => SelecaoRamoWidget(conteudo: conteudo),
       ConteudoStep_Tipo.listaAcoes => ListaAcoesWidget(conteudo: conteudo),
       ConteudoStep_Tipo.refMateriais => RefMateriaisWidget(conteudo: conteudo),
-      _ => const Text(
-        'Tipo de conteúdo não suportado',
-        style: TextStyle(color: Colors.white24),
+      _ => Text(
+        tWiz.tipoConteudoNaoSuportado,
+        style: const TextStyle(color: Colors.white24),
       ),
     };
   }
@@ -548,11 +536,12 @@ class _NextButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(wizardControllerProvider);
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
 
     // Verificar se todos os conteudos obrigatórios estão satisfeitos
     bool allSatisfied = true;
-    String label = isLastStep ? l10n.wizardBotaoConcluir : l10n.wizardBotaoSeguinte;
+    String label = isLastStep ? tWiz.botaoConcluir : tWiz.botaoSeguinte;
 
     for (final c in flowStep.step.conteudos) {
       final kind = c.whichTipo();
@@ -563,8 +552,8 @@ class _NextButton extends ConsumerWidget {
         final minimo = c.listaAcoes.minimo;
         if (minimo > 0 && count < minimo) allSatisfied = false;
         label = count > 0
-            ? l10n.wizardBotaoConcluirLista(count)
-            : (minimo == 0 ? l10n.wizardBotaoPular : l10n.wizardBotaoSeguinte);
+            ? tWiz.botaoConcluirLista(quantidade: count)
+            : (minimo == 0 ? tWiz.botaoPular : tWiz.botaoSeguinte);
         continue;
       }
 
@@ -791,7 +780,8 @@ class ListaAcoesWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(wizardControllerProvider);
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     final lista = conteudo.listaAcoes;
     final listKey = _listKey;
     final items = state.lists[listKey] ?? [];
@@ -838,17 +828,16 @@ class ListaAcoesWidget extends ConsumerWidget {
             onPressed: () {
               FocusScope.of(context).unfocus();
               FocusManager.instance.primaryFocus?.unfocus();
-              _showAddItemSheet(context, ref, lista, listKey, l10n);
+              _showAddItemSheet(context, ref, lista, listKey, traducoes);
             },
             icon: const Icon(Icons.add, size: 18),
             label: Text(
               items.isEmpty
-                  ? l10n.wizardBotaoAdicionarItem
-                  : l10n.wizardBotaoAdicionarOutro,
+                  ? tWiz.botaoAdicionarItem
+                  : tWiz.botaoAdicionarOutro,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
-                letterSpacing: 0.5,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -867,7 +856,7 @@ class ListaAcoesWidget extends ConsumerWidget {
         if (lista.minimo > 0 && items.length < lista.minimo) ...[
           const SizedBox(height: 8),
           Text(
-            l10n.wizardMinimoItensObrigatorios(lista.minimo),
+            tWiz.minimoItensObrigatorios(n: lista.minimo),
             style: TextStyle(
               color: Colors.orange.withValues(alpha: 0.6),
               fontSize: 11,
@@ -883,7 +872,7 @@ class ListaAcoesWidget extends ConsumerWidget {
     WidgetRef ref,
     StepListaAcoes lista,
     String listKey,
-    AppLocalizations l10n,
+    Translations traducoes,
   ) {
     showModalBottomSheet(
       context: context,
@@ -901,18 +890,17 @@ class ListaAcoesWidget extends ConsumerWidget {
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8,
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + recuoInferiorSo),
+              padding: EdgeInsetsDirectional.fromSTEB(24, 24, 24, 24 + recuoInferiorSo),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    l10n.wizardSelecioneTipo,
+                    traducoes.wizard.selecioneTipo,
                     style: const TextStyle(
                       color: Color(0xFFFF6B00),
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
-                      letterSpacing: 1.5,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1255,14 +1243,15 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
   Widget _buildExpanded(BuildContext context, WidgetRef ref) {
     final item = widget.item;
     final listConteudoId = widget.listConteudoId;
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Header do item expandido
         Padding(
           key: _cabecalhoExpandidoKey,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 0),
           child: Row(
             children: [
               Icon(
@@ -1279,7 +1268,6 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
                     color: Color(0xFF4CAF50),
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 1.4,
                   ),
                 ),
               ),
@@ -1301,7 +1289,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
               const SizedBox(width: 8),
               // Remover item
               InkWell(
-                onTap: () => _confirmDelete(context, ref, l10n),
+                onTap: () => _confirmDelete(context, ref, traducoes),
                 child: const Icon(
                   Icons.delete_outline,
                   color: Colors.red,
@@ -1323,7 +1311,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
         const SizedBox(height: 16),
         // Botão Confirmar
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
           child: ElevatedButton.icon(
             onPressed: () {
               FocusManager.instance.primaryFocus?.unfocus();
@@ -1334,7 +1322,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      l10n.wizardAvisoCamposItemObrigatorios,
+                      tWiz.avisoCamposItemObrigatorios,
                       style: const TextStyle(color: Colors.white),
                     ),
                     backgroundColor: const Color(0xFF5A1E1E),
@@ -1344,7 +1332,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
             },
             icon: const Icon(Icons.check, size: 18),
             label: Text(
-              l10n.wizardBotaoConfirmarItem,
+              tWiz.botaoConfirmarItem,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             style: ElevatedButton.styleFrom(
@@ -1364,7 +1352,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
   void _confirmDelete(
     BuildContext context,
     WidgetRef ref,
-    AppLocalizations l10n,
+    Translations traducoes,
   ) {
     final item = widget.item;
     final listConteudoId = widget.listConteudoId;
@@ -1373,18 +1361,18 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
       builder: (_) => AlertDialog(
         backgroundColor: const Color(0xFF1A1C1E),
         title: Text(
-          l10n.wizardRemoverItemTitulo,
+          traducoes.wizard.removerItemTitulo,
           style: const TextStyle(color: Colors.white),
         ),
         content: Text(
-          l10n.wizardRemoverItemCorpo(item.tipoLabel),
+          traducoes.wizard.removerItemCorpo(item: item.tipoLabel),
           style: const TextStyle(color: Colors.white54),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              l10n.comumCancelar,
+              traducoes.comum.cancelarCaixaAlta,
               style: const TextStyle(color: Colors.white38),
             ),
           ),
@@ -1396,7 +1384,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
                   .removeListItem(listConteudoId, item.id);
             },
             child: Text(
-              l10n.comumRemover,
+              traducoes.comum.removerCaixaAlta,
               style: const TextStyle(color: Colors.red),
             ),
           ),
@@ -1525,10 +1513,10 @@ class InlineConteudoRenderer extends ConsumerWidget {
               _SubSecaoRamoAutoScroll(
                 key: ValueKey('ramo_${conteudo.id}_${itemId}_${selectedRamo.id}'),
                 child: Container(
-                  padding: const EdgeInsets.only(left: 16),
+                  padding: const EdgeInsetsDirectional.only(start: 16),
                   decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
+                    border: BorderDirectional(
+                      start: BorderSide(
                         color: const Color(0xFFFF6B00).withValues(alpha: 0.3),
                         width: 2,
                       ),
@@ -1754,7 +1742,8 @@ class _CampoSimplesContent extends ConsumerWidget {
     StepCampoSimples campo,
     String? answer,
   ) {
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     final sessionId = ref.watch(
       wizardControllerProvider.select((s) => s.sessionId),
     );
@@ -1769,7 +1758,7 @@ class _CampoSimplesContent extends ConsumerWidget {
           return _CampoTextoMarkdownArea(
             key: inputKey,
             initialValue: answer,
-            hintText: l10n.wizardHintTextoArea,
+            hintText: tWiz.hintTextoArea,
             onChanged: (v) => _saveString(ref, v),
           );
         }
@@ -1780,7 +1769,7 @@ class _CampoSimplesContent extends ConsumerWidget {
           onChanged: (v) => _saveString(ref, v),
           maxLines: 1,
           decoration: InputDecoration(
-            hintText: l10n.wizardHintTexto,
+            hintText: tWiz.hintTexto,
           ),
         );
 
@@ -1791,7 +1780,7 @@ class _CampoSimplesContent extends ConsumerWidget {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) => _saveString(ref, v),
           decoration: InputDecoration(
-            hintText: l10n.wizardHintNumeros,
+            hintText: tWiz.hintNumeros,
           ),
         );
 
@@ -1800,7 +1789,7 @@ class _CampoSimplesContent extends ConsumerWidget {
           children: [
             Expanded(
               child: _SelectionTile(
-                title: l10n.comumSim,
+                title: traducoes.comum.sim,
                 subtitle: '',
                 icon: Icons.check_circle_outline,
                 isSelected: answer == 'true',
@@ -1810,7 +1799,7 @@ class _CampoSimplesContent extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: _SelectionTile(
-                title: l10n.comumNao,
+                title: traducoes.comum.nao,
                 subtitle: '',
                 icon: Icons.cancel_outlined,
                 isSelected: answer == 'false',
@@ -1847,7 +1836,7 @@ class _CampoSimplesContent extends ConsumerWidget {
             if (!serviceEnabled) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.wizardGpsDesativado)),
+                  SnackBar(content: Text(tWiz.gpsDesativado)),
                 );
               }
               return;
@@ -1881,7 +1870,7 @@ class _CampoSimplesContent extends ConsumerWidget {
           },
           child: _actionTile(
             icon: has ? Icons.location_on : Icons.gps_fixed,
-            label: has ? l10n.wizardGpsCapturado : l10n.wizardGpsCapturar,
+            label: has ? tWiz.gpsCapturado : tWiz.gpsCapturar,
             sub: has ? answer : '',
             active: has,
           ),
@@ -1906,7 +1895,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                   midia: midias[i],
                   indice: i,
                   chaveCampo: fullKey,
-                  l10n: l10n,
+                  traducoes: traducoes,
                   onRemover: () async {
                     await ref
                         .read(wizardControllerProvider.notifier)
@@ -1924,7 +1913,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                 child: _loadingMidiaTile(
                   chaveCampo: fullKey,
                   quantidade: qtdProcessando,
-                  l10n: l10n,
+                  traducoes: traducoes,
                 ),
               ),
             GestureDetector(
@@ -1932,7 +1921,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                 final origem = await _selecionarOrigemMidia(
                   context,
                   isVid,
-                  l10n,
+                  traducoes,
                 );
                 if (origem == null) return;
 
@@ -2070,10 +2059,10 @@ class _CampoSimplesContent extends ConsumerWidget {
                 icon: midias.isEmpty
                     ? (isVid ? Icons.videocam_outlined : Icons.camera_alt_outlined)
                     : Icons.add_circle_outline,
-                label: l10n.wizardMidiaAdicionar,
+                label: tWiz.midiaAdicionar,
                 sub: midias.isEmpty
-                    ? l10n.wizardMidiaSubVazio
-                    : l10n.wizardMidiaSubMais,
+                    ? tWiz.midiaSubVazio
+                    : tWiz.midiaSubMais,
                 active: false,
               ),
             ),
@@ -2082,7 +2071,7 @@ class _CampoSimplesContent extends ConsumerWidget {
 
       default:
         return Text(
-          'Tipo não implementado: ${campo.tipo}',
+          tWiz.tipoCampoNaoImplementado(tipo: '${campo.tipo}'),
           style: const TextStyle(color: Colors.white24),
         );
     }
@@ -2092,22 +2081,27 @@ class _CampoSimplesContent extends ConsumerWidget {
     required ReferenciaMidia midia,
     required int indice,
     required String chaveCampo,
-    required AppLocalizations l10n,
+    required Translations traducoes,
     required VoidCallback onRemover,
   }) {
+    final tWiz = traducoes.wizard;
     final bool ehPdf = midia.hasDocumento();
     final bool ehVideo = midia.hasVideo();
     final IconData icone = ehPdf
         ? Icons.picture_as_pdf
         : (ehVideo ? Icons.videocam : Icons.check_circle);
     final String rotulo = ehPdf
-        ? l10n.wizardMidiaPdfAnexado
-        : (ehVideo ? l10n.wizardMidiaVideoGravado : l10n.wizardMidiaFotoCapturada);
+        ? tWiz.midiaPdfAnexado
+        : (ehVideo ? tWiz.midiaVideoGravado : tWiz.midiaFotoCapturada);
     final String subtitulo = ehPdf
-        ? '${midia.documento.nomeOriginal} (${midia.documento.quantidadePaginas} pág.)'
-        : (ehVideo
-            ? 'Anexo #${indice + 1} (${midia.video.tipoOriginal})'
-            : 'Anexo #${indice + 1} (${midia.imagem.tipoOriginal})');
+        ? tWiz.midiaSubtituloPdf(
+            n: midia.documento.quantidadePaginas,
+            nome: midia.documento.nomeOriginal,
+          )
+        : tWiz.midiaSubtituloAnexo(
+            indice: indice + 1,
+            tipo: ehVideo ? midia.video.tipoOriginal : midia.imagem.tipoOriginal,
+          );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2141,7 +2135,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 if (subtitulo.isNotEmpty)
@@ -2164,7 +2157,7 @@ class _CampoSimplesContent extends ConsumerWidget {
               color: Colors.redAccent,
               size: 20,
             ),
-            tooltip: 'Remover mídia',
+            tooltip: tWiz.midiaTooltipRemover,
           ),
         ],
       ),
@@ -2174,11 +2167,10 @@ class _CampoSimplesContent extends ConsumerWidget {
   Widget _loadingMidiaTile({
     required String chaveCampo,
     required int quantidade,
-    required AppLocalizations l10n,
+    required Translations traducoes,
   }) {
-    final texto = quantidade > 1
-        ? l10n.wizardMidiaProcessandoVarios(quantidade)
-        : l10n.wizardMidiaProcessandoUm;
+    final tWiz = traducoes.wizard;
+    final texto = tWiz.midiaProcessando(n: quantidade);
     return Container(
       key: Key('loading_midia_$chaveCampo'),
       padding: const EdgeInsets.all(16),
@@ -2217,11 +2209,10 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 Text(
-                  l10n.wizardMidiaProcessandoSub,
+                  tWiz.midiaProcessandoSub,
                   style: const TextStyle(
                     color: Color(0xFFFF6B00),
                     fontSize: 10,
@@ -2274,7 +2265,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: active ? Colors.white : Colors.white38,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 if (sub.isNotEmpty)
@@ -2297,8 +2287,9 @@ class _CampoSimplesContent extends ConsumerWidget {
   Future<_OrigemMidia?> _selecionarOrigemMidia(
     BuildContext context,
     bool isVideo,
-    AppLocalizations l10n,
+    Translations traducoes,
   ) {
+    final tWiz = traducoes.wizard;
     FocusManager.instance.primaryFocus?.unfocus();
     return showModalBottomSheet<_OrigemMidia>(
       context: context,
@@ -2316,19 +2307,18 @@ class _CampoSimplesContent extends ConsumerWidget {
               maxHeight: MediaQuery.of(ctx).size.height * 0.85,
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + recuoInferiorSo),
+              padding: EdgeInsetsDirectional.fromSTEB(24, 24, 24, 24 + recuoInferiorSo),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      l10n.wizardMidiaModalTitulo,
+                      tWiz.midiaModalTitulo,
                       style: const TextStyle(
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        letterSpacing: 1.5,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -2338,7 +2328,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                         color: Color(0xFF00FF66),
                       ),
                       title: Text(
-                        l10n.wizardMidiaTirarFoto,
+                        tWiz.midiaTirarFoto,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -2358,7 +2348,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                         color: Color(0xFF4FC3F7),
                       ),
                       title: Text(
-                        l10n.wizardMidiaGravarVideo,
+                        tWiz.midiaGravarVideo,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -2378,14 +2368,14 @@ class _CampoSimplesContent extends ConsumerWidget {
                         color: Color(0xFF00FF66),
                       ),
                       title: Text(
-                        l10n.wizardMidiaEscolherGaleria,
+                        tWiz.midiaEscolherGaleria,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: Text(
-                        l10n.wizardMidiaEscolherGaleriaSub,
+                        tWiz.midiaEscolherGaleriaSub,
                         style: const TextStyle(
                           color: Colors.white54,
                           fontSize: 12,
@@ -2405,7 +2395,7 @@ class _CampoSimplesContent extends ConsumerWidget {
                         color: Color(0xFFFF6B00),
                       ),
                       title: Text(
-                        l10n.wizardMidiaSelecionarPdf,
+                        tWiz.midiaSelecionarPdf,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -2461,7 +2451,8 @@ class _RefMateriaisContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2494,8 +2485,8 @@ class _RefMateriaisContent extends ConsumerWidget {
             ),
             child: Text(
               origemCatalogo
-                  ? l10n.wizardRefMatVazioCatalogo
-                  : l10n.wizardRefMatVazioBloco,
+                  ? tWiz.refMatVazioCatalogo
+                  : tWiz.refMatVazioBloco,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.3),
                 fontSize: 13,
@@ -2576,11 +2567,10 @@ class _RefMateriaisContent extends ConsumerWidget {
             onPressed: onCadastrarNovoMaterial,
             icon: const Icon(Icons.add, size: 18),
             label: Text(
-              l10n.wizardBotaoCadastrarNovoMaterial,
+              tWiz.botaoCadastrarNovoMaterial,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
-                letterSpacing: 0.5,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -2672,7 +2662,6 @@ class _SelectionTile extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white38,
                         fontSize: 10,
-                        letterSpacing: 0.3,
                       ),
                     ),
                 ],
@@ -2718,7 +2707,8 @@ class SummaryConclusionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tWiz = traducoes.wizard;
     return Container(
       height: 400,
       margin: const EdgeInsets.all(16),
@@ -2735,7 +2725,7 @@ class SummaryConclusionCard extends ConsumerWidget {
           const Icon(Icons.verified, color: Color(0xFFFF6B00), size: 48),
           const SizedBox(height: 20),
           Text(
-            l10n.wizardConclusaoTitulo,
+            tWiz.conclusaoTitulo,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -2745,7 +2735,7 @@ class SummaryConclusionCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            l10n.wizardConclusaoSubtitulo,
+            tWiz.conclusaoSubtitulo,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.5),
@@ -2780,7 +2770,7 @@ class SummaryConclusionCard extends ConsumerWidget {
                 final protocol = ref.read(wizardControllerProvider).protocol;
 
                 await ref.read(generationProvider.notifier).startGeneration(
-                  protocol?.nome ?? 'Relatório Fixalog',
+                  protocol?.nome ?? tWiz.tituloPadraoRelatorioFixalog,
                   outputPath,
                   sessionId: sessionId,
                 );
@@ -2792,14 +2782,16 @@ class SummaryConclusionCard extends ConsumerWidget {
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Erro ao gerar relatório: $e')),
+                    SnackBar(
+                      content: Text(tWiz.erroGerarRelatorio(erro: '$e')),
+                    ),
                   );
                 }
               }
             },
             icon: const Icon(Icons.description_outlined),
             label: Text(
-              l10n.wizardBotaoGerarRelatorio,
+              tWiz.botaoGerarRelatorio,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
@@ -2873,9 +2865,7 @@ class _CampoTextoMarkdownAreaState extends State<_CampoTextoMarkdownArea> {
       maxLines: null,
       onChanged: widget.onChanged,
       decoration: InputDecoration(
-        hintText:
-            widget.hintText ??
-            'Digite aqui... (suporta **negrito**, *itálico*, # título e listas)',
+        hintText: widget.hintText,
       ),
     );
   }

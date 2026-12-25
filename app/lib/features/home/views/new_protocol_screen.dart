@@ -14,14 +14,13 @@ class NewProtocolScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final identityAsync = ref.watch(currentIdentityProvider);
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final tProto = ResolvedorIdioma.obterTraducoesContexto(
+      context,
+      ref,
+    ).protocolos;
 
     String firstName = '';
-    String clubName = ehPt
-        ? 'MANTENEDOR INDEPENDENTE'
-        : l10n.laudoSecaoIdentidadeTitulo;
+    String clubName = tProto.mantenedorIndependente;
     identityAsync.whenData((identity) {
       if (identity != null) {
         if (identity.nome.isNotEmpty) {
@@ -34,13 +33,11 @@ class NewProtocolScreen extends ConsumerWidget {
       }
     });
 
-    final String saudacao = ehPt
-        ? (firstName.isNotEmpty ? 'Boa jornada, $firstName.' : 'Boa jornada.')
-        : (firstName.isNotEmpty
-              ? '$firstName — ${l10n.novoProtocoloSubtitulo}'
-              : l10n.novoProtocoloSubtitulo);
+    final String saudacao = firstName.isNotEmpty
+        ? tProto.saudacaoComNome(nome: firstName)
+        : tProto.saudacaoSemNome;
 
-    final String rotuloBotaoIniciar = ehPt ? 'INICIAR' : l10n.wizardBotaoSeguinte;
+    final String rotuloBotaoIniciar = tProto.botaoIniciar;
 
     return Stack(
       children: [
@@ -48,17 +45,17 @@ class NewProtocolScreen extends ConsumerWidget {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
               colors: [Color(0xFF0A1F16), Color(0xFF060908)],
             ),
           ),
         ),
 
         // 2. Blobs de Cor com Gradiente Radial Suave
-        Positioned(
+        PositionedDirectional(
           top: -150,
-          right: -150,
+          end: -150,
           child: Container(
             width: 600,
             height: 600,
@@ -70,9 +67,9 @@ class NewProtocolScreen extends ConsumerWidget {
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           bottom: 100,
-          left: -200,
+          start: -200,
           child: Container(
             width: 800,
             height: 800,
@@ -116,7 +113,6 @@ class NewProtocolScreen extends ConsumerWidget {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        letterSpacing: 2.0,
                       ),
                     ),
                   ],
@@ -130,7 +126,6 @@ class NewProtocolScreen extends ConsumerWidget {
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -152,7 +147,6 @@ class NewProtocolScreen extends ConsumerWidget {
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: 1.0,
                         ),
                       ),
                     ),
@@ -162,14 +156,11 @@ class NewProtocolScreen extends ConsumerWidget {
 
                 // Section Title
                 Text(
-                  ehPt
-                      ? 'NOVO REGISTRO DE MANUTENÇÃO'
-                      : l10n.novoProtocoloSelecione,
+                  tProto.secaoNovoRegistro,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.7),
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -177,13 +168,9 @@ class NewProtocolScreen extends ConsumerWidget {
                 // Protocol Cards
                 _buildProtocolCard(
                   context: context,
-                  tagText: ehPt
-                      ? 'PROTOCOLO PREVENTIVO'
-                      : l10n.novoProtocoloCardInspecaoSub,
+                  tagText: tProto.tagPreventivo,
                   tagColor: const Color(0xFFFF6B00),
-                  title: ehPt
-                      ? 'Inspeção Visual de\nProteções Fixas'
-                      : l10n.novoProtocoloCardInspecaoTitulo,
+                  title: tProto.cardInspecaoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.remove_red_eye,
                   onTap: () async {
@@ -204,13 +191,9 @@ class NewProtocolScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _buildProtocolCard(
                   context: context,
-                  tagText: ehPt
-                      ? 'PROTOCOLO TÉCNICO'
-                      : l10n.novoProtocoloCardManutencaoSub,
+                  tagText: tProto.tagTecnico,
                   tagColor: const Color(0xFFFF6B00),
-                  title: ehPt
-                      ? 'Manutenção de\nProteções Fixas'
-                      : l10n.novoProtocoloCardManutencaoTitulo,
+                  title: tProto.cardManutencaoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.handyman,
                   onTap: () async {
@@ -231,13 +214,9 @@ class NewProtocolScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _buildProtocolCard(
                   context: context,
-                  tagText: ehPt
-                      ? 'PROTOCOLO TÉCNICO'
-                      : l10n.novoProtocoloCardAberturaSub,
+                  tagText: tProto.tagTecnico,
                   tagColor: const Color(0xFFFF6B00),
-                  title: ehPt
-                      ? 'Abertura de Via'
-                      : l10n.novoProtocoloCardAberturaTitulo,
+                  title: tProto.cardAberturaTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.terrain,
                   onTap: () async {
@@ -258,13 +237,9 @@ class NewProtocolScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _buildProtocolCard(
                   context: context,
-                  tagText: ehPt
-                      ? 'REGISTRO LIVRE'
-                      : l10n.novoProtocoloCardExpressoSub,
+                  tagText: tProto.tagRegistroLivre,
                   tagColor: const Color(0xFF00FF00),
-                  title: ehPt
-                      ? 'Registro Expresso\n(Fotos + Local)'
-                      : l10n.novoProtocoloCardExpressoTitulo,
+                  title: tProto.cardExpressoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.bolt,
                   onTap: () async {
@@ -285,13 +260,9 @@ class NewProtocolScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _buildProtocolCard(
                   context: context,
-                  tagText: ehPt
-                      ? 'CATÁLOGO DE INSUMOS'
-                      : l10n.novoProtocoloCardMaterialSub,
+                  tagText: tProto.tagCatalogoInsumos,
                   tagColor: const Color(0xFF4FC3F7),
-                  title: ehPt
-                      ? 'Cadastro de\nMateriais'
-                      : l10n.novoProtocoloCardMaterialTitulo,
+                  title: tProto.cardMaterialTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.inventory_2_outlined,
                   onTap: () async {
@@ -337,8 +308,8 @@ class NewProtocolScreen extends ConsumerWidget {
       ),
       child: Stack(
         children: [
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             top: 0,
             child: Icon(
               iconData,
@@ -355,7 +326,6 @@ class NewProtocolScreen extends ConsumerWidget {
                   color: tagColor,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
                 ),
               ),
               const SizedBox(height: 8),
@@ -370,7 +340,7 @@ class NewProtocolScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: ElevatedButton(
                   onPressed: onTap,
                   style: ElevatedButton.styleFrom(

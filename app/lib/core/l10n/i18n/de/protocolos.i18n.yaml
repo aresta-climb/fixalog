@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "UNABHÄNGIGER ROUTENWART"
+saudacaoComNome: "Gute Tour, {nome}."
+saudacaoSemNome: "Gute Tour."
+secaoNovoRegistro: "NEUER WARTUNGSEINTRAG"
+botaoIniciar: "STARTEN"
+tagPreventivo: "PRÄVENTIVPROTOKOLL"
+tagTecnico: "TECHNISCHES PROTOKOLL"
+tagRegistroLivre: "FREIER EINTRAG"
+tagCatalogoInsumos: "MATERIALKATALOG"
+cardInspecaoTitulo: "Sichtprüfung von\nFixpunkten"
+cardManutencaoTitulo: "Wartung von\nFixpunkten"
+cardAberturaTitulo: "Neutour / Erstbegehung"
+cardExpressoTitulo: "Express-Protokoll\n(Fotos + Ort)"
+cardMaterialTitulo: "Registrierung von\nMaterialien"

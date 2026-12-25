@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "MANTENEDOR INDEPENDIENTE"
+saudacaoComNome: "Buena jornada, {nome}."
+saudacaoSemNome: "Buena jornada."
+secaoNovoRegistro: "NUEVO REGISTRO DE MANTENIMIENTO"
+botaoIniciar: "INICIAR"
+tagPreventivo: "PROTOCOLO PREVENTIVO"
+tagTecnico: "PROTOCOLO TÉCNICO"
+tagRegistroLivre: "REGISTRO LIBRE"
+tagCatalogoInsumos: "CATÁLOGO DE INSUMOS"
+cardInspecaoTitulo: "Inspección Visual de\nAnclajes Fijos"
+cardManutencaoTitulo: "Mantenimiento de\nAnclajes Fijos"
+cardAberturaTitulo: "Apertura de Vía"
+cardExpressoTitulo: "Registro Exprés\n(Fotos + Ubicación)"
+cardMaterialTitulo: "Registro de\nMateriales"

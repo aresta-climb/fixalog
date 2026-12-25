@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "يحتاج Fixalog إلى الوصول إلى الكاميرا لتصوير نقاط التثبيت والحمايات الثابتة والمعدات بالصور والفيديو أثناء الفحص الفني وصيانة مسار التسلق.";
+"NSMicrophoneUsageDescription" = "يحتاج Fixalog إلى الوصول إلى الميكروفون لتسجيل الصوت في مقاطع فيديو الفحص الفني واختبارات المعدات المرفقة بتقرير الصيانة.";
+"NSPhotoLibraryUsageDescription" = "يحتاج Fixalog إلى الوصول إلى مكتبة الصور لإرفاق صور ومقاطع فيديو نقاط التثبيت والحمايات الثابتة والمعدات بتقارير الصيانة الفنية وسجلات المواد.";
+"NSPhotoLibraryAddUsageDescription" = "يحتاج Fixalog إلى إذن لحفظ نسخة من الصور ومقاطع الفيديو الملتقطة أثناء فحص وصيانة مسار التسلق في مكتبة الصور لديك.";
+"NSLocationWhenInUseUsageDescription" = "يحتاج Fixalog إلى الوصول إلى موقع GPS لتسجيل الموقع الدقيق لأعمال الصيانة.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "يحتاج Fixalog إلى الوصول إلى موقع GPS لتسجيل الموقع الدقيق لأعمال الصيانة.";
+"NSFaceIDUsageDescription" = "يحتاج Fixalog إلى المصادقة البيومترية لاعتماد التوقيع الرقمي للمستند.";

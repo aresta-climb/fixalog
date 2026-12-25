@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Fixalog richiede l'accesso alla fotocamera per fotografare e filmare soste, protezioni fisse e materiali durante l'ispezione tecnica e la manutenzione della via di arrampicata.";
+"NSMicrophoneUsageDescription" = "Fixalog richiede l'accesso al microfono per registrare l'audio dei video di ispezione tecnica e dei test sui materiali allegati al rapporto di manutenzione.";
+"NSPhotoLibraryUsageDescription" = "Fixalog richiede l'accesso alla libreria foto per allegare immagini e video di soste, protezioni fisse e materiali ai rapporti tecnici di manutenzione e alle schede materiali.";
+"NSPhotoLibraryAddUsageDescription" = "Fixalog richiede l'autorizzazione per salvare nella libreria foto una copia delle immagini e dei video acquisiti durante l'ispezione e la manutenzione della via di arrampicata.";
+"NSLocationWhenInUseUsageDescription" = "Fixalog richiede l'accesso al GPS per registrare la posizione esatta della manutenzione.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Fixalog richiede l'accesso al GPS per registrare la posizione esatta della manutenzione.";
+"NSFaceIDUsageDescription" = "Fixalog richiede l'autenticazione biometrica per autorizzare la firma digitale del documento.";

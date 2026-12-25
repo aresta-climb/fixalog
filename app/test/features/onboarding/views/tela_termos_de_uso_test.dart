@@ -9,6 +9,8 @@ import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
+import 'package:fixalog/core/services/registro_logger.dart';
+import '../../../fakes/registro_logger_fake.dart';
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
@@ -47,6 +49,14 @@ void main() {
           '# Fixalog Terms EN\n\nEnglish terms text.\n\n[Privacy Policy Link](#privacy-policy)',
       'legal/repo/public/docs/en/politica-de-privacidade-fixalog.md':
           '# Fixalog Privacy EN\n\nEnglish privacy content.',
+      'legal/repo/public/docs/it/termos-de-uso-fixalog.md':
+          '# Termini Fixalog IT\n\nTesto in italiano.',
+      'legal/repo/public/docs/it/politica-de-privacidade-fixalog.md':
+          '# Privacy Fixalog IT\n\nContenuto privacy italiano.',
+      'legal/repo/public/docs/nl/termos-de-uso-fixalog.md':
+          '# Voorwaarden Fixalog NL\n\nNederlandse tekst.',
+      'legal/repo/public/docs/nl/politica-de-privacidade-fixalog.md':
+          '# Privacy Fixalog NL\n\nNederlandse privacytekst.',
     });
   });
 
@@ -124,16 +134,23 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Exibe mensagem amigavel e botao de tentar novamente em caso de erro no asset', (tester) async {
+  testWidgets('Exibe mensagem amigavel, registra logError com StackTrace e permite tentar novamente em caso de erro no asset', (tester) async {
+    final loggerFake = RegistroLoggerFake();
+    RegistroLogger.instancia = loggerFake;
+    addTearDown(RegistroLogger.resetarParaTestes);
+
     final assetsComErro = PacoteAssetsTeste({});
     await tester.pumpWidget(criarWidgetDeTeste(bundle: assetsComErro));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Não foi possível carregar os termos de uso locais'), findsOneWidget);
+    expect(loggerFake.errosRegistrados, hasLength(1));
+    expect(loggerFake.errosRegistrados.first.stackTrace, isNotNull);
     final btnTentarNovamente = find.text('Tentar Novamente');
     expect(btnTentarNovamente, findsOneWidget);
     await tester.tap(btnTentarNovamente);
     await tester.pumpAndSettle();
+    expect(loggerFake.errosRegistrados, hasLength(2));
   });
 
   testWidgets('Clicar no botao habilitado grava dados no banco SQLite em memoria e chama aoAceitar', (tester) async {
@@ -202,12 +219,15 @@ void main() {
 
     final seletor = find.byKey(const Key('seletor_idioma_termos'));
     expect(seletor, findsOneWidget);
+    expect(find.descendant(of: seletor, matching: find.text('PT')), findsOneWidget);
     await tester.tap(seletor);
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
+    expect(find.descendant(of: seletor, matching: find.text('EN')), findsOneWidget);
     expect(find.text('Terms of Use and Technical Audit'), findsOneWidget);
     expect(find.textContaining('Fixalog Terms EN'), findsOneWidget);
     expect(find.text('Accept Terms and Continue'), findsOneWidget);
@@ -235,5 +255,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Termos Legado Raiz'), findsOneWidget);
+  });
+
+  testWidgets('Carrega documentos legais e UI nos novos idiomas Italiano (it) e Neerlandês (nl)', (tester) async {
+    await tester.pumpWidget(criarWidgetDeTeste());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('seletor_idioma_termos')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Italiano'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Termini Fixalog IT'), findsOneWidget);
+    expect(banco.obterConfiguracaoSync()?.idiomaPreferido, equals('it'));
+
+    await tester.tap(find.byKey(const Key('seletor_idioma_termos')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nederlands'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Voorwaarden Fixalog NL'), findsOneWidget);
+    expect(banco.obterConfiguracaoSync()?.idiomaPreferido, equals('nl'));
   });
 }

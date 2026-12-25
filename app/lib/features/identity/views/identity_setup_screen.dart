@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../core/contratos/identidade_perfil.g.dart';
+import '../../../core/l10n/generated/strings.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/services/autenticacao_nuvem_service.dart';
 import '../../home/views/home_screen.dart';
@@ -88,9 +89,21 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
     await [Permission.camera, Permission.locationWhenInUse].request();
   }
 
+  /// Converte as constantes canônicas de seleção (`opcaoNaoAssociado` / `opcaoOutroClube`)
+  /// no rótulo localizado exibido ao usuário, mantendo nomes próprios de clubes intactos.
+  String _rotuloOpcaoClube(String valor, Translations traducoes) {
+    if (valor == opcaoNaoAssociado) {
+      return traducoes.identidade.opcaoNaoAssociado;
+    }
+    if (valor == opcaoOutroClube) {
+      return traducoes.identidade.opcaoOutroClube;
+    }
+    return valor;
+  }
+
   Future<void> _abrirSeletorClubesPesquisavel(
     BuildContext context, {
-    required bool ehPt,
+    required Translations traducoes,
   }) async {
     var termoBusca = '';
     final escolhido = await showModalBottomSheet<String>(
@@ -116,9 +129,9 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
             ];
             return SafeArea(
               child: Padding(
-                padding: EdgeInsets.only(
-                  left: 16,
-                  right: 16,
+                padding: EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 16,
                   top: 16,
                   bottom: MediaQuery.of(ctx).viewInsets.bottom + 12,
                 ),
@@ -133,9 +146,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             setModalState(() => termoBusca = valor),
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
-                          hintText: ehPt
-                              ? 'Pesquisar federação, associação ou clube...'
-                              : 'Search climbing club or federation...',
+                          hintText: traducoes.identidade.hintPesquisarClube,
                           hintStyle: TextStyle(
                             color: Colors.white.withValues(alpha: 0.45),
                           ),
@@ -161,7 +172,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             return ListTile(
                               dense: true,
                               title: Text(
-                                item,
+                                _rotuloOpcaoClube(item, traducoes),
                                 style: TextStyle(
                                   color: ativo
                                       ? const Color(0xFFFF6B00)
@@ -214,8 +225,8 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(identityFormViewModelProvider);
     final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoes(locale);
+    final tId = traducoes.identidade;
     final exibirBotaoApple = Theme.of(context).platform == TargetPlatform.iOS;
 
     ref.listen<IdentityFormState>(identityFormViewModelProvider, (
@@ -267,8 +278,8 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
             colors: [
               Color(0xFF2D3328),
               Color(0xFF455A46),
@@ -344,25 +355,18 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
 
                 if (state.sessaoNuvem == null) ...[
                   Text(
-                    ehPt
-                        ? 'CONTA DE IDENTIDADE CRIPTOGRÁFICA (OBRIGATÓRIO)'
-                        : 'CRYPTOGRAPHIC IDENTITY ACCOUNT (REQUIRED)',
+                    tId.contaOidcTitulo,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     exibirBotaoApple
-                        ? (ehPt
-                              ? 'Entre com sua conta Google ou Apple para vincular sua identidade pericial e carregar seu perfil unificado do Aresta Climb.'
-                              : 'Sign in with your Google or Apple account to bind your forensic identity and load your unified Aresta Climb profile.')
-                        : (ehPt
-                              ? 'Entre com sua conta Google para vincular sua identidade pericial e carregar seu perfil unificado do Aresta Climb.'
-                              : 'Sign in with your Google account to bind your forensic identity and load your unified Aresta Climb profile.'),
+                        ? tId.contaOidcDescricaoGoogleApple
+                        : tId.contaOidcDescricaoGoogle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white.withValues(alpha: 0.9),
                       fontSize: 14,
@@ -397,9 +401,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                         color: Color(0xFF4285F4),
                       ),
                       label: Text(
-                        ehPt
-                            ? 'Continuar com o Google'
-                            : 'Continue with Google',
+                        tId.botaoContinuarGoogle,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 16,
@@ -437,9 +439,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                           color: Colors.white,
                         ),
                         label: Text(
-                          ehPt
-                              ? 'Continuar com a Apple'
-                              : 'Continue with Apple',
+                          tId.botaoContinuarApple,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 16,
@@ -497,7 +497,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             ref.invalidate(sessaoOidcConfigProvider);
                           },
                           child: Text(
-                            ehPt ? 'Trocar' : 'Switch',
+                            tId.botaoTrocarConta,
                             style: const TextStyle(
                               color: Color(0xFFFF6B00),
                               fontWeight: FontWeight.bold,
@@ -549,14 +549,14 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                                 key: const Key('botao_alterar_avatar_fixalog'),
                                 onPressed: () => ref
                                     .read(identityFormViewModelProvider.notifier)
-                                    .selecionarFotoAvatar(),
+                                    .selecionarFotoAvatar(locale: locale),
                                 icon: const Icon(
                                   Icons.photo_camera_outlined,
                                   color: Color(0xFFFF6B00),
                                   size: 18,
                                 ),
                                 label: Text(
-                                  ehPt ? 'Escolher foto' : 'Choose photo',
+                                  tId.botaoEscolherFoto,
                                   style: const TextStyle(
                                     color: Color(0xFFFF6B00),
                                     fontWeight: FontWeight.bold,
@@ -572,9 +572,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                                       )
                                       .usarAvatarPadraoAresta(),
                                   child: Text(
-                                    ehPt
-                                        ? 'Usar avatar padrão'
-                                        : 'Use default avatar',
+                                    tId.botaoUsarAvatarPadrao,
                                     style: TextStyle(
                                       color: Colors.white.withValues(alpha: 0.7),
                                       fontSize: 12.5,
@@ -590,13 +588,10 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
 
                   // Campo Nome Público Unificado
                   Text(
-                    ehPt
-                        ? 'NOME PÚBLICO DE EXIBIÇÃO (ARESTA CLIMB & FIXALOG)'
-                        : l10n.identidadeLabelNome,
+                    tId.labelNomePublico,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
@@ -607,9 +602,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
                       counterText: '',
-                      hintText: ehPt
-                          ? 'EX: TONICO / ALEX HONNOLD'
-                          : l10n.identidadeHintNome,
+                      hintText: tId.hintNomePublico,
                       hintStyle: TextStyle(
                         color: Colors.white.withValues(alpha: 0.3),
                       ),
@@ -635,9 +628,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    ehPt
-                        ? 'Outros usuários verão este nome público nos laudos assinados, croquis e comentários do ecossistema Aresta Climb.'
-                        : 'Other users will see this public display name across signed reports, topos, and community comments in Aresta Climb.',
+                    tId.avisoNomePublico,
                     key: const Key('aviso_nome_publico_aresta'),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.75),
@@ -650,13 +641,10 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
 
                   // Campo Clube / Associação Pesquisável
                   Text(
-                    ehPt
-                        ? 'CLUBE / ASSOCIAÇÃO DE ESCALADA (OPCIONAL)'
-                        : l10n.identidadeLabelAssociacao,
+                    tId.labelAssociacao,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
@@ -664,8 +652,10 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                   InkWell(
                     key: const Key('botao_selecionar_clube_fixalog'),
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () =>
-                        _abrirSeletorClubesPesquisavel(context, ehPt: ehPt),
+                    onTap: () => _abrirSeletorClubesPesquisavel(
+                      context,
+                      traducoes: traducoes,
+                    ),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -680,7 +670,10 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              _opcaoClubeSelecionada,
+                              _rotuloOpcaoClube(
+                                _opcaoClubeSelecionada,
+                                traducoes,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -706,9 +699,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                       textCapitalization: TextCapitalization.words,
                       decoration: InputDecoration(
                         counterText: '',
-                        hintText: ehPt
-                            ? 'EX: ACEC-MG'
-                            : l10n.identidadeHintAssociacao,
+                        hintText: tId.hintAssociacaoOutro,
                         hintStyle: TextStyle(
                           color: Colors.white.withValues(alpha: 0.3),
                         ),
@@ -760,14 +751,11 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                ehPt
-                                    ? 'SEGURANÇA DE HARDWARE'
-                                    : l10n.identidadeTituloInicial,
+                                tId.segurancaHardwareTitulo,
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: const Color(0xFFAED09F),
                                       fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
                                     ),
                               ),
                             ),
@@ -775,9 +763,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          ehPt
-                              ? 'Ao prosseguir, uma chave privada ECDSA P-256 será gerada no cofre criptografado deste dispositivo e vinculada ao seu login Google ou Apple (OpenPubkey). Suas manutenções serão assinadas digitalmente com autoria verificável.'
-                              : l10n.identidadeSubtituloInicial,
+                          tId.segurancaHardwareDescricao,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 color: const Color(0xFFFFB693),
@@ -815,14 +801,11 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                ehPt
-                                    ? 'PERMISSÕES DO DISPOSITIVO'
-                                    : 'DEVICE PERMISSIONS',
+                                tId.permissoesTitulo,
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: const Color(0xFFAED09F),
                                       fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
                                     ),
                               ),
                             ),
@@ -846,7 +829,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             const SizedBox(width: 16),
                             Expanded(
                               child: Text(
-                                ehPt ? 'ACESSO À CÂMERA' : 'CAMERA ACCESS',
+                                tId.permissaoCamera,
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       color: const Color(0xFFFF6B00),
@@ -874,7 +857,7 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                             const SizedBox(width: 16),
                             Expanded(
                               child: Text(
-                                ehPt ? 'LOCALIZAÇÃO (GPS)' : 'LOCATION (GPS)',
+                                tId.permissaoGps,
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       color: const Color(0xFFFF6B00),
@@ -918,14 +901,11 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                         children: [
                           Flexible(
                             child: Text(
-                              ehPt
-                                  ? 'GERAR CHAVES E ENTRAR'
-                                  : l10n.identidadeBotaoGerarChaves,
+                              tId.botaoGerarChavesEntrar,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
                               ),
                             ),
                           ),

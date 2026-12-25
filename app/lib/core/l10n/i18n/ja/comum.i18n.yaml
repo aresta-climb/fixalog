@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+sim: "はい"
+nao: "いいえ"
+cancelar: "キャンセル"
+cancelarCaixaAlta: "キャンセル"
+removerCaixaAlta: "削除"
+fechar: "閉じる"
+fecharCaixaAlta: "閉じる"
+tentarNovamente: "再試行"
+erro: "エラー: {detalhe}"
+erroFatalBanco: "データベースの読み込みで致命的なエラーが発生しました: {erro}"

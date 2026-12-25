@@ -1,0 +1,141 @@
+protocolo:
+  nome: "Route-opening"
+  descricao: "Technisch deskundigenrapport van een eerste beklimming of opening van nieuwe klimroutes en geplaatste vaste zekeringen."
+blocos:
+  route:
+    titulo: "Blok 1 — Identificatie van de Nieuwe Route"
+    subtitulo: "Technische gegevens van locatie, behakers en lijn van de nieuwe route"
+  actions:
+    titulo: "Blok 2 — Zekeringen en Acties bij de Opening"
+    subtitulo: "Registreer elke geplaatste vaste zekering, standplaats of schoonmaak tijdens de opening. Minimaal 1."
+  assessment:
+    titulo: "Blok 3 — Beoordeling en Afsluiting"
+    subtitulo: "Staat van de route en benodigde uitrusting voor herhalingen"
+conteudos:
+  route_notice:
+    titulo: "Identificatie van de Eerste Beklimming"
+    corpo: "Vul de gegevens van de nieuwe route en de GPS-coördinaten van de instap in en voeg een foto van de routelijn of topo toe."
+  route_date:
+    label: "Datum van Opening / Eerste Beklimming"
+    sublabel: "Automatisch ingevuld met de huidige datum (aanpasbaar)"
+  route_gps:
+    label: "GPS-locatie van de Instap"
+    sublabel: "Leg de exacte geografische coördinaten van de instap van de route vast"
+  route_name:
+    label: "Routenaam"
+    sublabel: "Naam gegeven aan de route door de behaker(s) / eerste beklimmer(s)"
+  route_first_ascensionists:
+    label: "Eerste Beklimmer(s) / Behaker(s)"
+    sublabel: "Namen van de betrokken eerste beklimmers"
+  route_grade:
+    label: "Geschatte Moeilijkheidsgraad"
+    sublabel: "Bijv.: 6b+, 7a, V+"
+  route_length:
+    label: "Lengte / Touwlengtes"
+    sublabel: "Bijv.: 25m (sportklimmen) of 150m / 4 touwlengtes"
+  route_sector:
+    label: "Sector / Massief"
+  route_peak:
+    label: "Top / Gebied"
+  route_line_media:
+    label: "Media van Sector / Routelijn"
+    sublabel: "Voeg een foto, video of pdf toe die de routelijn of topo toont"
+  ia_position:
+    label: "Positie / Identificatie van de Zekering"
+    sublabel: "Bijv.: 1e haak, Touwlengte 2 - 4e haakplaatje"
+  ref_mat_protection:
+    label: "Gebruikte materialen"
+    sublabel: "Selecteer de materialen uit de catalogus die op dit punt zijn geplaatst of registreer een nieuw materiaal"
+  ia_media:
+    label: "Media na plaatsing"
+  ia_notes:
+    label: "Opmerkingen (optioneel)"
+  ba_position:
+    label: "Identificatie van de Standplaats"
+    sublabel: "Bijv.: Standplaats P1, Topanker"
+  ref_mat_belay:
+    label: "Gebruikte materialen bij de standplaats"
+    sublabel: "Selecteer de materialen uit de catalogus die bij deze standplaats zijn geplaatst of registreer een nieuw materiaal"
+  ba_media:
+    label: "Media na plaatsing"
+  ba_notes:
+    label: "Opmerkingen (optioneel)"
+  lr_notice:
+    titulo: "WAARSCHUWING — Gevarenzone"
+    corpo: "Het verwijderen van losse blokken mag alleen worden uitgevoerd met een afgezette instap en zonder personen eronder."
+  lr_size:
+    label: "Geschatte grootte van het blok"
+    opcoes:
+      small:
+        label: "Klein (vuistgrootte)"
+      medium:
+        label: "Middelgroot (watermeloengrootte)"
+      large:
+        label: "Groot (groter dan een watermeloen)"
+  lr_media_before:
+    label: "Media vóór verwijdering"
+  lr_media_after:
+    label: "Media na verwijdering"
+  vc_media_before:
+    label: "Media vóór schoonmaak"
+  vc_notes:
+    label: "Beschrijving van de schoonmaak"
+  vc_media_after:
+    label: "Media na schoonmaak"
+  oth_description:
+    label: "Beschrijving van de uitgevoerde actie"
+  ref_mat_other:
+    label: "Gebruikte materialen (optioneel)"
+    sublabel: "Als bij deze actie materialen uit de catalogus zijn gebruikt, selecteer ze hieronder"
+  oth_media:
+    label: "Media (optioneel)"
+  action_list_c:
+    label: "Geplaatste Zekeringen en Uitgevoerde Acties"
+    sublabel: "Voeg elke geplaatste vaste zekering, standplaats of ingreep aan de rots toe. Minimaal 1."
+  assessment_condition:
+    label: "Huidige staat van de route"
+    opcoes:
+      open:
+        label: "Vrijgegeven voor klimmen"
+        sublabel: "Opening voltooid en klaar voor herhalingen"
+      project_in_progress:
+        label: "In ontwikkeling / Open project"
+        sublabel: "Route nog niet voltooid"
+      open_with_restrictions:
+        label: "Vrijgegeven met beperkingen"
+        sublabel: "Controleer de aanbevelingen vóór herhaling"
+  assessment_comments:
+    label: "Aanbevolen uitrusting voor herhaling en opmerkingen (optioneel)"
+    sublabel: "Bijv.: 12 setjes, friends #0.5 t/m #2, 60m touw"
+tipos_acao:
+  installed_protection:
+    label: "Geplaatste Vaste Zekering"
+    sublabel: "Plaatsing van haakplaatje, keilbout of lijmhaak"
+  belay_rappel_station:
+    label: "Geplaatste Standplaats / Abseilpunt"
+    sublabel: "Plaatsing van dubbele/drievoudige standplaats of abseilpunt"
+  loose_rock_removal:
+    label: "Verwijdering van Los Blok"
+    sublabel: "Verwijdering van instabiele steen of schilfer tijdens de opening"
+  vegetation_cleaning:
+    label: "Verwijdering van Begroeiing"
+    sublabel: "Schoonmaken van grepen of spleten langs de routelijn"
+  other:
+    label: "Andere Actie"
+    sublabel: "Aanvullende actie of registratie bij de opening"
+opcoes:
+  small:
+    label: "Klein (vuistgrootte)"
+  medium:
+    label: "Middelgroot (watermeloengrootte)"
+  large:
+    label: "Groot (groter dan een watermeloen)"
+  open:
+    label: "Vrijgegeven voor klimmen"
+    sublabel: "Opening voltooid en klaar voor herhalingen"
+  project_in_progress:
+    label: "In ontwikkeling / Open project"
+    sublabel: "Route nog niet voltooid"
+  open_with_restrictions:
+    label: "Vrijgegeven met beperkingen"
+    sublabel: "Controleer de aanbevelingen vóór herhaling"

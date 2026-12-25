@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/l10n/generated/strings.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/utils/formatador_data_exclusao.dart';
 import '../viewmodels/conta_exclusao_agendada_view_model.dart';
@@ -22,23 +22,25 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
   });
 
   String _mensagemErro(
-    AppLocalizations l10n,
+    Translations traducoes,
     TipoErroCancelamentoExclusao tipo,
   ) {
+    final tExc = traducoes.identidade.exclusaoAgendada;
     switch (tipo) {
       case TipoErroCancelamentoExclusao.semConexao:
-        return l10n.exclusaoAgendadaErroSemConexao;
+        return tExc.erroSemConexao;
       case TipoErroCancelamentoExclusao.sessaoExpirada:
-        return l10n.exclusaoAgendadaErroSessaoExpirada;
+        return tExc.erroSessaoExpirada;
       case TipoErroCancelamentoExclusao.generico:
-        return l10n.exclusaoAgendadaErroGenerico;
+        return tExc.erroGenerico;
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
+    final traducoes = ResolvedorIdioma.obterTraducoes(locale);
+    final tExc = traducoes.identidade.exclusaoAgendada;
     final estado = ref.watch(contaExclusaoAgendadaViewModelProvider);
     final notifier = ref.read(contaExclusaoAgendadaViewModelProvider.notifier);
     final dataFormatada = formatarDataHoraExclusaoLocal(
@@ -78,7 +80,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                         ),
                         const SizedBox(height: 20),
                         Text(
-                          l10n.exclusaoAgendadaTitulo,
+                          tExc.titulo,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
@@ -88,7 +90,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          l10n.exclusaoAgendadaSubtitulo(dataFormatada),
+                          tExc.subtitulo(dataHora: dataFormatada),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
@@ -99,7 +101,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          l10n.exclusaoAgendadaResumoImpacto,
+                          tExc.resumoImpacto,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
@@ -120,7 +122,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                               ),
                             ),
                             child: Text(
-                              l10n.exclusaoAgendadaContaJaExcluida,
+                              tExc.contaJaExcluida,
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: Colors.white),
                             ),
@@ -139,7 +141,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                               ),
                             ),
                             child: Text(
-                              _mensagemErro(l10n, estado.tipoErro!),
+                              _mensagemErro(traducoes, estado.tipoErro!),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: Colors.white),
                             ),
@@ -166,8 +168,8 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                             ),
                             child: Text(
                               estado.cancelando
-                                  ? l10n.exclusaoAgendadaCancelando
-                                  : l10n.exclusaoAgendadaBotaoCancelar,
+                                  ? tExc.cancelando
+                                  : tExc.botaoCancelar,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
@@ -195,7 +197,7 @@ class TelaContaExclusaoAgendada extends ConsumerWidget {
                               ),
                             ),
                             child: Text(
-                              l10n.exclusaoAgendadaBotaoSair,
+                              tExc.botaoSair,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,

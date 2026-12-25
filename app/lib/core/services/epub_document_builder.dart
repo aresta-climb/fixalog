@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
-import 'dart:ui';
 import 'package:qr/qr.dart';
 
+import '../l10n/generated/strings.g.dart';
 import '../l10n/resolvedor_idioma.dart';
 import '../models/proto/protos/registro.pb.dart';
 import 'construtor_arvore_relatorio.dart';
@@ -154,7 +154,7 @@ body {
 .cabecalho-protocolo {
   background-color: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
-  border-left: 4px solid var(--cor-destaque);
+  border-inline-start: 4px solid var(--cor-destaque);
   border-radius: 10px;
   padding: 18px 20px;
   margin-bottom: 24px;
@@ -246,7 +246,6 @@ h2 {
   font-weight: bold;
   font-size: 0.82rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--cor-destaque);
 }
 
@@ -266,7 +265,7 @@ h2 {
 /* Destaque de Escolha (LARGE_TILES e SelecaoRamo) */
 .destaque-escolha {
   background-color: var(--cor-destaque-suave);
-  border-left: 4px solid var(--cor-destaque);
+  border-inline-start: 4px solid var(--cor-destaque);
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -275,7 +274,6 @@ h2 {
 .pergunta-escolha {
   font-size: 0.82rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--cor-texto-suave);
   font-weight: bold;
 }
@@ -352,7 +350,7 @@ h2 {
   font-size: 0.85rem;
   color: var(--cor-destaque);
   margin-bottom: 8px;
-  text-align: left;
+  text-align: start;
 }
 
 .midia-foto img {
@@ -432,7 +430,7 @@ h2 {
 
 .corpo-card-item .card-item-lista {
   background-color: var(--cor-superficie);
-  border-left: 3px solid var(--cor-destaque);
+  border-inline-start: 3px solid var(--cor-destaque);
 }
 
 .cabecalho-card-item {
@@ -494,7 +492,9 @@ h2 {
 }
 
 .conteudo-markdown ul, .conteudo-markdown ol {
-  margin: 4px 0 8px 20px;
+  margin-block: 4px 8px;
+  margin-inline-start: 20px;
+  margin-inline-end: 0;
   padding: 0;
 }
 
@@ -706,7 +706,9 @@ h2 {
     required String rotuloCampo,
     required ArquivoDocumento doc,
     required Map<String, String> mapeamentoMidias,
+    required Translations traducoes,
   }) {
+    final tLaudo = traducoes.relatorios.laudo;
     final uuid = doc.uuid;
     final nome = doc.nomeOriginal.isNotEmpty ? doc.nomeOriginal : '$uuid.pdf';
     final caminhoPdf = mapeamentoMidias[uuid] ?? '';
@@ -735,10 +737,13 @@ h2 {
     buf.write('<div class="documento-pdf-container">');
     buf.write('<div class="legenda-midia">${_escaparXml(rotuloCampo)}</div>');
     if (caminhoPdf.isNotEmpty) {
+      final textoLinkPdf = _escaparXml(
+        tLaudo.baixarAbrirPdfOriginal(nome: nome),
+      );
       buf.write(
         '<div class="acao-pdf-original">'
         '<a href="$caminhoPdf" download="$nomeEscapado" class="link-pdf-original">'
-        '📄 Baixar / Abrir PDF Original ($nomeEscapado)'
+        '📄 $textoLinkPdf'
         '</a>'
         '</div>',
       );
@@ -746,10 +751,20 @@ h2 {
     if (paginasMapeadas.isNotEmpty) {
       buf.write('<div class="grade-fotos">');
       for (final pag in paginasMapeadas) {
+        final legendaPagina = _escaparXml(
+          tLaudo.paginaPdfDe(
+            nome: nome,
+            pagina: pag.numero,
+            total: totalPaginas,
+          ),
+        );
+        final altPagina = _escaparXml(
+          tLaudo.altPaginaPdf(pagina: pag.numero, nome: nome),
+        );
         buf.write(
           '<div class="midia-foto pagina-pdf">'
-          '<p class="legenda-pagina-pdf">$nomeEscapado — Página ${pag.numero} de $totalPaginas</p>'
-          '<img src="${pag.caminho}" alt="Página ${pag.numero} de $nomeEscapado"/>'
+          '<p class="legenda-pagina-pdf">$legendaPagina</p>'
+          '<img src="${pag.caminho}" alt="$altPagina"/>'
           '</div>',
         );
       }
@@ -765,7 +780,9 @@ h2 {
     required Map<String, String> posterFrames,
     required Map<String, String> qrCodesVideos,
     required Map<String, String> titulosMateriais,
+    required Translations traducoes,
   }) {
+    final tLaudo = traducoes.relatorios.laudo;
     switch (nodo) {
       case GradePropriedadesRelatorio():
         final buf = StringBuffer('<div class="grade-propriedades">');
@@ -862,15 +879,15 @@ h2 {
             outrosBuffer.write(
               '<video controls="controls" poster="$caminhoPoster" class="player-video">'
               '<source src="$caminhoVideo" type="video/mp4" />'
-              'Seu visualizador não suporta reprodução de vídeo.'
+              '${_escaparXml(tLaudo.videoNaoSuportado)}'
               '</video>',
             );
             outrosBuffer.write(
               '<div class="poster-impressao">'
-              '<img src="$caminhoPoster" class="foto-poster" alt="Frame da inspeção"/>'
+              '<img src="$caminhoPoster" class="foto-poster" alt="${_escaparXml(tLaudo.altFrameInspecao)}"/>'
               '<div class="qr-box">'
-              '<img src="$caminhoQr" class="qr-code" alt="QR Code do Vídeo"/>'
-              '<p>Escaneie para assistir ao vídeo desta proteção online</p>'
+              '<img src="$caminhoQr" class="qr-code" alt="${_escaparXml(tLaudo.altQrCodeVideo)}"/>'
+              '<p>${_escaparXml(tLaudo.legendaQrCodeVideo)}</p>'
               '</div>'
               '</div>',
             );
@@ -881,6 +898,7 @@ h2 {
                 rotuloCampo: item.rotuloCampo,
                 doc: midia.documento,
                 mapeamentoMidias: mapeamentoMidias,
+                traducoes: traducoes,
               ),
             );
           }
@@ -936,6 +954,7 @@ h2 {
                 posterFrames: posterFrames,
                 qrCodesVideos: qrCodesVideos,
                 titulosMateriais: titulosMateriais,
+                traducoes: traducoes,
               ),
             );
           }
@@ -959,10 +978,14 @@ h2 {
     String? codigoIdioma,
     Map<String, dynamic>? traducoesProtocolo,
   }) {
-    final langAttr = codigoIdioma ?? 'pt-BR';
-    final codigoNorm = langAttr.split(RegExp(r'[-_]')).first.toLowerCase();
+    final langAttr = codigoIdioma != null
+        ? ResolvedorIdioma.obterTagBcp47Laudo(codigoIdioma)
+        : 'pt-BR';
+    final codigoNorm =
+        ResolvedorIdioma.extrairCodigoPrimarioSuportado(langAttr) ?? 'en';
     final atributoDir = codigoNorm == 'ar' ? ' dir="rtl"' : '';
-    final l10n = ResolvedorIdioma.obterTraducoes(Locale(codigoNorm));
+    final traducoes = ResolvedorIdioma.obterTraducoesPorCodigo(codigoNorm);
+    final tLaudo = traducoes.relatorios.laudo;
     final arvore = _construtorArvore.construir(
       registro,
       codigoIdioma: codigoIdioma != null ? codigoNorm : null,
@@ -988,25 +1011,21 @@ h2 {
 
     buffer.writeln('  <nav class="barra-navegacao-retorno">');
     buffer.writeln(
-      '    <a href="javascript:history.back()" class="botao-voltar">← Voltar para a página anterior</a>',
+      '    <a href="javascript:history.back()" class="botao-voltar">${_escaparXml(tLaudo.voltarPaginaAnterior)}</a>',
     );
     buffer.writeln('  </nav>');
 
-    final sufixoResumo = codigoNorm == 'pt' ? ' (Versão Resumida)' : '';
-    final avisoImpresso = codigoNorm == 'pt'
-        ? 'Este documento é uma representação impressa. ${l10n.laudoAvisoResumoImpresso}'
-        : l10n.laudoAvisoResumoImpresso;
     buffer.writeln('  <div class="cabecalho-versao-impressa">');
     buffer.writeln(
-      '    <p><strong>Fixalog — ${_escaparXml(arvore.nomeProtocolo)}$sufixoResumo</strong></p>',
+      '    <p><strong>Fixalog — ${_escaparXml(arvore.nomeProtocolo)}${_escaparXml(tLaudo.versaoResumidaSufixo)}</strong></p>',
     );
     buffer.writeln(
-      '    <p>${_escaparXml(avisoImpresso)}</p>',
+      '    <p>${_escaparXml(tLaudo.avisoResumoImpresso)}</p>',
     );
     buffer.writeln('    <p><a href="$urlCanonica">$urlCanonica</a></p>');
     if (qrCodeCanonica != null && qrCodeCanonica.isNotEmpty) {
       buffer.writeln(
-        '    <img src="$qrCodeCanonica" class="qr-code" alt="QR Code do Relatório Oficial"/>',
+        '    <img src="$qrCodeCanonica" class="qr-code" alt="${_escaparXml(tLaudo.altQrCodeRelatorioOficial)}"/>',
       );
     }
     buffer.writeln('  </div>');
@@ -1026,9 +1045,11 @@ h2 {
       );
     }
     buffer.writeln('    <div class="metadados-sessao">');
-    buffer.writeln('      <div><strong>${_escaparXml(l10n.laudoRotuloSessao)}:</strong> $idSessao</div>');
     buffer.writeln(
-      '      <div><strong>URL Canônica:</strong> $urlCanonica</div>',
+      '      <div><strong>${_escaparXml(tLaudo.rotuloSessao)}:</strong> $idSessao</div>',
+    );
+    buffer.writeln(
+      '      <div><strong>${_escaparXml(tLaudo.rotuloUrlCanonica)}:</strong> $urlCanonica</div>',
     );
     buffer.writeln('    </div>');
     buffer.writeln('  </header>');
@@ -1055,6 +1076,7 @@ h2 {
           posterFrames: posterFrames,
           qrCodesVideos: qrCodesVideos,
           titulosMateriais: titulosMateriais,
+          traducoes: traducoes,
         );
         if (htmlNodo.isNotEmpty) {
           buffer.writeln('      $htmlNodo');
@@ -1067,7 +1089,7 @@ h2 {
     if (titulosMateriais.isNotEmpty) {
       buffer.writeln('    <section class="secao-materiais-anexos">');
       buffer.writeln(
-        '      <h2>${_escaparXml(l10n.laudoSecaoAnexoCatalogoTitulo)}</h2>',
+        '      <h2>${_escaparXml(tLaudo.secaoAnexoCatalogoTitulo)}</h2>',
       );
       buffer.writeln('      <div class="lista-chips-materiais">');
       for (final entradaMat in titulosMateriais.entries) {

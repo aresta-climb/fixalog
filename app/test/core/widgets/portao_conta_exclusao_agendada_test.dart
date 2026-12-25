@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'package:feedback/feedback.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:fixalog/features/feedback/l10n/delegado_localizacao_feedback.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
@@ -50,7 +51,7 @@ void main() {
           child: MaterialApp(
             navigatorKey: navKey,
             locale: const Locale('pt'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: ResolvedorIdioma.localesSuportados,
             home: PortaoContaExclusaoAgendada(
               navigatorKey: navKey,
@@ -91,7 +92,7 @@ void main() {
           child: MaterialApp(
             navigatorKey: navKey,
             locale: const Locale('pt'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: ResolvedorIdioma.localesSuportados,
             home: PortaoContaExclusaoAgendada(
               navigatorKey: navKey,
@@ -146,7 +147,7 @@ void main() {
           ],
           child: MaterialApp(
             locale: const Locale('pt'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: ResolvedorIdioma.localesSuportados,
             home: PortaoContaExclusaoAgendada(
               relogio: () => agora,
@@ -186,11 +187,14 @@ void main() {
           ],
           child: BetterFeedback(
             feedbackBuilder: construtorFeedbackUsuario,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              ...GlobalMaterialLocalizations.delegates,
+              DelegadoLocalizacaoFeedback.instancia,
+            ],
             child: MaterialApp(
               navigatorKey: navKey,
               locale: const Locale('pt'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: PortaoContaExclusaoAgendada(
                 navigatorKey: navKey,
@@ -247,7 +251,7 @@ void main() {
             child: MaterialApp(
               navigatorKey: navKey,
               locale: const Locale('pt'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: PortaoContaExclusaoAgendada(
                 navigatorKey: navKey,

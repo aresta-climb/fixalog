@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/features/feedback/views/construtor_feedback_usuario.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 void main() {
   group('ConstrutorFeedbackUsuario — Formulário de Feedback In-App', () {
@@ -18,6 +19,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(null),
             ],
             child: MaterialApp(

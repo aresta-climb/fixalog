@@ -10,10 +10,12 @@
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
 import 'package:fixalog/core/services/protocol_parser.dart';
+import 'package:fixalog/core/services/registro_logger.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers para os testes — adaptados para o novo schema (Step.conteudos)
@@ -1160,5 +1162,113 @@ conteudos:
         );
       },
     );
+
+    test(
+      'normaliza tags regionais BCP 47 (it-IT, nl_NL, pt-BR, ar-SA) uniformemente em garantirTraducoesCarregadas, obterTraducoesLocais e fromYaml',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        ProtocolParser.limparCacheTraducoes();
+        await ProtocolParser.garantirTraducoesCarregadas('it-IT');
+        await ProtocolParser.garantirTraducoesCarregadas('nl_NL');
+
+        final yamlAbertura = File(
+          'assets/protocols/abertura_vias.yaml',
+        ).readAsStringSync();
+
+        final protoIt = ProtocolParser.fromYaml(
+          yamlAbertura,
+          codigoIdioma: 'it-IT',
+        );
+        expect(protoIt.id, equals('route_opening'));
+        expect(protoIt.nome, equals('Apertura di Via'));
+        expect(protoIt.blocos.first.id, equals('route'));
+
+        final protoNl = ProtocolParser.fromYaml(
+          yamlAbertura,
+          codigoIdioma: 'nl_NL',
+        );
+        expect(protoNl.id, equals('route_opening'));
+        expect(protoNl.nome, equals('Route-opening'));
+
+        final protoFallback = ProtocolParser.fromYaml(
+          yamlAbertura,
+          codigoIdioma: 'ko-KR',
+        );
+        expect(protoFallback.nome, equals('Route Opening'));
+
+        final mapaIt = ProtocolParser.obterTraducoesLocais(
+          'route_opening',
+          'it-IT',
+        );
+        expect((mapaIt!['protocolo'] as Map)['nome'], equals('Apertura di Via'));
+      },
+    );
+
+    test(
+      'reporta no RegistroLogger falha inesperada ao carregar protocolo canônico suportado sem gerar falso positivo para ID sintético',
+      () async {
+        ProtocolParser.limparCacheTraducoes();
+        final errosRegistrados = <String>[];
+        final loggerOriginal = RegistroLogger.instancia;
+        RegistroLogger.instancia = RegistroLogger(
+          emModoDesenvolvimento: false,
+          impressorConsole: (_) {},
+          enviarLogCrashlytics: (_) {},
+          enviarErroCrashlytics: (_, _, {required motivo, required fatal}) {},
+          enviarBreadcrumbSentry: (_) {},
+          enviarExcecaoSentry: (
+            _, {
+            required stackTrace,
+            required motivo,
+            required fatal,
+            contextosExtras,
+          }) {},
+        )..aoRegistrarErroOuCrash = (_, _, mensagem, {required fatal}) {
+          errosRegistrados.add(mensagem);
+        };
+        addTearDown(() {
+          RegistroLogger.instancia = loggerOriginal;
+          ProtocolParser.limparCacheTraducoes();
+        });
+
+        // ID sintético inexistente não deve poluir o Sentry
+        expect(
+          ProtocolParser.obterTraducoesLocais('protocolo_sintetico_teste', 'it'),
+          isNull,
+        );
+        expect(errosRegistrados, isEmpty);
+
+        // Falha simulada de bundle + diretório sem assets para protocolo canônico reporta no Sentry
+        final dirVazio = await Directory.systemTemp.createTemp(
+          'fixalog_proto_vazio_',
+        );
+        addTearDown(() => dirVazio.deleteSync(recursive: true));
+
+        await ProtocolParser.garantirTraducoesCarregadas(
+          'it-IT',
+          bundle: _AssetBundleSempreFalha(),
+          diretorioBaseDisco: dirVazio.path,
+        );
+
+        expect(
+          errosRegistrados.any(
+            (m) => m.contains('assets/protocols/i18n/it/route_opening.yaml'),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
+}
+
+class _AssetBundleSempreFalha extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) {
+    return Future<ByteData>.error(StateError('Asset indisponível: $key'));
+  }
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) {
+    return Future<String>.error(StateError('Asset indisponível: $key'));
+  }
 }

@@ -5,11 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/l10n/generated/strings.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/models/local/app_config_record.dart';
 import '../../../core/constantes/versao_legal.g.dart';
 import '../../../core/services/banco_dados_local.dart';
+import '../../../core/services/registro_logger.dart';
 import '../../../core/services/servico_telemetria.dart';
 import '../../identity/views/identity_setup_screen.dart';
 import '../../identity/viewmodels/identity_form_view_model.dart';
@@ -52,24 +53,36 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
     String codigoIdioma,
     String nomeArquivo,
   ) async {
+    final codigoPrimario =
+        ResolvedorIdioma.extrairCodigoPrimarioSuportado(codigoIdioma) ?? 'en';
     final candidatos = <String>[
-      if (codigoIdioma == 'pt' || codigoIdioma.startsWith('pt-'))
+      if (codigoPrimario == 'pt')
         'legal/repo/public/docs/$nomeArquivo'
       else ...[
-        'legal/repo/public/docs/$codigoIdioma/$nomeArquivo',
-        if (codigoIdioma != 'en') 'legal/repo/public/docs/en/$nomeArquivo',
+        'legal/repo/public/docs/$codigoPrimario/$nomeArquivo',
+        if (codigoPrimario != 'en') 'legal/repo/public/docs/en/$nomeArquivo',
         'legal/repo/public/docs/$nomeArquivo',
       ],
     ];
     Object? ultimoErro;
-    for (final caminho in candidatos) {
+    StackTrace? ultimoStack;
+    for (var i = 0; i < candidatos.length; i++) {
+      final caminho = candidatos[i];
       try {
         return await pacote.loadString(caminho);
-      } catch (e) {
+      } catch (e, stackTrace) {
         ultimoErro = e;
+        ultimoStack = stackTrace;
+        if (i == 0 && candidatos.length > 1) {
+          RegistroLogger.instancia.logError(
+            'Falha inesperada ao carregar documento legal do idioma "$codigoPrimario": $caminho',
+            error: e,
+            stackTrace: stackTrace,
+          );
+        }
       }
     }
-    throw ultimoErro!;
+    Error.throwWithStackTrace(ultimoErro!, ultimoStack!);
   }
 
   Future<void> _carregarDocumentos([String? codigoIdioma]) async {
@@ -96,7 +109,12 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
           _teveErroCarregamento = false;
         });
       }
-    } catch (_) {
+    } catch (e, stackTrace) {
+      RegistroLogger.instancia.logError(
+        'Falha ao carregar Termos de Uso e Política de Privacidade locais',
+        error: e,
+        stackTrace: stackTrace,
+      );
       if (mounted) {
         setState(() {
           _teveErroCarregamento = true;
@@ -105,7 +123,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
     }
   }
 
-  void _abrirModalPoliticaPrivacidade(AppLocalizations l10n) {
+  void _abrirModalPoliticaPrivacidade(Translations traducoes) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -117,7 +135,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
           appBar: AppBar(
             backgroundColor: const Color(0xFF121416),
             title: Text(
-              l10n.politicaPrivacidadeTitulo,
+              traducoes.termos.politicaPrivacidadeTitulo,
               style: const TextStyle(fontSize: 16),
             ),
             leading: IconButton(
@@ -143,11 +161,11 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
     String texto,
     String? link,
     String titulo,
-    AppLocalizations l10n,
+    Translations traducoes,
   ) {
     final linkNormalizado = (link ?? '').toLowerCase().trim();
     if (linkNormalizado == '#privacy-policy' || linkNormalizado.contains('privacidade') || linkNormalizado.contains('privacy')) {
-      _abrirModalPoliticaPrivacidade(l10n);
+      _abrirModalPoliticaPrivacidade(traducoes);
     }
   }
 
@@ -230,7 +248,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
   @override
   Widget build(BuildContext context) {
     final localeAtivo = ref.watch(idiomaAtivoProvider);
-    final l10n = ResolvedorIdioma.obterTraducoes(localeAtivo);
+    final traducoes = ResolvedorIdioma.obterTraducoes(localeAtivo);
 
     return Scaffold(
       backgroundColor: const Color(0xFF121416),
@@ -238,13 +256,13 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
         backgroundColor: const Color(0xFF121416),
         elevation: 0,
         title: Text(
-          l10n.termosTituloTela,
+          traducoes.termos.tituloTela,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         actions: [
           PopupMenuButton<String>(
             key: const Key('seletor_idioma_termos'),
-            tooltip: l10n.seletorIdiomaTitulo,
+            tooltip: traducoes.configuracoes.seletorIdiomaTitulo,
             color: const Color(0xFF1A1C1E),
             onSelected: (codigo) async {
               await ref
@@ -254,50 +272,89 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
             },
             itemBuilder: (_) => ResolvedorIdioma.idiomasSuportados
                 .map(
-                  (opcao) => PopupMenuItem<String>(
-                    value: opcao.codigo,
-                    child: Row(
-                      children: [
-                        Text(
-                          opcao.codigo.toUpperCase(),
-                          style: TextStyle(
-                            color: opcao.codigo == localeAtivo.languageCode
-                                ? const Color(0xFFFF6B00)
-                                : Colors.white54,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                  (opcao) {
+                    final selecionado =
+                        opcao.codigo == localeAtivo.languageCode;
+                    return PopupMenuItem<String>(
+                      value: opcao.codigo,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 28,
+                            child: Text(
+                              opcao.codigo.toUpperCase(),
+                              style: TextStyle(
+                                color: selecionado
+                                    ? const Color(0xFFFF6B00)
+                                    : Colors.white54,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          opcao.nomeNativo,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              opcao.nomeNativo,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: selecionado
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                          if (selecionado)
+                            const Icon(
+                              Icons.check,
+                              color: Color(0xFFFF6B00),
+                              size: 16,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
                 )
                 .toList(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.language,
-                    color: Color(0xFFFF6B00),
-                    size: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10.0,
+                  vertical: 6.0,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1A1C1E),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    localeAtivo.languageCode.toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.language,
+                      color: Color(0xFFFF6B00),
+                      size: 18,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      localeAtivo.languageCode.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white70,
+                      size: 16,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -318,7 +375,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        l10n.termosErroCarregar,
+                        traducoes.termos.erroCarregar,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white70,
@@ -328,7 +385,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: _carregarDocumentos,
-                        child: Text(l10n.termosBotaoTentarNovamente),
+                        child: Text(traducoes.termos.botaoTentarNovamente),
                       ),
                     ],
                   ),
@@ -350,20 +407,20 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
                               MarkdownBody(
                                 data: _termosMarkdown!,
                                 onTapLink: (texto, link, titulo) =>
-                                    _tratarLink(texto, link, titulo, l10n),
+                                    _tratarLink(texto, link, titulo, traducoes),
                                 styleSheet: _obterEstiloMarkdown(context),
                               ),
                               const SizedBox(height: 16),
                               OutlinedButton.icon(
                                 onPressed: () =>
-                                    _abrirModalPoliticaPrivacidade(l10n),
+                                    _abrirModalPoliticaPrivacidade(traducoes),
                                 icon: const Icon(
                                   Icons.privacy_tip_outlined,
                                   size: 18,
                                   color: Color(0xFFFF6B00),
                                 ),
                                 label: Text(
-                                  l10n.termosBotaoLerPolitica,
+                                  traducoes.termos.botaoLerPolitica,
                                   style: const TextStyle(color: Colors.white),
                                 ),
                                 style: OutlinedButton.styleFrom(
@@ -395,7 +452,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
                             children: [
                               CheckboxListTile(
                                 title: Text(
-                                  l10n.termosCheckboxDeclaro,
+                                  traducoes.termos.checkboxDeclaro,
                                   style: const TextStyle(
                                     fontSize: 14,
                                     color: Colors.white,
@@ -433,7 +490,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
                                           color: Colors.black,
                                         )
                                       : Text(
-                                          l10n.termosBotaoAceitar,
+                                          traducoes.termos.botaoAceitar,
                                           style: const TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,

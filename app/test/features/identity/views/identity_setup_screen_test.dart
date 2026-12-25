@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:io';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../../core/services/autenticacao_nuvem_service_fake.dart';
 import '../../../fakes/crypto_service_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 void main() {
   const canalPermissoes = MethodChannel(
@@ -50,7 +51,9 @@ void main() {
     return ProviderScope(
       overrides: [
         if (banco != null) bancoDadosLocalProvider.overrideWithValue(banco),
-        if (locale != null) localeSistemaProvider.overrideWithValue(locale),
+        localeSistemaProvider.overrideWithValue(
+          locale ?? const Locale('pt', 'BR'),
+        ),
         if (cryptoService != null)
           cryptoServiceProvider.overrideWithValue(cryptoService),
         if (autenticacaoService != null)
@@ -60,9 +63,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: ThemeData.dark().copyWith(platform: plataforma),
-        localizationsDelegates: locale != null
-            ? AppLocalizations.localizationsDelegates
-            : null,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: ResolvedorIdioma.localesSuportados,
         home: IdentitySetupScreen(
           solicitadorPermissoes: solicitadorPermissoes,
@@ -393,7 +394,10 @@ void main() {
       'renderiza textos localizados em Inglês, Árabe e Japonês sem overflow visual nas Etapas 1 e 2',
       (tester) async {
         final crypto = CryptoServiceFake();
-        final auth = AutenticacaoNuvemServiceFake(crypto: crypto);
+        final auth = AutenticacaoNuvemServiceFake(
+          crypto: crypto,
+          clubeRetornadoOidc: '',
+        );
         await auth.entrarComProvedorOidc(ProvedorOidc.google);
 
         late WidgetRef refCapturado;
@@ -405,7 +409,7 @@ void main() {
               autenticacaoNuvemServiceProvider.overrideWithValue(auth),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: Consumer(
                 builder: (context, ref, _) {
@@ -419,23 +423,49 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Full Name *'), findsOneWidget);
-        expect(find.text('GENERATE KEYS AND CONTINUE'), findsOneWidget);
+        expect(
+          find.text('PUBLIC DISPLAY NAME (ARESTA CLIMB & FIXALOG)'),
+          findsOneWidget,
+        );
+        expect(find.text('GENERATE KEYS AND SIGN IN'), findsOneWidget);
+        expect(find.text('Not affiliated'), findsOneWidget);
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('ar');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('الاسم الكامل *'), findsOneWidget);
+        expect(
+          find.text('الاسم العام للعرض (Aresta Climb و Fixalog)'),
+          findsOneWidget,
+        );
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('ja');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('氏名 *'), findsOneWidget);
-        expect(find.text('鍵を生成して続行'), findsOneWidget);
+        expect(
+          find.text('公開表示名（Aresta Climb & Fixalog）'),
+          findsOneWidget,
+        );
+        expect(find.text('鍵を生成して開始'), findsOneWidget);
+
+        await refCapturado
+            .read(idiomaAtivoProvider.notifier)
+            .selecionarIdioma('it');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('GENERA CHIAVI E ACCEDI'), findsOneWidget);
+        expect(find.text('Non sono iscritto'), findsOneWidget);
+
+        await refCapturado
+            .read(idiomaAtivoProvider.notifier)
+            .selecionarIdioma('nl');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('SLEUTELS GENEREREN EN INLOGGEN'), findsOneWidget);
+        expect(find.text('Geen lid'), findsOneWidget);
       },
     );
 
@@ -463,6 +493,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
               cryptoServiceProvider.overrideWithValue(crypto),
               autenticacaoNuvemServiceProvider.overrideWithValue(auth),

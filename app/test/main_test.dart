@@ -31,10 +31,11 @@ import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 import 'core/services/autenticacao_nuvem_service_fake.dart';
 import 'fakes/crypto_service_fake.dart';
 import 'fakes/registro_logger_fake.dart';
+import 'helpers/ambiente_teste_l10n.dart';
 
 void main() {
   group('FixalogApp Root Widget Tests', () {
-    testWidgets('instancia FixalogApp com tema dark, família NotoSans e delegates dos 7 idiomas', (tester) async {
+    testWidgets('instancia FixalogApp com tema dark, família NotoSans e delegates dos 9 idiomas', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -132,6 +133,7 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
               hasIdentityProvider.overrideWith(
                 (ref) => Future<bool>.error(StateError('banco corrompido')),

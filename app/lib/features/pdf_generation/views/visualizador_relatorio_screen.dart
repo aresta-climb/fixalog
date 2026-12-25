@@ -10,7 +10,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:fixalog/core/l10n/generated/strings.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/session_bundle_manager.dart';
@@ -52,7 +52,7 @@ class VisualizadorRelatorioScreen extends ConsumerStatefulWidget {
     this.caminhoPdf,
     this.caminhoXhtml,
     this.idSessao,
-    this.titulo = 'Relatório Técnico',
+    this.titulo = '',
     this.extratorService,
     this.sessionManager,
     this.bancoDados,
@@ -120,6 +120,14 @@ class _VisualizadorRelatorioScreenState
     _carregarRelatorio();
   }
 
+  Translations get _traducoesAtuais =>
+      ResolvedorIdioma.obterTraducoes(ref.read(idiomaAtivoProvider));
+
+  String _obterTituloEfetivo(Translations traducoes) =>
+      widget.titulo.trim().isNotEmpty
+      ? widget.titulo
+      : traducoes.relatorios.tituloPadrao;
+
   Future<void> _carregarRelatorio() async {
     setState(() {
       _carregando = true;
@@ -138,7 +146,7 @@ class _VisualizadorRelatorioScreenState
         );
       } else {
         throw ArgumentError(
-          'Nenhum caminho de arquivo EPUB ou XHTML informado para visualização.',
+          _traducoesAtuais.relatorios.visualizador.erroSemCaminho,
         );
       }
 
@@ -181,10 +189,11 @@ class _VisualizadorRelatorioScreenState
         idSessao: _obterIdSessaoEfetivo(),
       ),
     );
+    final traducoes = _traducoesAtuais;
     try {
       await widget.compartilharArquivosProxy(
         [widget.caminhoEpub!],
-        subject: 'Relatório Técnico Fixalog (EPUB 3)',
+        subject: traducoes.relatorios.assuntoEpub,
       );
     } catch (e, stackTrace) {
       RegistroLogger.instancia.logError(
@@ -195,7 +204,13 @@ class _VisualizadorRelatorioScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao compartilhar EPUB: $e')),
+          SnackBar(
+            content: Text(
+              traducoes.relatorios.visualizador.erroCompartilharEpub(
+                erro: '$e',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -241,7 +256,13 @@ class _VisualizadorRelatorioScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao abrir aplicativo externo: $e')),
+          SnackBar(
+            content: Text(
+              _traducoesAtuais.relatorios.visualizador.erroAbrirExterno(
+                erro: '$e',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -312,10 +333,12 @@ class _VisualizadorRelatorioScreenState
       epubBytes = File(widget.caminhoEpub!).readAsBytesSync();
     }
 
+    final traducoes = _traducoesAtuais;
+    final tituloEfetivo = _obterTituloEfetivo(traducoes);
     final textoCompartilhamento =
         SincronizadorNuvemService.construirResumoCompartilhamento(
           idSessao: idSessao,
-          titulo: widget.titulo,
+          titulo: tituloEfetivo,
           epubBytes: epubBytes,
         );
 
@@ -323,7 +346,7 @@ class _VisualizadorRelatorioScreenState
       await widget.compartilharArquivosProxy(
         const [],
         text: textoCompartilhamento,
-        subject: widget.titulo,
+        subject: tituloEfetivo,
       );
     } catch (e, stackTrace) {
       RegistroLogger.instancia.logError(
@@ -334,7 +357,13 @@ class _VisualizadorRelatorioScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao compartilhar link web: $e')),
+          SnackBar(
+            content: Text(
+              traducoes.relatorios.visualizador.erroCompartilharLink(
+                erro: '$e',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -342,49 +371,51 @@ class _VisualizadorRelatorioScreenState
 
   @override
   Widget build(BuildContext context) {
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tVis = traducoes.relatorios.visualizador;
+    final tituloEfetivo = _obterTituloEfetivo(traducoes);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.titulo),
+        title: Text(tituloEfetivo),
         actions: [
           IconButton(
             key: const Key('btn_appbar_compartilhar'),
             icon: const Icon(Icons.share),
-            tooltip: ehPt ? 'Compartilhar' : l10n.visualizadorBotaoCompartilhar,
+            tooltip: tVis.tooltipCompartilhar,
             onPressed: _compartilharLinkPublicoComVerificacao,
           ),
           if (widget.caminhoEpub != null)
             IconButton(
               key: const Key('btn_appbar_exportar_epub'),
               icon: const Icon(Icons.menu_book_outlined),
-              tooltip: ehPt ? 'Exportar arquivo EPUB' : l10n.visualizadorAbaEpub,
+              tooltip: tVis.tooltipExportarEpub,
               onPressed: _compartilharEpub,
             ),
           IconButton(
             key: const Key('btn_appbar_abrir_externo'),
             icon: const Icon(Icons.open_in_new),
-            tooltip: ehPt
-                ? 'Abrir Externamente'
-                : l10n.visualizadorBotaoAbrirExterno,
+            tooltip: tVis.tooltipAbrirExterno,
             onPressed: _abrirExternamente,
           ),
         ],
       ),
       body: Stack(
         children: [
-          _buildBody(),
+          _buildBody(traducoes),
           if (_progressoUpload != null)
-            _buildModalProgressoUpload(_progressoUpload!),
+            _buildModalProgressoUpload(_progressoUpload!, traducoes),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(ehPt: ehPt, l10n: l10n),
+      bottomNavigationBar: _buildBottomBar(traducoes),
     );
   }
 
-  Widget _buildModalProgressoUpload(ProgressoPublicacaoLaudo progresso) {
+  Widget _buildModalProgressoUpload(
+    ProgressoPublicacaoLaudo progresso,
+    Translations traducoes,
+  ) {
+    final tVis = traducoes.relatorios.visualizador;
     final bool ehSemInternet =
         progresso.etapa == EtapaPublicacaoLaudo.semInternet;
     final bool ehFalha =
@@ -419,16 +450,16 @@ class _VisualizadorRelatorioScreenState
                 Expanded(
                   child: Text(
                     ehSemInternet
-                        ? 'Sem conexão com a internet'
+                        ? tVis.uploadTituloSemInternet
                         : (ehFalha
-                              ? 'Não foi possível publicar o laudo'
-                              : 'Publicando laudo no Fixalog'),
+                              ? tVis.uploadTituloFalha
+                              : tVis.uploadTituloPublicando),
                   ),
                 ),
                 IconButton(
                   key: const Key('btn_fechar_icone_modal_upload'),
                   icon: const Icon(Icons.close, size: 20),
-                  tooltip: 'Fechar',
+                  tooltip: traducoes.comum.fechar,
                   onPressed: fecharModal,
                 ),
               ],
@@ -438,13 +469,10 @@ class _VisualizadorRelatorioScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (ehSemInternet)
-                  const Text(
-                    'É necessária conexão com a internet para publicar o laudo na nuvem e gerar o link de compartilhamento. O envio continuará automaticamente em segundo plano assim que houver sinal.',
-                  )
+                  Text(tVis.uploadDescricaoSemInternet)
                 else if (ehFalha)
                   Text(
-                    progresso.mensagemErro ??
-                        'Não foi possível concluir a verificação do laudo no servidor.',
+                    progresso.mensagemErro ?? tVis.uploadErroVerificacaoPadrao,
                   )
                 else ...[
                   Row(
@@ -460,7 +488,10 @@ class _VisualizadorRelatorioScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '1. Enviando blocos do laudo (${progresso.blocosEnviados}/${progresso.totalBlocos})',
+                          tVis.uploadEtapaBlocos(
+                            enviados: progresso.blocosEnviados,
+                            total: progresso.totalBlocos,
+                          ),
                         ),
                       ),
                     ],
@@ -487,7 +518,10 @@ class _VisualizadorRelatorioScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '2. Verificando integridade e mídias no servidor (${progresso.verificacaoConcluida}/${progresso.verificacaoTotal})',
+                          tVis.uploadEtapaVerificacao(
+                            verificados: progresso.verificacaoConcluida,
+                            total: progresso.verificacaoTotal,
+                          ),
                         ),
                       ),
                     ],
@@ -505,15 +539,15 @@ class _VisualizadorRelatorioScreenState
                 TextButton(
                   key: const Key('btn_cancelar_envio_modal_upload'),
                   onPressed: cancelarEnvio,
-                  child: const Text('CANCELAR ENVIO'),
+                  child: Text(tVis.uploadBotaoCancelarEnvio),
                 ),
               TextButton(
                 key: const Key('btn_fechar_modal_upload'),
                 onPressed: fecharModal,
                 child: Text(
                   (ehSemInternet || ehFalha)
-                      ? 'FECHAR'
-                      : 'CONTINUAR EM 2º PLANO',
+                      ? traducoes.comum.fecharCaixaAlta
+                      : tVis.uploadBotaoContinuarSegundoPlano,
                 ),
               ),
             ],
@@ -523,15 +557,16 @@ class _VisualizadorRelatorioScreenState
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(Translations traducoes) {
+    final tVis = traducoes.relatorios.visualizador;
     if (_carregando) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Carregando relatório...'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(tVis.carregando),
           ],
         ),
       );
@@ -547,7 +582,7 @@ class _VisualizadorRelatorioScreenState
               const Icon(Icons.error_outline, color: Colors.red, size: 54),
               const SizedBox(height: 16),
               Text(
-                'Não foi possível carregar o relatório:\n$_mensagemErro',
+                tVis.erroCarregar(erro: _mensagemErro!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 15),
               ),
@@ -555,7 +590,7 @@ class _VisualizadorRelatorioScreenState
               ElevatedButton.icon(
                 onPressed: _carregarRelatorio,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Tentar novamente'),
+                label: Text(traducoes.comum.tentarNovamente),
               ),
             ],
           ),
@@ -569,10 +604,8 @@ class _VisualizadorRelatorioScreenState
     );
   }
 
-  Widget _buildBottomBar({
-    required bool ehPt,
-    required AppLocalizations l10n,
-  }) {
+  Widget _buildBottomBar(Translations traducoes) {
+    final tVis = traducoes.relatorios.visualizador;
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -596,11 +629,8 @@ class _VisualizadorRelatorioScreenState
                 ),
                 icon: const Icon(Icons.share, size: 20),
                 label: Text(
-                  l10n.visualizadorBotaoCompartilhar,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
+                  tVis.botaoCompartilhar,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 onPressed: _compartilharLinkPublicoComVerificacao,
               ),
@@ -609,9 +639,7 @@ class _VisualizadorRelatorioScreenState
             IconButton.filledTonal(
               key: const Key('btn_abrir_externo'),
               icon: const Icon(Icons.open_in_new),
-              tooltip: ehPt
-                  ? 'Abrir em app externo'
-                  : l10n.visualizadorBotaoAbrirExterno,
+              tooltip: tVis.tooltipAbrirExterno,
               onPressed: _abrirExternamente,
             ),
           ],

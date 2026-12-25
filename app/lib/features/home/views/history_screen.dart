@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:fixalog/core/l10n/generated/strings.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/home/providers/history_provider.dart';
 import 'package:fixalog/core/models/local/submission_record.dart';
@@ -63,7 +63,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   String _obterTituloRegistro(
     SubmissionRecord record, {
-    String padrao = 'Protocolo',
+    required String padrao,
   }) {
     if (record.tituloExibicao.trim().isNotEmpty) {
       return record.tituloExibicao.trim();
@@ -77,6 +77,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _abrirRelatorio(
     SubmissionRecord record,
     Future<void> Function() loadAndEdit,
+    Translations traducoes,
   ) async {
     unawaited(
       ServicoTelemetria.instancia.registrarAcaoHistorico(
@@ -101,7 +102,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             builder: (_) => VisualizadorRelatorioScreen(
               caminhoEpub: caminhoEpub,
               idSessao: record.idSessao,
-              titulo: _obterTituloRegistro(record, padrao: 'Relatório Técnico'),
+              titulo: _obterTituloRegistro(
+                record,
+                padrao: traducoes.relatorios.tituloPadrao,
+              ),
             ),
           ),
         );
@@ -128,9 +132,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(historyProvider);
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
+    final tHist = traducoes.historico;
 
     return Stack(
       children: [
@@ -138,17 +141,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
               colors: [Color(0xFF0A1F16), Color(0xFF060908)],
             ),
           ),
         ),
 
         // 2. Blobs de Cor com Gradiente Radial Suave
-        Positioned(
+        PositionedDirectional(
           top: -150,
-          right: -150,
+          end: -150,
           child: Container(
             width: 600,
             height: 600,
@@ -160,9 +163,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           bottom: 100,
-          left: -200,
+          start: -200,
           child: Container(
             width: 800,
             height: 800,
@@ -206,13 +209,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        letterSpacing: 2.0,
                       ),
                     ),
                     const Spacer(),
                     IconButton(
                       key: const Key('botao_sincronizar_nuvem'),
-                      tooltip: 'Sincronizar com a nuvem',
+                      tooltip: tHist.tooltipSincronizar,
                       icon: const Icon(
                         Icons.cloud_sync_outlined,
                         color: Color(0xFFFF6B00),
@@ -229,19 +231,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 const SizedBox(height: 32),
 
                 Text(
-                  ehPt ? 'Histórico' : l10n.historicoTitulo,
+                  tHist.titulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  ehPt
-                      ? 'Registros de manutenção preenchidos'
-                      : l10n.historicoSubtitulo,
+                  tHist.subtitulo,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.5),
                     fontSize: 13,
@@ -264,10 +263,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           "${record.dataInclusao.day.toString().padLeft(2, '0')}/${record.dataInclusao.month.toString().padLeft(2, '0')}/${record.dataInclusao.year}";
                     }
 
-                    final qtdManut =
-                        history.where((r) => r.isManutencao).length;
-                    final qtdMat = history.where((r) => r.isMaterial).length;
-
                     final registrosFiltrados = history
                         .where(
                           (r) =>
@@ -282,7 +277,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           children: [
                             Expanded(
                               child: _buildStatCard(
-                                'LOGS TOTAIS',
+                                tHist.metricaLogsTotais,
                                 totalLogs,
                                 Colors.white,
                               ),
@@ -290,7 +285,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: _buildStatCard(
-                                'ÚLTIMO LOG',
+                                tHist.metricaUltimoLog,
                                 ultimoLog,
                                 Colors.white,
                               ),
@@ -298,25 +293,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ],
                         ),
                         const SizedBox(height: 24),
-                        _buildSeletorCategoria(
-                          ehPt: ehPt,
-                          l10n: l10n,
-                          qtdManut: qtdManut,
-                          qtdMat: qtdMat,
-                        ),
+                        _buildSeletorCategoria(traducoes),
                         const SizedBox(height: 24),
                         if (registrosFiltrados.isEmpty)
                           Center(
                             child: Padding(
                               padding: const EdgeInsets.all(32.0),
                               child: Text(
-                                ehPt
-                                    ? (_mostrarMateriais
-                                          ? 'Nenhum material cadastrado.'
-                                          : 'Nenhum relatório preenchido.')
-                                    : (_mostrarMateriais
-                                          ? l10n.historicoVazioMateriaisTitulo
-                                          : l10n.historicoVazioRelatoriosTitulo),
+                                _mostrarMateriais
+                                    ? tHist.vazioMateriais
+                                    : tHist.vazioRelatorios,
                                 style: const TextStyle(color: Colors.white54),
                               ),
                             ),
@@ -374,7 +360,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Erro ao carregar sessão: $e',
+                                          tHist.erroCarregarSessao(erro: '$e'),
                                         ),
                                       ),
                                     );
@@ -394,18 +380,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 showDialog<void>(
                                   context: context,
                                   barrierDismissible: false,
-                                  builder: (_) => const AlertDialog(
-                                    backgroundColor: Color(0xFF161A1E),
+                                  builder: (_) => AlertDialog(
+                                    backgroundColor: const Color(0xFF161A1E),
                                     content: Row(
                                       children: [
-                                        CircularProgressIndicator(
+                                        const CircularProgressIndicator(
                                           color: Color(0xFFFF6B00),
                                         ),
-                                        SizedBox(width: 20),
+                                        const SizedBox(width: 20),
                                         Expanded(
                                           child: Text(
-                                            'Criando cópia do relatório...',
-                                            style: TextStyle(
+                                            tHist.dialogoDuplicando,
+                                            style: const TextStyle(
                                               color: Colors.white,
                                             ),
                                           ),
@@ -457,7 +443,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Erro ao criar cópia: $e',
+                                          tHist.erroCriarCopia(erro: '$e'),
                                         ),
                                       ),
                                     );
@@ -466,13 +452,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               }
 
                               final isEmProgresso = record.isEmProgresso;
-                              final tag = ehPt
-                                  ? (isEmProgresso
-                                        ? 'EM PROGRESSO'
-                                        : 'GERADO')
-                                  : (isEmProgresso
-                                        ? l10n.historicoStatusEmProgresso
-                                        : l10n.historicoStatusConcluido);
+                              final tag = isEmProgresso
+                                  ? tHist.statusEmProgresso
+                                  : tHist.statusGerado;
                               final tagColor = isEmProgresso
                                   ? const Color(0xFFF59E0B).withValues(
                                       alpha: 0.2,
@@ -494,8 +476,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         ? const Color(0xFF4F6D44)
                                         : const Color(0xFF9CA3AF));
 
+                              final tituloItem = _obterTituloRegistro(
+                                record,
+                                padrao: tHist.tituloPadraoProtocolo,
+                              );
                               return _buildHistoryItem(
-                                title: _obterTituloRegistro(record),
+                                title: tituloItem,
                                 date: dataFormatada,
                                 tag: tag,
                                 tagColor: tagColor,
@@ -506,11 +492,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 cloudIcon: cloudIcon,
                                 cloudIconColor: cloudIconColor,
                                 isEmProgresso: isEmProgresso,
-                                ehPt: ehPt,
-                                l10n: l10n,
+                                traducoes: traducoes,
                                 onTap: () async {
                                   if (!isEmProgresso) {
-                                    await _abrirRelatorio(record, loadAndEdit);
+                                    await _abrirRelatorio(
+                                      record,
+                                      loadAndEdit,
+                                      traducoes,
+                                    );
                                   } else {
                                     await loadAndEdit();
                                   }
@@ -518,46 +507,34 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 onEdit: loadAndEdit,
                                 onDuplicate: duplicateAndEdit,
                                 onViewRelatorio: () async {
-                                  await _abrirRelatorio(record, loadAndEdit);
+                                  await _abrirRelatorio(
+                                    record,
+                                    loadAndEdit,
+                                    traducoes,
+                                  );
                                 },
                                 onDelete: () async {
                                   final confirm = await showDialog<bool>(
                                     context: context,
                                     builder: (ctx) => AlertDialog(
                                       title: Text(
-                                        ehPt
-                                            ? 'Excluir Protocolo'
-                                            : l10n
-                                                  .historicoConfirmarExclusaoTitulo,
+                                        tHist.confirmarExclusaoTitulo,
                                       ),
                                       content: Text(
-                                        ehPt
-                                            ? 'Tem certeza que deseja excluir permanentemente este protocolo?'
-                                            : l10n
-                                                  .historicoConfirmarExclusaoCorpo(
-                                                    _obterTituloRegistro(
-                                                      record,
-                                                    ),
-                                                  ),
+                                        tHist.confirmarExclusaoCorpo(
+                                          titulo: tituloItem,
+                                        ),
                                       ),
                                       actions: [
                                         TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, false),
-                                          child: Text(
-                                            ehPt
-                                                ? 'Cancelar'
-                                                : l10n.comumCancelar,
-                                          ),
+                                          child: Text(traducoes.comum.cancelar),
                                         ),
                                         TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, true),
-                                          child: Text(
-                                            ehPt
-                                                ? 'Excluir'
-                                                : l10n.historicoBotaoExcluir,
-                                          ),
+                                          child: Text(tHist.acaoExcluir),
                                         ),
                                       ],
                                     ),
@@ -586,9 +563,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   _limit += 10;
                                 });
                               },
-                              child: const Text(
-                                'CARREGAR MAIS',
-                                style: TextStyle(
+                              child: Text(
+                                tHist.botaoCarregarMais,
+                                style: const TextStyle(
                                   color: Color(0xFFFF6B00),
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -605,7 +582,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                   error: (e, st) => Center(
                     child: Text(
-                      l10n.comumErro('$e'),
+                      traducoes.comum.erro(detalhe: '$e'),
                       style: const TextStyle(color: Colors.red),
                     ),
                   ),
@@ -618,12 +595,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _buildSeletorCategoria({
-    required bool ehPt,
-    required AppLocalizations l10n,
-    required int qtdManut,
-    required int qtdMat,
-  }) {
+  Widget _buildSeletorCategoria(Translations traducoes) {
+    final tHist = traducoes.historico;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -660,14 +633,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  ehPt
-                      ? 'MANUTENÇÕES'
-                      : l10n.historicoAbaRelatorios(qtdManut),
+                  tHist.abaManutencoes,
                   style: TextStyle(
                     color: !_mostrarMateriais ? Colors.white : Colors.white54,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -700,12 +670,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  ehPt ? 'MATERIAIS' : l10n.historicoAbaMateriais(qtdMat),
+                  tHist.abaMateriais,
                   style: TextStyle(
                     color: _mostrarMateriais ? Colors.white : Colors.white54,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -732,7 +701,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               color: Colors.white.withValues(alpha: 0.7),
               fontSize: 9,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1.0,
             ),
           ),
           const SizedBox(height: 8),
@@ -759,8 +727,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     required IconData cloudIcon,
     required Color cloudIconColor,
     required bool isEmProgresso,
-    required bool ehPt,
-    required AppLocalizations l10n,
+    required Translations traducoes,
     VoidCallback? onTap,
     VoidCallback? onEdit,
     VoidCallback? onDuplicate,
@@ -865,50 +832,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     if (isEmProgresso) ...[
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text(
-                          ehPt
-                              ? 'Continuar preenchimento'
-                              : l10n.historicoBotaoContinuar,
-                        ),
+                        child: Text(traducoes.historico.acaoContinuar),
                       ),
                       PopupMenuItem(
                         value: 'duplicate',
-                        child: Text(
-                          ehPt ? 'Criar cópia' : l10n.historicoBotaoDuplicar,
-                        ),
+                        child: Text(traducoes.historico.acaoDuplicar),
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text(
-                          ehPt ? 'Excluir' : l10n.historicoBotaoExcluir,
-                        ),
+                        child: Text(traducoes.historico.acaoExcluir),
                       ),
                     ] else ...[
                       PopupMenuItem(
                         value: 'viewRelatorio',
-                        child: Text(
-                          ehPt
-                              ? 'Abrir Relatório'
-                              : l10n.historicoBotaoVerRelatorio,
-                        ),
+                        child: Text(traducoes.historico.acaoAbrirRelatorio),
                       ),
                       PopupMenuItem(
                         value: 'edit',
-                        child: Text(
-                          ehPt ? 'Editar' : l10n.historicoBotaoEditar,
-                        ),
+                        child: Text(traducoes.historico.acaoEditar),
                       ),
                       PopupMenuItem(
                         value: 'duplicate',
-                        child: Text(
-                          ehPt ? 'Criar cópia' : l10n.historicoBotaoDuplicar,
-                        ),
+                        child: Text(traducoes.historico.acaoDuplicar),
                       ),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text(
-                          ehPt ? 'Excluir' : l10n.historicoBotaoExcluir,
-                        ),
+                        child: Text(traducoes.historico.acaoExcluir),
                       ),
                     ],
                   ],

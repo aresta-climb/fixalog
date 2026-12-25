@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Fixalog benötigt Zugriff auf deine Kamera, um Umlenker, fixe Sicherungspunkte und Material während der technischen Inspektion und Sanierung der Kletterroute zu fotografieren und zu filmen.";
+"NSMicrophoneUsageDescription" = "Fixalog benötigt Zugriff auf das Mikrofon, um Ton für technische Inspektions- und Materialprüfvideos aufzunehmen, die dem Wartungsbericht beigefügt werden.";
+"NSPhotoLibraryUsageDescription" = "Fixalog benötigt Zugriff auf deine Fotomediathek, um Bilder und Videos von Umlenkern, fixen Sicherungspunkten und Material den technischen Wartungsberichten und Materialeinträgen beizufügen.";
+"NSPhotoLibraryAddUsageDescription" = "Fixalog benötigt die Berechtigung, eine Kopie der während der Inspektion und Wartung der Kletterroute aufgenommenen Bilder und Videos in deiner Fotomediathek zu speichern.";
+"NSLocationWhenInUseUsageDescription" = "Fixalog benötigt Zugriff auf dein GPS, um den genauen Standort der Wartung zu erfassen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Fixalog benötigt Zugriff auf dein GPS, um den genauen Standort der Wartung zu erfassen.";
+"NSFaceIDUsageDescription" = "Fixalog benötigt eine biometrische Authentifizierung, um die digitale Signatur des Dokuments zu autorisieren.";

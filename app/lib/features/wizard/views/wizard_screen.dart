@@ -201,15 +201,15 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
                   colors: [Color(0xFF0A1F16), Color(0xFF060908)],
                 ),
               ),
             ),
-            Positioned(
+            PositionedDirectional(
               top: -150,
-              left: -100,
+              start: -100,
               child: Container(
                 width: 700,
                 height: 700,
@@ -246,7 +246,6 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
                             color: Color(0xFFFF6B00),
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            letterSpacing: 2.0,
                           ),
                         ),
                       const Spacer(),
@@ -386,7 +385,6 @@ class _StepCard extends ConsumerWidget {
                       : Colors.white.withValues(alpha: 0.35),
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 16),
@@ -447,7 +445,7 @@ class _StepCard extends ConsumerWidget {
               if (isCompleted) ...[
                 const SizedBox(height: 16),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: OutlinedButton.icon(
                     onPressed: onBackToStep,
                     icon: const Icon(Icons.history, size: 14),
@@ -456,7 +454,6 @@ class _StepCard extends ConsumerWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 10,
-                        letterSpacing: 0.5,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
@@ -479,7 +476,7 @@ class _StepCard extends ConsumerWidget {
               if (isCurrent) ...[
                 const SizedBox(height: 24),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: _NextButton(
                     flowStep: flowStep,
                     isLastStep: isLastStep,
@@ -841,7 +838,6 @@ class ListaAcoesWidget extends ConsumerWidget {
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
-                letterSpacing: 0.5,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -894,7 +890,7 @@ class ListaAcoesWidget extends ConsumerWidget {
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8,
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + recuoInferiorSo),
+              padding: EdgeInsetsDirectional.fromSTEB(24, 24, 24, 24 + recuoInferiorSo),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -905,7 +901,6 @@ class ListaAcoesWidget extends ConsumerWidget {
                       color: Color(0xFFFF6B00),
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
-                      letterSpacing: 1.5,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1256,7 +1251,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
         // Header do item expandido
         Padding(
           key: _cabecalhoExpandidoKey,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 0),
           child: Row(
             children: [
               Icon(
@@ -1273,7 +1268,6 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
                     color: Color(0xFF4CAF50),
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 1.4,
                   ),
                 ),
               ),
@@ -1317,7 +1311,7 @@ class _InlineItemCardState extends ConsumerState<InlineItemCard> {
         const SizedBox(height: 16),
         // Botão Confirmar
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
           child: ElevatedButton.icon(
             onPressed: () {
               FocusManager.instance.primaryFocus?.unfocus();
@@ -1519,10 +1513,10 @@ class InlineConteudoRenderer extends ConsumerWidget {
               _SubSecaoRamoAutoScroll(
                 key: ValueKey('ramo_${conteudo.id}_${itemId}_${selectedRamo.id}'),
                 child: Container(
-                  padding: const EdgeInsets.only(left: 16),
+                  padding: const EdgeInsetsDirectional.only(start: 16),
                   decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
+                    border: BorderDirectional(
+                      start: BorderSide(
                         color: const Color(0xFFFF6B00).withValues(alpha: 0.3),
                         width: 2,
                       ),
@@ -2141,7 +2135,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 if (subtitulo.isNotEmpty)
@@ -2216,7 +2209,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 Text(
@@ -2273,7 +2265,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                     color: active ? Colors.white : Colors.white38,
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
-                    letterSpacing: 0.8,
                   ),
                 ),
                 if (sub.isNotEmpty)
@@ -2316,7 +2307,7 @@ class _CampoSimplesContent extends ConsumerWidget {
               maxHeight: MediaQuery.of(ctx).size.height * 0.85,
             ),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + recuoInferiorSo),
+              padding: EdgeInsetsDirectional.fromSTEB(24, 24, 24, 24 + recuoInferiorSo),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -2328,7 +2319,6 @@ class _CampoSimplesContent extends ConsumerWidget {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        letterSpacing: 1.5,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -2581,7 +2571,6 @@ class _RefMateriaisContent extends ConsumerWidget {
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
-                letterSpacing: 0.5,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -2673,7 +2662,6 @@ class _SelectionTile extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white38,
                         fontSize: 10,
-                        letterSpacing: 0.3,
                       ),
                     ),
                 ],

@@ -129,9 +129,9 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
             ];
             return SafeArea(
               child: Padding(
-                padding: EdgeInsets.only(
-                  left: 16,
-                  right: 16,
+                padding: EdgeInsetsDirectional.only(
+                  start: 16,
+                  end: 16,
                   top: 16,
                   bottom: MediaQuery.of(ctx).viewInsets.bottom + 12,
                 ),
@@ -278,8 +278,8 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
             colors: [
               Color(0xFF2D3328),
               Color(0xFF455A46),
@@ -359,7 +359,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
@@ -593,7 +592,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
@@ -647,7 +645,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: const Color(0xFFFFB693),
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
                       fontSize: 12,
                     ),
                   ),
@@ -759,7 +756,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                                     ?.copyWith(
                                       color: const Color(0xFFAED09F),
                                       fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
                                     ),
                               ),
                             ),
@@ -810,7 +806,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                                     ?.copyWith(
                                       color: const Color(0xFFAED09F),
                                       fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
                                     ),
                               ),
                             ),
@@ -911,7 +906,6 @@ class _IdentitySetupScreenState extends ConsumerState<IdentitySetupScreen> {
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
                               ),
                             ),
                           ),

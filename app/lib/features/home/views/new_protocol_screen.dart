@@ -45,17 +45,17 @@ class NewProtocolScreen extends ConsumerWidget {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
               colors: [Color(0xFF0A1F16), Color(0xFF060908)],
             ),
           ),
         ),
 
         // 2. Blobs de Cor com Gradiente Radial Suave
-        Positioned(
+        PositionedDirectional(
           top: -150,
-          right: -150,
+          end: -150,
           child: Container(
             width: 600,
             height: 600,
@@ -67,9 +67,9 @@ class NewProtocolScreen extends ConsumerWidget {
             ),
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           bottom: 100,
-          left: -200,
+          start: -200,
           child: Container(
             width: 800,
             height: 800,
@@ -113,7 +113,6 @@ class NewProtocolScreen extends ConsumerWidget {
                         color: Color(0xFFFF6B00),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        letterSpacing: 2.0,
                       ),
                     ),
                   ],
@@ -127,7 +126,6 @@ class NewProtocolScreen extends ConsumerWidget {
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -149,7 +147,6 @@ class NewProtocolScreen extends ConsumerWidget {
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: 1.0,
                         ),
                       ),
                     ),
@@ -164,7 +161,6 @@ class NewProtocolScreen extends ConsumerWidget {
                     color: Colors.white.withValues(alpha: 0.7),
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -312,8 +308,8 @@ class NewProtocolScreen extends ConsumerWidget {
       ),
       child: Stack(
         children: [
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             top: 0,
             child: Icon(
               iconData,
@@ -330,7 +326,6 @@ class NewProtocolScreen extends ConsumerWidget {
                   color: tagColor,
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
                 ),
               ),
               const SizedBox(height: 8),
@@ -345,7 +340,7 @@ class NewProtocolScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: ElevatedButton(
                   onPressed: onTap,
                   style: ElevatedButton.styleFrom(

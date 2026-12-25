@@ -71,7 +71,7 @@ class _FormularioFeedbackFixalogState
         child: SingleChildScrollView(
           controller: widget.scrollController,
           physics: const ClampingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "クライミングルートの技術点検および保守作業中に、アンカー・固定支点・資材を写真や動画で撮影するためにカメラへのアクセスが必要です。";
+"NSMicrophoneUsageDescription" = "保守レポートに添付する技術点検動画や資材テスト動画の音声を録音するためにマイクへのアクセスが必要です。";
+"NSPhotoLibraryUsageDescription" = "アンカー・固定支点・資材の写真や動画を保守技術レポートおよび資材登録に添付するために写真ライブラリへのアクセスが必要です。";
+"NSPhotoLibraryAddUsageDescription" = "クライミングルートの点検・保守中に撮影した写真や動画のコピーを写真ライブラリに保存するための許可が必要です。";
+"NSLocationWhenInUseUsageDescription" = "保守作業の正確な位置情報を記録するために GPS へのアクセスが必要です。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "保守作業の正確な位置情報を記録するために GPS へのアクセスが必要です。";
+"NSFaceIDUsageDescription" = "ドキュメントへの電子署名を承認するために生体認証が必要です。";

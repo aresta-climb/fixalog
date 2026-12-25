@@ -207,6 +207,11 @@ protocolo:
       final css = construtor.gerarCss();
 
       expect(css, contains('@media print'));
+      expect(css, contains('border-inline-start:'));
+      expect(css, contains('text-align: start;'));
+      expect(css, contains('margin-inline-start: 20px;'));
+      expect(css, isNot(contains('border-left:')));
+      expect(css, isNot(contains('letter-spacing:')));
       expect(css, contains('@media screen'));
       expect(css, contains('.bloco-protocolo'));
       expect(css, contains('.grade-propriedades'));

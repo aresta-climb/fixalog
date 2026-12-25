@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Precisamos da sua câmera para fotografar e filmar as ancoragens, proteções e equipamentos durante a vistoria técnica e manutenção da via de escalada.";
+"NSMicrophoneUsageDescription" = "Precisamos do microfone para gravar o áudio dos vídeos de vistoria técnica e testes de equipamentos anexados ao laudo de manutenção.";
+"NSPhotoLibraryUsageDescription" = "Precisamos acessar sua biblioteca de fotos para anexar imagens e vídeos de ancoragens, proteções e equipamentos aos laudos técnicos de manutenção e cadastros de materiais.";
+"NSPhotoLibraryAddUsageDescription" = "Precisamos de permissão para salvar na sua biblioteca de fotos uma cópia das imagens e vídeos capturados durante a vistoria e manutenção da via de escalada.";
+"NSLocationWhenInUseUsageDescription" = "Precisamos do seu GPS para registrar o local exato da manutenção.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Precisamos do seu GPS para registrar o local exato da manutenção.";
+"NSFaceIDUsageDescription" = "Precisamos da sua biometria para autorizar a assinatura digital do documento.";

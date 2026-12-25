@@ -8,6 +8,18 @@
 		<false/>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>pt-BR</string>
+			<string>en</string>
+			<string>es</string>
+			<string>fr</string>
+			<string>de</string>
+			<string>it</string>
+			<string>nl</string>
+			<string>ja</string>
+			<string>ar</string>
+		</array>
 		<key>CFBundleDisplayName</key>
 		<string>Fixalog</string>
 		<key>CFBundleExecutable</key>
@@ -69,19 +81,19 @@
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>NSCameraUsageDescription</key>
-		<string>Precisamos da sua câmera para fotografar e filmar as ancoragens, proteções e equipamentos durante a vistoria técnica e manutenção da via de escalada.</string>
+		<string>Fixalog needs access to your camera to photograph and record anchors, fixed protection, and gear during technical inspections and climbing route maintenance.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Precisamos do microfone para gravar o áudio dos vídeos de vistoria técnica e testes de equipamentos anexados ao laudo de manutenção.</string>
+		<string>Fixalog needs access to your microphone to record audio in technical inspection and equipment test videos attached to the maintenance report.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Precisamos acessar sua biblioteca de fotos para anexar imagens e vídeos de ancoragens, proteções e equipamentos aos laudos técnicos de manutenção e cadastros de materiais.</string>
+		<string>Fixalog needs access to your photo library to attach images and videos of anchors, fixed protection, and gear to technical maintenance reports and material registrations.</string>
 		<key>NSPhotoLibraryAddUsageDescription</key>
-		<string>Precisamos de permissão para salvar na sua biblioteca de fotos uma cópia das imagens e vídeos capturados durante a vistoria e manutenção da via de escalada.</string>
+		<string>Fixalog needs permission to save a copy of images and videos captured during climbing route inspection and maintenance to your photo library.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>Precisamos do seu GPS para registrar o local exato da manutenção.</string>
+		<string>Fixalog needs access to your GPS location to record the exact site of the maintenance.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-		<string>Precisamos do seu GPS para registrar o local exato da manutenção.</string>
+		<string>Fixalog needs access to your GPS location to record the exact site of the maintenance.</string>
 		<key>NSFaceIDUsageDescription</key>
-		<string>Precisamos da sua biometria para autorizar a assinatura digital do documento.</string>
+		<string>Fixalog needs biometric authentication to authorize the digital signature of the report.</string>
 		<key>GIDClientID</key>
 		<string>1025411452942-eimt7ppo50n2ctur5r8ag4trk1mlo999.apps.googleusercontent.com</string>
 		<key>GIDServerClientID</key>

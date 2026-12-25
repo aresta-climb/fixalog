@@ -1,168 +1,275 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
-import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/widgets.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:fixalog/core/contratos/idiomas_oficiais.g.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
 import 'package:fixalog/core/services/protocol_parser.dart';
 
+/// Coleta recursivamente todas as chaves folha de um [YamlMap] preservando o caminho
+/// pontuado (ex.: `geracao.statusSucesso`) e separando mapas `(plural)` em seus valores.
+Map<String, dynamic> _achatarYaml(YamlMap mapa, [String prefixo = '']) {
+  final resultado = <String, dynamic>{};
+  for (final entrada in mapa.entries) {
+    final chaveBruta = entrada.key.toString();
+    final ehPlural = chaveBruta.endsWith('(plural)');
+    final chaveLimpa = ehPlural
+        ? chaveBruta.substring(0, chaveBruta.length - '(plural)'.length)
+        : chaveBruta;
+    final caminho = prefixo.isEmpty ? chaveLimpa : '$prefixo.$chaveLimpa';
+    final valor = entrada.value;
+
+    if (ehPlural) {
+      expect(
+        valor,
+        isA<YamlMap>(),
+        reason: 'Chave plural "$caminho" deve mapear para formas CLDR.',
+      );
+      resultado['$caminho(plural)'] = {
+        for (final forma in (valor as YamlMap).entries)
+          forma.key.toString(): forma.value.toString(),
+      };
+    } else if (valor is YamlMap) {
+      resultado.addAll(_achatarYaml(valor, caminho));
+    } else {
+      resultado[caminho] = valor?.toString() ?? '';
+    }
+  }
+  return resultado;
+}
+
+Set<String> _extrairPlaceholders(String texto) {
+  final regex = RegExp(r'\{([a-zA-Z0-9_]+)\}');
+  return regex.allMatches(texto).map((m) => m.group(1)!).toSet();
+}
+
 void main() {
-  const idiomasEsperados = ['pt', 'en', 'es', 'fr', 'de', 'ar', 'ja'];
+  const modulosEsperados = <String>[
+    'comum',
+    'termos',
+    'identidade',
+    'navegacao',
+    'protocolos',
+    'historico',
+    'wizard',
+    'relatorios',
+    'configuracoes',
+  ];
 
-  group('Paridade de Localização (.arb)', () {
+  String pastaLocaleSlang(String codigo) => codigo == 'pt' ? 'pt-BR' : codigo;
+
+  group('Paridade de Localização (slang .i18n.yaml)', () {
     test(
-      'todos os 7 arquivos .arb possuem exatamente o mesmo conjunto de chaves e placeholders do template app_pt.arb',
+      'todos os 9 idiomas de idiomasOficiaisAresta possuem os 9 módulos .i18n.yaml com paridade de chaves, placeholders, plurais CLDR e sem valores vazios',
       () {
-        final dirArb = Directory('lib/core/l10n/arb');
+        expect(idiomasOficiaisAresta, hasLength(9));
         expect(
-          dirArb.existsSync(),
-          isTrue,
-          reason: 'O diretório lib/core/l10n/arb deve existir.',
+          File('l10n.yaml').existsSync(),
+          isFalse,
+          reason: 'Arquivo legado l10n.yaml deve ser removido no corte limpo para slang.',
+        );
+        expect(
+          Directory('lib/core/l10n/arb').existsSync(),
+          isFalse,
+          reason: 'Diretório legado lib/core/l10n/arb deve ser removido no corte limpo.',
+        );
+        expect(
+          File('lib/core/l10n/generated/app_localizations.dart').existsSync(),
+          isFalse,
+          reason: 'app_localizations.dart legado deve ser removido.',
         );
 
-        final arquivoBase = File('lib/core/l10n/arb/app_pt.arb');
-        expect(
-          arquivoBase.existsSync(),
-          isTrue,
-          reason: 'O arquivo template app_pt.arb deve existir.',
-        );
+        final dirI18n = Directory('lib/core/l10n/i18n');
+        expect(dirI18n.existsSync(), isTrue);
 
-        final mapaBase =
-            jsonDecode(arquivoBase.readAsStringSync()) as Map<String, dynamic>;
-        final chavesBase =
-            mapaBase.keys.where((k) => !k.startsWith('@')).toSet();
-        expect(chavesBase, isNotEmpty);
+        const formasCldrArabe = <String>{
+          'zero',
+          'one',
+          'two',
+          'few',
+          'many',
+          'other',
+        };
 
-        final regexPlaceholder = RegExp(r'\{([a-zA-Z0-9_]+)\}');
-
-        for (final locale in idiomasEsperados) {
-          final arquivo = File('lib/core/l10n/arb/app_$locale.arb');
+        for (final modulo in modulosEsperados) {
+          final arqBase = File('lib/core/l10n/i18n/pt-BR/$modulo.i18n.yaml');
           expect(
-            arquivo.existsSync(),
+            arqBase.existsSync(),
             isTrue,
-            reason: 'Arquivo app_$locale.arb não encontrado.',
+            reason: 'Módulo base pt-BR/$modulo.i18n.yaml ausente.',
           );
-
-          final mapa =
-              jsonDecode(arquivo.readAsStringSync()) as Map<String, dynamic>;
-          expect(
-            mapa['@@locale'],
-            equals(locale),
-            reason: 'O campo @@locale em app_$locale.arb deve ser "$locale".',
+          final mapaBase = _achatarYaml(
+            loadYaml(arqBase.readAsStringSync()) as YamlMap,
           );
+          expect(mapaBase, isNotEmpty);
 
-          final chavesIdioma =
-              mapa.keys.where((k) => !k.startsWith('@')).toSet();
-
-          final faltantes = chavesBase.difference(chavesIdioma);
-          final excedentes = chavesIdioma.difference(chavesBase);
-
-          expect(
-            faltantes,
-            isEmpty,
-            reason:
-                'Chaves ausentes em app_$locale.arb: ${faltantes.join(', ')}',
-          );
-          expect(
-            excedentes,
-            isEmpty,
-            reason:
-                'Chaves excedentes em app_$locale.arb: ${excedentes.join(', ')}',
-          );
-
-          for (final chave in chavesBase) {
-            final valorBase = mapaBase[chave] as String;
-            final valorTraduzido = mapa[chave] as String;
+          for (final codigo in idiomasOficiaisAresta) {
+            final pasta = pastaLocaleSlang(codigo);
+            final arq = File('lib/core/l10n/i18n/$pasta/$modulo.i18n.yaml');
             expect(
-              valorTraduzido.trim(),
-              isNotEmpty,
-              reason:
-                  'A chave "$chave" está vazia em app_$locale.arb.',
+              arq.existsSync(),
+              isTrue,
+              reason: 'Arquivo $pasta/$modulo.i18n.yaml ausente.',
             );
 
-            final placeholdersBase = regexPlaceholder.allMatches(valorBase)
-                .map((m) => m.group(1)!)
-                .toSet();
-            final placeholdersTraduzido =
-                regexPlaceholder.allMatches(valorTraduzido)
-                    .map((m) => m.group(1)!)
-                    .toSet();
-
-            expect(
-              placeholdersTraduzido,
-              equals(placeholdersBase),
-              reason:
-                  'Placeholders divergentes na chave "$chave" em app_$locale.arb.',
+            final mapa = _achatarYaml(
+              loadYaml(arq.readAsStringSync()) as YamlMap,
             );
+            final faltantes = mapaBase.keys.toSet().difference(
+              mapa.keys.toSet(),
+            );
+            final excedentes = mapa.keys.toSet().difference(
+              mapaBase.keys.toSet(),
+            );
+            expect(
+              faltantes,
+              isEmpty,
+              reason:
+                  'Chaves faltantes em $pasta/$modulo.i18n.yaml: ${faltantes.join(', ')}',
+            );
+            expect(
+              excedentes,
+              isEmpty,
+              reason:
+                  'Chaves excedentes em $pasta/$modulo.i18n.yaml: ${excedentes.join(', ')}',
+            );
+
+            for (final chave in mapaBase.keys) {
+              final valorBase = mapaBase[chave];
+              final valorIdioma = mapa[chave];
+
+              if (chave.endsWith('(plural)')) {
+                final formasBase = valorBase as Map<String, String>;
+                final formasIdioma = valorIdioma as Map<String, String>;
+
+                expect(
+                  formasIdioma.containsKey('other'),
+                  isTrue,
+                  reason:
+                      'Chave plural "$chave" em $pasta/$modulo.i18n.yaml precisa da forma "other".',
+                );
+                if (codigo == 'ar') {
+                  expect(
+                    formasIdioma.keys.toSet(),
+                    containsAll(formasCldrArabe),
+                    reason:
+                        'Chave plural "$chave" em ar/$modulo.i18n.yaml deve conter as 6 formas CLDR do Árabe.',
+                  );
+                }
+
+                final placeholdersBaseOther = _extrairPlaceholders(
+                  formasBase['other']!,
+                );
+                final placeholdersIdiomaOther = _extrairPlaceholders(
+                  formasIdioma['other']!,
+                );
+                expect(
+                  placeholdersIdiomaOther,
+                  equals(placeholdersBaseOther),
+                  reason:
+                      'Placeholders divergentes na forma "other" de "$chave" em $pasta/$modulo.i18n.yaml.',
+                );
+
+                for (final forma in formasIdioma.entries) {
+                  expect(
+                    forma.value.trim(),
+                    isNotEmpty,
+                    reason:
+                        'Forma plural "${forma.key}" de "$chave" vazia em $pasta/$modulo.i18n.yaml.',
+                  );
+                }
+              } else {
+                final strBase = valorBase as String;
+                final strIdioma = valorIdioma as String;
+                expect(
+                  strIdioma.trim(),
+                  isNotEmpty,
+                  reason:
+                      'Chave "$chave" está vazia em $pasta/$modulo.i18n.yaml.',
+                );
+                expect(
+                  _extrairPlaceholders(strIdioma),
+                  equals(_extrairPlaceholders(strBase)),
+                  reason:
+                      'Placeholders divergentes em "$chave" ($pasta/$modulo.i18n.yaml).',
+                );
+              }
+            }
           }
         }
       },
     );
 
     test(
-      'código Dart gerado em lib/core/l10n/generated/ implementa todas as chaves de app_pt.arb nos 7 idiomas e lookupAppLocalizations instancia todos sem erro',
+      'código Dart gerado pelo slang existe para os 9 idiomas, instancia todos sem erro e não possui chaves órfãs fora de lib/',
       () {
-        final arquivoBase = File('lib/core/l10n/arb/app_pt.arb');
-        final mapaBase =
-            jsonDecode(arquivoBase.readAsStringSync()) as Map<String, dynamic>;
-        final chavesBase =
-            mapaBase.keys.where((k) => !k.startsWith('@')).toSet();
-
-        final arqContrato = File(
-          'lib/core/l10n/generated/app_localizations.dart',
-        );
         expect(
-          arqContrato.existsSync(),
+          File('lib/core/l10n/generated/strings.g.dart').existsSync(),
           isTrue,
-          reason:
-              'Arquivo gerado app_localizations.dart ausente. Execute flutter gen-l10n.',
+          reason: 'strings.g.dart ausente. Execute dart run slang.',
         );
-        final codigoContrato = arqContrato.readAsStringSync();
-        for (final chave in chavesBase) {
+        for (final codigo in idiomasOficiaisAresta) {
+          final sufixo = codigo == 'pt' ? 'pt_BR' : codigo;
           expect(
-            RegExp('String (get )?$chave\\b').hasMatch(codigoContrato),
+            File('lib/core/l10n/generated/strings_$sufixo.g.dart').existsSync(),
             isTrue,
-            reason:
-                'A chave "$chave" do .arb não foi gerada em app_localizations.dart. Execute flutter gen-l10n.',
+            reason: 'Arquivo gerado strings_$sufixo.g.dart ausente.',
           );
+          final tr = ResolvedorIdioma.obterTraducoesPorCodigo(codigo);
+          expect(tr.configuracoes.seletorIdiomaTitulo.trim(), isNotEmpty);
         }
 
-        for (final locale in idiomasEsperados) {
-          final arqGeradoIdioma = File(
-            'lib/core/l10n/generated/app_localizations_$locale.dart',
-          );
-          expect(
-            arqGeradoIdioma.existsSync(),
-            isTrue,
-            reason:
-                'Arquivo gerado app_localizations_$locale.dart ausente. Execute flutter gen-l10n.',
-          );
-          final codigoIdioma = arqGeradoIdioma.readAsStringSync();
+        // Verifica que todas as chaves definidas em pt-BR são realmente consumidas em lib/
+        final arquivosProducao = Directory('lib')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where(
+              (f) =>
+                  f.path.endsWith('.dart') &&
+                  !f.path.contains('${Platform.pathSeparator}generated${Platform.pathSeparator}'),
+            )
+            .map((f) => f.readAsStringSync())
+            .toList(growable: false);
 
-          for (final chave in chavesBase) {
-            expect(
-              RegExp('String (get )?$chave\\b').hasMatch(codigoIdioma),
-              isTrue,
-              reason:
-                  'A chave "$chave" não está implementada em app_localizations_$locale.dart. Execute flutter gen-l10n.',
+        final orfas = <String>[];
+        for (final modulo in modulosEsperados) {
+          final arqBase = File('lib/core/l10n/i18n/pt-BR/$modulo.i18n.yaml');
+          final mapaBase = _achatarYaml(
+            loadYaml(arqBase.readAsStringSync()) as YamlMap,
+          );
+          for (final chaveBruta in mapaBase.keys) {
+            final caminho = chaveBruta.replaceAll('(plural)', '');
+            final segmentoFinal = caminho.split('.').last;
+            final caminhoCompleto = '$modulo.$caminho';
+            final usada = arquivosProducao.any(
+              (conteudo) =>
+                  conteudo.contains('.$caminhoCompleto') ||
+                  (conteudo.contains('.$modulo') &&
+                      conteudo.contains('.$segmentoFinal')),
             );
+            if (!usada) {
+              orfas.add(caminhoCompleto);
+            }
           }
-
-          final instancia = lookupAppLocalizations(Locale(locale));
-          expect(instancia.localeName, equals(locale));
-          expect(instancia.seletorIdiomaTitulo.trim(), isNotEmpty);
         }
+
+        expect(
+          orfas,
+          isEmpty,
+          reason:
+              'Chaves órfãs encontradas nos arquivos .i18n.yaml sem uso em lib/: ${orfas.join(', ')}',
+        );
       },
     );
   });
 
   group('Paridade dos Documentos Legais Multilíngues', () {
     test(
-      'pt-BR reside na raiz sem pasta pt/ duplicada e os demais 6 idiomas possuem termos, política, âncora (#privacy-policy) e aviso de prevalência pt-BR',
+      'pt-BR reside na raiz sem pasta pt/ duplicada e os demais 8 idiomas possuem termos, política, âncora (#privacy-policy) e aviso de prevalência pt-BR',
       () {
         expect(
           Directory('legal/repo/public/docs/pt').existsSync(),
@@ -177,7 +284,10 @@ void main() {
         );
         expect(termosRaiz.existsSync(), isTrue);
         expect(politicaRaiz.existsSync(), isTrue);
-        expect(termosRaiz.readAsStringSync(), contains('/politica-de-privacidade-fixalog'));
+        expect(
+          termosRaiz.readAsStringSync(),
+          contains('/politica-de-privacidade-fixalog'),
+        );
         expect(politicaRaiz.readAsStringSync().trim(), isNotEmpty);
 
         const avisosPrevalencia = <String, String>{
@@ -185,11 +295,13 @@ void main() {
           'es': 'portugués de Brasil (pt-BR)',
           'fr': 'portugais brésilien (pt-BR)',
           'de': 'brasilianischem Portugiesisch (pt-BR)',
+          'it': 'portoghese brasiliano (pt-BR)',
+          'nl': 'Braziliaans Portugees (pt-BR)',
           'ar': 'البرتغالية البرازيلية (pt-BR)',
           'ja': 'ブラジルポルトガル語（pt-BR）',
         };
 
-        for (final locale in idiomasEsperados.where((l) => l != 'pt')) {
+        for (final locale in idiomasOficiaisAresta.where((l) => l != 'pt')) {
           final arqTermos = File(
             'legal/repo/public/docs/$locale/termos-de-uso-fixalog.md',
           );
@@ -200,8 +312,7 @@ void main() {
           expect(
             arqTermos.existsSync(),
             isTrue,
-            reason:
-                'Arquivo de Termos de Uso ausente para o idioma "$locale".',
+            reason: 'Arquivo de Termos de Uso ausente para o idioma "$locale".',
           );
           expect(
             arqPolitica.existsSync(),
@@ -241,7 +352,7 @@ void main() {
 
   group('Paridade dos Dicionários de Protocolos YAML (i18n)', () {
     test(
-      'todos os 5 protocolos estruturais em assets/protocols/ possuem dicionários completos nos 7 idiomas para blocos, conteúdos, ramos, tipos de ação e opções',
+      'todos os 5 protocolos estruturais em assets/protocols/ possuem dicionários completos nos 9 idiomas (45 arquivos) para blocos, conteúdos, ramos, tipos de ação e opções',
       () {
         final dirProtocolos = Directory('assets/protocols');
         final arquivosEstruturais = dirProtocolos
@@ -251,6 +362,8 @@ void main() {
             .toList();
 
         expect(arquivosEstruturais.length, greaterThanOrEqualTo(5));
+
+        var totalDicionariosValidados = 0;
 
         for (final arqProto in arquivosEstruturais) {
           final proto = ProtocolParser.fromYaml(arqProto.readAsStringSync());
@@ -290,7 +403,7 @@ void main() {
             inspecionarSteps(bloco.steps);
           }
 
-          for (final locale in idiomasEsperados) {
+          for (final locale in idiomasOficiaisAresta) {
             final arqI18n = File(
               'assets/protocols/i18n/$locale/$idProto.yaml',
             );
@@ -300,6 +413,7 @@ void main() {
               reason:
                   'Dicionário de protocolo ausente: assets/protocols/i18n/$locale/$idProto.yaml',
             );
+            totalDicionariosValidados++;
 
             final docI18n = loadYaml(arqI18n.readAsStringSync()) as YamlMap;
             final protoI18n = docI18n['protocolo'] as YamlMap?;
@@ -327,8 +441,7 @@ void main() {
               expect(
                 cMap,
                 isNotNull,
-                reason:
-                    'Conteúdo "$cid" ausente em $locale/$idProto.yaml',
+                reason: 'Conteúdo "$cid" ausente em $locale/$idProto.yaml',
               );
               final texto =
                   (cMap!['label'] ?? cMap['titulo'])?.toString().trim() ?? '';
@@ -373,8 +486,6 @@ void main() {
               );
             }
 
-            // Verifica que o ProtocolParser gera a árvore completa do protocolo localizada
-            // sem nenhum título, label ou corpo vazio para este idioma.
             final protoTraduzido = ProtocolParser.fromYaml(
               arqProto.readAsStringSync(),
               codigoIdioma: locale,
@@ -415,6 +526,8 @@ void main() {
             }
           }
         }
+
+        expect(totalDicionariosValidados, equals(45));
       },
     );
   });

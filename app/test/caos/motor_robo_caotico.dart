@@ -112,7 +112,7 @@ class RelatorioCampanhaRobo {
 ///
 /// Opera sobre o [WidgetTester], descobrindo dinamicamente widgets interativos visíveis
 /// em todas as telas (`HomeScreen`, `NewProtocolScreen`, `WizardScreen` nos 5 protocolos YAML,
-/// `HistoryScreen`, `TelaConfiguracoes` nos 7 idiomas, `IdentitySetupScreen`, `TelaTermosDeUso`
+/// `HistoryScreen`, `TelaConfiguracoes` nos 9 idiomas, `IdentitySetupScreen`, `TelaTermosDeUso`
 /// e `BetterFeedback`), interceptando tanto crashes e `FlutterError` quanto erros tratados
 /// registrados em [RegistroLogger.logError] / [RegistroLogger.logCrash].
 class MotorRoboCaotico {

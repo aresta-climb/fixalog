@@ -4,18 +4,22 @@
 import 'dart:ui';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../contratos/idiomas_oficiais.g.dart';
 import '../models/local/app_config_record.dart';
 import '../services/banco_dados_local.dart';
 import '../services/sincronizador_idioma_perfil.dart';
-import 'generated/app_localizations.dart';
+import 'generated/strings.g.dart';
 
 /// Metadados de um idioma oficialmente suportado pelo Fixalog.
 class OpcaoIdiomaSuportado {
-  /// Código ISO 639-1 em minúsculas (ex.: 'pt', 'en', 'ar', 'ja').
+  /// Código ISO 639-1 em minúsculas (ex.: `'pt'`, `'en'`, `'it'`, `'nl'`, `'ar'`, `'ja'`).
   final String codigo;
 
   /// Nome nativo autodescritivo para exibição no seletor de idioma.
   final String nomeNativo;
+
+  /// Locale correspondente no motor compilado `slang`.
+  final AppLocale appLocale;
 
   /// Indica se a escrita deste idioma segue a direção da direita para a esquerda (RTL).
   final bool ehRtl;
@@ -23,6 +27,7 @@ class OpcaoIdiomaSuportado {
   const OpcaoIdiomaSuportado({
     required this.codigo,
     required this.nomeNativo,
+    required this.appLocale,
     this.ehRtl = false,
   });
 
@@ -30,7 +35,8 @@ class OpcaoIdiomaSuportado {
   Locale get locale => Locale(codigo);
 }
 
-/// Serviço puro de resolução e catálogo dos 7 idiomas suportados pelo Fixalog.
+/// Serviço puro de resolução, cache O(1) de traduções `slang` e catálogo canônico
+/// dos 9 idiomas oficiais do ecossistema Aresta (`idiomasOficiaisAresta`).
 ///
 /// Aplica a ordem de prioridade:
 /// 1. Preferência explícita salva pelo usuário no SQLite (`idioma_preferido`);
@@ -40,47 +46,125 @@ class ResolvedorIdioma {
   /// Idioma de fallback global quando o idioma do sistema não é suportado.
   static const Locale localeFallback = Locale('en');
 
-  /// Catálogo imutável dos 7 idiomas suportados pelo Fixalog.
-  static const List<OpcaoIdiomaSuportado> idiomasSuportados = [
-    OpcaoIdiomaSuportado(codigo: 'pt', nomeNativo: 'Português'),
-    OpcaoIdiomaSuportado(codigo: 'en', nomeNativo: 'English'),
-    OpcaoIdiomaSuportado(codigo: 'es', nomeNativo: 'Español'),
-    OpcaoIdiomaSuportado(codigo: 'fr', nomeNativo: 'Français'),
-    OpcaoIdiomaSuportado(codigo: 'de', nomeNativo: 'Deutsch'),
-    OpcaoIdiomaSuportado(codigo: 'ar', nomeNativo: 'العربية', ehRtl: true),
-    OpcaoIdiomaSuportado(codigo: 'ja', nomeNativo: '日本語'),
-  ];
+  static const Map<String, OpcaoIdiomaSuportado> _metadadosPorCodigo = {
+    'pt': OpcaoIdiomaSuportado(
+      codigo: 'pt',
+      nomeNativo: 'Português',
+      appLocale: AppLocale.ptBr,
+    ),
+    'en': OpcaoIdiomaSuportado(
+      codigo: 'en',
+      nomeNativo: 'English',
+      appLocale: AppLocale.en,
+    ),
+    'es': OpcaoIdiomaSuportado(
+      codigo: 'es',
+      nomeNativo: 'Español',
+      appLocale: AppLocale.es,
+    ),
+    'fr': OpcaoIdiomaSuportado(
+      codigo: 'fr',
+      nomeNativo: 'Français',
+      appLocale: AppLocale.fr,
+    ),
+    'de': OpcaoIdiomaSuportado(
+      codigo: 'de',
+      nomeNativo: 'Deutsch',
+      appLocale: AppLocale.de,
+    ),
+    'it': OpcaoIdiomaSuportado(
+      codigo: 'it',
+      nomeNativo: 'Italiano',
+      appLocale: AppLocale.it,
+    ),
+    'nl': OpcaoIdiomaSuportado(
+      codigo: 'nl',
+      nomeNativo: 'Nederlands',
+      appLocale: AppLocale.nl,
+    ),
+    'ja': OpcaoIdiomaSuportado(
+      codigo: 'ja',
+      nomeNativo: '日本語',
+      appLocale: AppLocale.ja,
+    ),
+    'ar': OpcaoIdiomaSuportado(
+      codigo: 'ar',
+      nomeNativo: 'العربية',
+      appLocale: AppLocale.ar,
+      ehRtl: true,
+    ),
+  };
+
+  /// Catálogo imutável dos 9 idiomas suportados, derivado estritamente de [idiomasOficiaisAresta].
+  static final List<OpcaoIdiomaSuportado> idiomasSuportados =
+      List<OpcaoIdiomaSuportado>.unmodifiable(
+        idiomasOficiaisAresta.map((codigo) => _metadadosPorCodigo[codigo]!),
+      );
+
+  static String _resolverPluralPt(
+    num n, {
+    String? zero,
+    String? one,
+    String? two,
+    String? few,
+    String? many,
+    String? other,
+  }) {
+    if (n == 0) return zero ?? other ?? '';
+    if (n == 1) return one ?? other ?? '';
+    return other ?? '';
+  }
+
+  static bool _pluralResolverRegistrado = false;
+
+  /// Garante o registro idempotente do [PluralResolver] de Português no `slang`,
+  /// evitando alertas de runtime em `AppLocale.ptBr` tanto na UI quanto em testes.
+  static void garantirPluralResolverRegistrado() {
+    if (_pluralResolverRegistrado) return;
+    LocaleSettings.setPluralResolverSync(
+      language: 'pt',
+      cardinalResolver: _resolverPluralPt,
+    );
+    _pluralResolverRegistrado = true;
+  }
+
+  /// Cache estático imutável com todas as 9 árvores [Translations] pré-construídas
+  /// para acesso síncrono O(1) sem alocações por frame e seguro fora de `BuildContext`.
+  static final Map<AppLocale, Translations> _cacheTraducoes =
+      Map<AppLocale, Translations>.unmodifiable(<AppLocale, Translations>{
+        for (final locale in AppLocale.values)
+          locale: locale == AppLocale.ptBr
+              ? locale.buildSync(cardinalResolver: _resolverPluralPt)
+              : locale.buildSync(),
+      });
 
   /// Lista de [Locale] suportados para configuração do `MaterialApp`.
   static List<Locale> get localesSuportados =>
       idiomasSuportados.map((i) => i.locale).toList(growable: false);
 
-  /// Verifica se um código de idioma ISO 639-1 pertence aos 7 idiomas suportados.
+  /// Verifica se um código de idioma ISO 639-1 pertence aos 9 idiomas suportados.
   static bool ehSuportado(String? codigo) {
     if (codigo == null) return false;
     final normalizado = codigo.trim().toLowerCase();
-    return idiomasSuportados.any((i) => i.codigo == normalizado);
+    return _metadadosPorCodigo.containsKey(normalizado);
   }
 
   /// Extrai o código primário de 2 letras suportado pelo Fixalog a partir de uma tag BCP-47
-  /// (ex.: `'pt-BR'` -> `'pt'`, `'es-AR'` -> `'es'`), retornando `null` se não suportado.
+  /// (ex.: `'pt-BR'` -> `'pt'`, `'it-IT'` -> `'it'`, `'nl_NL'` -> `'nl'`), retornando `null` se não suportado.
   static String? extrairCodigoPrimarioSuportado(String? codigo) {
     if (codigo == null) return null;
     final primario = codigo.trim().split(RegExp(r'[-_]')).first.toLowerCase();
     return ehSuportado(primario) ? primario : null;
   }
 
-  /// Retorna a [OpcaoIdiomaSuportado] correspondente ao [codigo], ou a opção em Inglês (`en`) como fallback.
+  /// Retorna a [OpcaoIdiomaSuportado] correspondente ao [codigo] (aceitando tags BCP 47),
+  /// ou a opção em Inglês (`en`) como fallback.
   static OpcaoIdiomaSuportado obterOpcaoPorCodigo(String? codigo) {
-    if (codigo != null) {
-      final normalizado = codigo.trim().toLowerCase();
-      for (final opcao in idiomasSuportados) {
-        if (opcao.codigo == normalizado) {
-          return opcao;
-        }
-      }
+    final primario = extrairCodigoPrimarioSuportado(codigo);
+    if (primario != null) {
+      return _metadadosPorCodigo[primario]!;
     }
-    return idiomasSuportados[1]; // 'en'
+    return _metadadosPorCodigo['en']!;
   }
 
   /// Resolve o [Locale] ativo considerando a preferência salva e o [localeSistema].
@@ -88,46 +172,54 @@ class ResolvedorIdioma {
     String? idiomaPreferidoSalvo,
     Locale? localeSistema,
   }) {
-    if (ehSuportado(idiomaPreferidoSalvo)) {
-      return Locale(idiomaPreferidoSalvo!.trim().toLowerCase());
+    final salvoPrimario = extrairCodigoPrimarioSuportado(idiomaPreferidoSalvo);
+    if (salvoPrimario != null) {
+      return Locale(salvoPrimario);
     }
-    if (localeSistema != null && ehSuportado(localeSistema.languageCode)) {
-      return Locale(localeSistema.languageCode.trim().toLowerCase());
+    final sistemaPrimario = extrairCodigoPrimarioSuportado(
+      localeSistema?.languageCode,
+    );
+    if (sistemaPrimario != null) {
+      return Locale(sistemaPrimario);
     }
     return localeFallback;
   }
 
-  /// Obtém a instância de [AppLocalizations] para o [locale] informado sem exigir `BuildContext`.
-  static AppLocalizations obterTraducoes(Locale? locale) {
-    final localeResolvido = resolver(
-      idiomaPreferidoSalvo: locale?.languageCode,
-    );
-    return lookupAppLocalizations(localeResolvido);
+  /// Retorna a tag BCP 47 canônica para metadados de laudos EPUB 3 / XHTML
+  /// (`'pt-BR'` para Português e o código primário para os demais idiomas, fallback `'en'`).
+  static String obterTagBcp47Laudo(String? codigo) {
+    final primario = extrairCodigoPrimarioSuportado(codigo) ?? 'en';
+    return primario == 'pt' ? 'pt-BR' : primario;
   }
 
-  /// Resolve o [Locale] efetivo para uma tela do aplicativo a partir do [context] e [ref].
-  ///
-  /// Quando o aplicativo está montado com `AppLocalizations.localizationsDelegates` (produção)
-  /// ou quando há preferência explícita salva/selecionada no [idiomaAtivoProvider], retorna o
-  /// [Locale] do [idiomaAtivoProvider]. Em árvores mínimas de testes de widget isolados sem
-  /// `localizationsDelegates` e sem preferência explícita, utiliza Português (`pt`) como padrão.
-  static Locale obterLocaleEfetivo(BuildContext context, WidgetRef ref) {
-    final localeAtivo = ref.watch(idiomaAtivoProvider);
-    final localeSistema = ref.watch(localeSistemaProvider);
-    final possuiDelegates =
-        Localizations.of<AppLocalizations>(context, AppLocalizations) != null;
-    final possuiPreferencia =
-        ref.read(idiomaAtivoProvider.notifier).possuiPreferenciaExplicita;
-    final ehLocalePadraoRunnerTeste =
-        localeSistema.languageCode == 'en' && localeSistema.countryCode == 'US';
-    if (possuiDelegates || possuiPreferencia || !ehLocalePadraoRunnerTeste) {
-      return localeAtivo;
+  /// Obtém a árvore tipada [Translations] do `slang` em cache estático O(1) para [locale].
+  static Translations obterTraducoes(Locale? locale) {
+    return obterTraducoesPorCodigo(locale?.languageCode);
+  }
+
+  /// Obtém a árvore tipada [Translations] do `slang` em cache estático O(1) a partir de [codigo]
+  /// (aceita códigos curtos ou tags BCP 47; cai para `'en'` quando nulo/não suportado).
+  static Translations obterTraducoesPorCodigo(String? codigo) {
+    final opcao = obterOpcaoPorCodigo(codigo);
+    return _cacheTraducoes[opcao.appLocale]!;
+  }
+
+  /// Sincroniza o estado global do `slang` ([LocaleSettings]) com o [locale] ativo.
+  static void sincronizarLocaleSlang(Locale locale) {
+    garantirPluralResolverRegistrado();
+    final appLocale = obterOpcaoPorCodigo(locale.languageCode).appLocale;
+    if (LocaleSettings.currentLocale != appLocale) {
+      LocaleSettings.setLocaleSync(appLocale);
     }
-    return const Locale('pt');
   }
 
-  /// Obtém a instância de [AppLocalizations] ativa para o [context] e [ref].
-  static AppLocalizations obterTraducoesContexto(
+  /// Retorna o [Locale] efetivo do aplicativo diretamente de [idiomaAtivoProvider].
+  static Locale obterLocaleEfetivo(BuildContext context, WidgetRef ref) {
+    return ref.watch(idiomaAtivoProvider);
+  }
+
+  /// Obtém a instância [Translations] ativa para o [context] e [ref].
+  static Translations obterTraducoesContexto(
     BuildContext context,
     WidgetRef ref,
   ) {
@@ -149,11 +241,12 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
 
   @override
   Locale build() {
+    ResolvedorIdioma.garantirPluralResolverRegistrado();
     final banco = ref.watch(bancoDadosLocalProvider);
     final localeSistema = ref.watch(localeSistemaProvider);
     final config = banco?.obterConfiguracaoSync(1);
     final salvo = config?.idiomaPreferido;
-    if (ehSuportadoCasoConfigurado(salvo)) {
+    if (ResolvedorIdioma.extrairCodigoPrimarioSuportado(salvo) != null) {
       _selecionadoManualmente = true;
     }
     return ResolvedorIdioma.resolver(
@@ -162,12 +255,9 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
     );
   }
 
-  static bool ehSuportadoCasoConfigurado(String? codigo) =>
-      ResolvedorIdioma.ehSuportado(codigo);
-
   /// Adota localmente um idioma remoto suportado vindo de `public.perfis` (incluindo
-  /// subtags BCP-47 como `'pt-BR'` ou `'es-AR'`) quando não há preferência explícita local,
-  /// sem reescrever `public.perfis.idioma_preferido`.
+  /// subtags BCP-47 como `'pt-BR'`, `'it-IT'` ou `'nl-NL'`) quando não há preferência
+  /// explícita local, sem reescrever `public.perfis.idioma_preferido`.
   void adotarIdiomaRemoto(String codigoIdioma) {
     final codigoPrimario = ResolvedorIdioma.extrairCodigoPrimarioSuportado(
       codigoIdioma,
@@ -175,7 +265,9 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
     if (_selecionadoManualmente || codigoPrimario == null) {
       return;
     }
-    state = Locale(codigoPrimario);
+    final novoLocale = Locale(codigoPrimario);
+    state = novoLocale;
+    ResolvedorIdioma.sincronizarLocaleSlang(novoLocale);
   }
 
   /// Altera imediatamente o idioma ativo na interface, persiste a preferência na tabela
@@ -186,6 +278,7 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
     );
     _selecionadoManualmente = true;
     state = novoLocale;
+    ResolvedorIdioma.sincronizarLocaleSlang(novoLocale);
 
     final banco = ref.read(bancoDadosLocalProvider);
     if (banco != null) {

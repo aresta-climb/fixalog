@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/pdf_generation/services/generation_recovery_service.dart';
 import 'package:fixalog/core/services/session_bundle_manager.dart';
@@ -39,7 +41,7 @@ class GenerationState {
 
   GenerationState({
     this.progress = 0.0,
-    this.status = 'Iniciando...',
+    this.status = '',
     this.isComplete = false,
     this.hasError = false,
     this.errorMessage,
@@ -95,6 +97,7 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
   final XmlDsigSigner _xmlSigner;
   final CryptoService _cryptoService;
   final SincronizadorNuvemService? _sincronizadorNuvem;
+  final Locale Function()? _provedorLocaleAtivo;
 
   GenerationNotifier(
     this._mediaService,
@@ -106,11 +109,35 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
     XmlDsigSigner? xmlSigner,
     CryptoService? cryptoService,
     this._sincronizadorNuvem,
+    this._provedorLocaleAtivo,
   ])  : _epubBuilder = epubBuilder ?? const EpubDocumentBuilder(),
         _epubPackager = epubPackager ?? EpubPackagerService(),
         _xmlSigner = xmlSigner ?? XmlDsigSigner(),
         _cryptoService = cryptoService ?? CryptoService(),
         super(GenerationState());
+
+  Future<Locale> _resolverLocaleEfetivoGeracao() async {
+    String? idiomaPreferidoBanco;
+    if (_banco != null) {
+      try {
+        final config = await _banco.obterConfiguracao();
+        idiomaPreferidoBanco = config?.idiomaPreferido;
+      } catch (_) {}
+    }
+    if (ResolvedorIdioma.extrairCodigoPrimarioSuportado(idiomaPreferidoBanco) !=
+        null) {
+      return ResolvedorIdioma.resolver(
+        idiomaPreferidoSalvo: idiomaPreferidoBanco,
+      );
+    }
+    final localeAtivo = _provedorLocaleAtivo?.call();
+    if (localeAtivo != null) {
+      return ResolvedorIdioma.resolver(localeSistema: localeAtivo);
+    }
+    return ResolvedorIdioma.resolver(
+      localeSistema: PlatformDispatcher.instance.locale,
+    );
+  }
 
   String? _localizarCaminhoEpubDeRegistro(SubmissionRecord record) {
     final candidato =
@@ -140,10 +167,18 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
     final cronometro = Stopwatch()..start();
     try {
       await _recoveryService.markAsProcessing(true);
+      final localeEfetivo = await _resolverLocaleEfetivoGeracao();
+      final codigoIdioma = ResolvedorIdioma.obterTagBcp47Laudo(
+        localeEfetivo.languageCode,
+      );
+      final tGeracao = ResolvedorIdioma.obterTraducoes(
+        localeEfetivo,
+      ).relatorios.geracao;
+
       final sid = sessionId ?? DateTime.now().millisecondsSinceEpoch.toString();
       state = GenerationState(
         progress: 0.1,
-        status: 'Lendo dados da sessão...',
+        status: tGeracao.statusLendoDados,
         sessionId: sid,
         title: title,
       );
@@ -155,7 +190,10 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
         registro = Registro()..idProtocolo = title;
       }
 
-      state = state.copyWith(progress: 0.2, status: 'Processando mídias...');
+      state = state.copyWith(
+        progress: 0.2,
+        status: tGeracao.statusProcessandoMidias,
+      );
 
       // 1. Coletar mídias referenciadas no Registro
       final Set<String> fotosUuids = {};
@@ -205,7 +243,10 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
           state = state.copyWith(
             progress:
                 0.2 + (processadas / (totalMidias > 0 ? totalMidias : 1) * 0.3),
-            status: 'Comprimindo fotos e vídeos ($processadas/$totalMidias)...',
+            status: tGeracao.statusComprimindoMidias(
+              processadas: processadas,
+              total: totalMidias,
+            ),
           );
         }),
       );
@@ -248,7 +289,10 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
         state = state.copyWith(
           progress:
               0.2 + (processadas / (totalMidias > 0 ? totalMidias : 1) * 0.3),
-          status: 'Transcodificando vídeos ($processadas/$totalMidias)...',
+          status: tGeracao.statusTranscodificandoVideos(
+            processadas: processadas,
+            total: totalMidias,
+          ),
         );
       }
 
@@ -293,7 +337,10 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
           state = state.copyWith(
             progress:
                 0.2 + (processadas / (totalMidias > 0 ? totalMidias : 1) * 0.3),
-            status: 'Processando documentos PDF ($processadas/$totalMidias)...',
+            status: tGeracao.statusProcessandoPdfs(
+              processadas: processadas,
+              total: totalMidias,
+            ),
           );
         }),
       );
@@ -375,23 +422,12 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
       }
 
       // 4. Construir Documento EPUB 3
-      state =
-          state.copyWith(progress: 0.6, status: 'Construindo relatório EPUB 3...');
-
-      String? idiomaPreferido;
-      if (_banco != null) {
-        try {
-          final config = await _banco.obterConfiguracao();
-          idiomaPreferido = config?.idiomaPreferido;
-        } catch (_) {}
-      }
-      final codigoIdioma = (idiomaPreferido != null && idiomaPreferido.trim().isNotEmpty)
-          ? idiomaPreferido.trim()
-          : 'pt-BR';
-
-      await ProtocolParser.garantirTraducoesCarregadas(
-        codigoIdioma.split(RegExp(r'[-_]')).first,
+      state = state.copyWith(
+        progress: 0.6,
+        status: tGeracao.statusConstruindoEpub,
       );
+
+      await ProtocolParser.garantirTraducoesCarregadas(codigoIdioma);
 
       final estiloCss = _epubBuilder.gerarCss(codigoIdioma: codigoIdioma);
       final qrPrincipalSvg = EpubDocumentBuilder.gerarQrCodeSvg(urlCanonica);
@@ -407,14 +443,14 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
         qrCodesVideos: qrCodesVideos,
         qrCodeCanonica: qrPrincipalDataUri,
         titulosMateriais: titulosMateriais,
-        codigoIdioma: idiomaPreferido != null && idiomaPreferido.trim().isNotEmpty
-            ? idiomaPreferido.trim()
-            : null,
+        codigoIdioma: codigoIdioma,
       );
 
       // 5. Assinatura Digital XML-DSig
       state = state.copyWith(
-          progress: 0.7, status: 'Assinando digitalmente com XML-DSig...');
+        progress: 0.7,
+        status: tGeracao.statusAssinandoXml,
+      );
       await _cryptoService.generateAndStoreKeysIfNeeded();
       final privateKeyPem = await _cryptoService.getPrivateKeyPem();
       final publicKeyPem = await _cryptoService.getPublicKeyPem();
@@ -474,7 +510,9 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
 
       // 6. Empacotamento do Container EPUB 3
       state = state.copyWith(
-          progress: 0.8, status: 'Empacotando container EPUB 3...');
+        progress: 0.8,
+        status: tGeracao.statusEmpacotandoEpub,
+      );
 
       final epubBytes = _epubPackager.empacotarEpub(
         idSessao: sid,
@@ -566,7 +604,7 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
 
       state = state.copyWith(
         progress: 1.0,
-        status: 'Relatório gerado e assinado com sucesso!',
+        status: tGeracao.statusSucesso,
         isComplete: true,
         outputPath: epubFile.path,
         epubPath: epubFile.path,
@@ -634,5 +672,6 @@ final generationProvider =
     ref.read(xmlDsigSignerProvider),
     ref.read(cryptoServiceProvider),
     sincronizador,
+    () => ref.read(idiomaAtivoProvider),
   );
 });

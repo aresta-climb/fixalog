@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:async';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
 import 'package:fixalog/features/identity/views/tela_conta_exclusao_agendada.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../../core/services/autenticacao_nuvem_service_fake.dart';
@@ -28,7 +28,7 @@ void main() {
       ],
       child: MaterialApp(
         locale: locale,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: ResolvedorIdioma.localesSuportados,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
@@ -209,6 +209,8 @@ void main() {
     for (final locale in const <Locale>[
       Locale('pt'),
       Locale('de'),
+      Locale('it'),
+      Locale('nl'),
       Locale('ar'),
     ]) {
       testWidgets(

@@ -1,0 +1,37 @@
+protocolo:
+  nome: "Registro Rapido"
+  descricao: "Registrazione libera e rapida di segnalazioni, media, coordinate e materiali senza struttura predefinita."
+blocos:
+  identification_block:
+    titulo: "Blocco 1 — Identificazione e Posizione"
+    subtitulo: "Titolo della registrazione, data e posizione opzionale"
+  evidence_block:
+    titulo: "Blocco 2 — Evidenze e Materiali"
+    subtitulo: "Aggiungi media con descrizioni e collega materiali dal catalogo se desiderato"
+conteudos:
+  route_name:
+    label: "Titolo / Identificazione della Registrazione"
+    sublabel: "Nome della via, luogo o oggetto per identificare questa registrazione nella Cronologia"
+  route_date:
+    label: "Data della Registrazione"
+    sublabel: "Compilata automaticamente con la data odierna (modificabile)"
+  route_gps:
+    label: "Coordinate GPS (opzionale)"
+    sublabel: "Acquisisci la posizione attuale se desiderato."
+  general_notes:
+    label: "Osservazioni Generali (opzionale)"
+  ev_media:
+    label: "Media di Evidenza"
+    sublabel: "Allega foto, video o PDF"
+  ev_description:
+    label: "Descrizione (opzionale)"
+  evidence_list:
+    label: "Evidenze (Foto, Video o PDF)"
+    sublabel: "Aggiungi tutti i media e le annotazioni che desideri (opzionale)."
+  ref_mat_express:
+    label: "Materiali Correlati (opzionale)"
+    sublabel: "Seleziona materiali dal catalogo locale se questa registrazione riguarda dell'attrezzatura"
+tipos_acao:
+  evidence_item:
+    label: "Evidenza / Annotazione"
+    sublabel: "Foto, video o PDF con descrizione"

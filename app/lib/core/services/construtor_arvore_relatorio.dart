@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
-import 'dart:ui';
 import '../l10n/resolvedor_idioma.dart';
 import '../models/proto/protos/registro.pb.dart';
 import '../models/proto/protos/wizard.pb.dart';
@@ -542,8 +541,10 @@ class ConstrutorArvoreRelatorio {
     String valorBruto = '';
     if (resposta.hasBooleano()) {
       if (codigoIdioma != null) {
-        final l10n = ResolvedorIdioma.obterTraducoes(Locale(codigoIdioma));
-        valorBruto = resposta.booleano ? l10n.comumSim : l10n.comumNao;
+        final tComum = ResolvedorIdioma.obterTraducoesPorCodigo(
+          codigoIdioma,
+        ).comum;
+        valorBruto = resposta.booleano ? tComum.sim : tComum.nao;
       } else {
         valorBruto = resposta.booleano ? 'Sim' : 'Não';
       }

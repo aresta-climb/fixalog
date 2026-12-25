@@ -1,0 +1,164 @@
+protocolo:
+  nome: "Onderhoud van Vaste Zekeringen"
+  descricao: "Protocol voor het onderhouden en plaatsen van vaste zekeringen (keilbouten, haakplaatjes, ringen, ankers, schoonmaak en losse blokken)"
+blocos:
+  route:
+    titulo: "Blok 1 — Route-identificatie"
+    subtitulo: "Datum, locatie en gegevens van de onderhouden route"
+  actions:
+    titulo: "Blok 2 — Onderhoudsacties"
+    subtitulo: "Registreer elke actie die op deze route is uitgevoerd. Minimaal 1."
+  assessment:
+    titulo: "Blok 3 — Beoordeling en Afsluiting"
+    subtitulo: "Eindbeoordeling van de route en opmerkingen"
+conteudos:
+  route_notice:
+    titulo: "Route-identificatie"
+    corpo: "Vul de locatiegegevens en de datum van het onderhoud in. GPS-coördinaten zijn verplicht."
+  route_date:
+    label: "Onderhoudsdatum"
+    sublabel: "Automatisch ingevuld met de huidige datum (aanpasbaar)"
+  route_gps:
+    label: "GPS-locatie"
+  route_name:
+    label: "Routenaam"
+  route_sector:
+    label: "Sector / Massief"
+  route_peak:
+    label: "Top / Gebied"
+  route_has_permission:
+    label: "Heb je toestemming van de eerste beklimmer / behaker?"
+  route_permission_media:
+    label: "Media van de toestemming (indien aanwezig)"
+  ai_instruction:
+    titulo: "Visuele en Mechanische Beoordeling"
+    corpo: "Registreer de huidige staat vóór elke ingreep. Beoordeel vervolgens visueel (corrosie, scheurtjes) en mechanisch (aandraaien). Classificeer het resultaat."
+  ai_media_before:
+    label: "Media vóór de ingreep"
+  ai_ap_notes:
+    label: "Opmerkingen"
+  ai_rt_torque:
+    label: "Toegepast aanhaalmoment (Nm)"
+  ai_rt_notes:
+    label: "Opmerkingen"
+  ai_rep_notice:
+    titulo: "Vervangingsstrategie"
+    corpo: "Als het boorgat kan worden hergebruikt, gebruik dan een chemisch anker. Boor anders een nieuw gat op een andere plek."
+  ref_mat_reuse_hole:
+    label: "Gebruikte materialen"
+    sublabel: "Selecteer de materialen uit de catalogus die in dit anker zijn geplaatst of registreer een nieuw materiaal"
+  ai_rep_rh_media:
+    label: "Media na plaatsing"
+  ref_mat_new_location:
+    label: "Gebruikte materialen"
+    sublabel: "Selecteer de materialen uit de catalogus die in dit anker zijn geplaatst of registreer een nieuw materiaal"
+  ai_rep_nl_notes:
+    label: "Motivering voor de nieuwe locatie"
+  ai_rep_nl_media:
+    label: "Media na plaatsing"
+  ai_rep_branch:
+    label: "Hoe wordt de vervanging uitgevoerd?"
+  ai_result:
+    label: "Resultaat van de beoordeling"
+  na_instruction:
+    titulo: "Nieuw ankerpunt"
+    corpo: "Selecteer de geplaatste materialen uit je lokale catalogus en voeg media na plaatsing toe."
+  ref_mat_new_anchor:
+    label: "Gebruikte materialen"
+    sublabel: "Selecteer de materialen uit de catalogus die op dit punt zijn geplaatst of registreer een nieuw materiaal"
+  na_media:
+    label: "Media na plaatsing"
+  lr_notice:
+    titulo: "WAARSCHUWING — Gevarenzone"
+    corpo: "Het verwijderen van losse blokken mag alleen worden uitgevoerd met een gesloten route en zonder personen eronder."
+  lr_size:
+    label: "Geschatte grootte van het blok"
+    opcoes:
+      small:
+        label: "Klein (vuistgrootte)"
+      medium:
+        label: "Middelgroot (watermeloengrootte)"
+      large:
+        label: "Groot (groter dan een watermeloen)"
+  lr_media_before:
+    label: "Media vóór verwijdering"
+  lr_media_after:
+    label: "Media na verwijdering"
+  vc_media_before:
+    label: "Media vóór schoonmaak"
+  vc_notes:
+    label: "Beschrijving van de schoonmaak"
+  vc_media_after:
+    label: "Media na schoonmaak"
+  oth_description:
+    label: "Beschrijving van de uitgevoerde actie"
+  ref_mat_other:
+    label: "Gebruikte materialen (optioneel)"
+    sublabel: "Als bij deze actie materialen uit de catalogus zijn gebruikt, selecteer ze hieronder"
+  oth_media:
+    label: "Media (optioneel)"
+  action_list_c:
+    label: "Uitgevoerde acties"
+    sublabel: "Voeg elke onderhoudsactie toe. Minimaal 1."
+  assessment_condition:
+    label: "Eindconditie van de route voor beklimming"
+    opcoes:
+      open:
+        label: "Vrijgegeven voor klimmen"
+        sublabel: "Route in goede staat"
+      open_with_restrictions:
+        label: "Vrijgegeven met beperkingen"
+        sublabel: "Controleer de melding vóór gebruik"
+      closed:
+        label: "Gesloten"
+        sublabel: "Niet klimmen tot nieuw onderhoud"
+  assessment_comments:
+    label: "Aanvullende opmerkingen (optioneel)"
+ramos:
+  approved:
+    label: "Goedgekeurd — Geen ingreep"
+    sublabel: "Anker in goede staat"
+  retightened:
+    label: "Opnieuw aangedraaid"
+    sublabel: "Anker aangedraaid met momentsleutel"
+  replace:
+    label: "Vervanging vereist"
+    sublabel: "Anker met structurele schade"
+  reuse_hole:
+    label: "Bestaand boorgat hergebruiken"
+    sublabel: "Met chemisch anker"
+  new_location:
+    label: "Nieuwe boorlocatie"
+    sublabel: "Boren op een andere positie"
+tipos_acao:
+  anchor_inspection:
+    label: "Ankerinspectie"
+    sublabel: "Beoordeling van de staat van een bestaand anker"
+  new_anchor_point:
+    label: "Nieuw Ankerpunt"
+    sublabel: "Plaatsing van een nieuw anker"
+  loose_rock_removal:
+    label: "Verwijdering van Los Blok"
+    sublabel: "Verwijdering van instabiele steen"
+  vegetation_cleaning:
+    label: "Verwijdering van Begroeiing"
+    sublabel: "Verwijdering van planten op de route"
+  other:
+    label: "Andere Actie"
+    sublabel: "Actie niet hierboven vermeld"
+opcoes:
+  small:
+    label: "Klein (vuistgrootte)"
+  medium:
+    label: "Middelgroot (watermeloengrootte)"
+  large:
+    label: "Groot (groter dan een watermeloen)"
+  open:
+    label: "Vrijgegeven voor klimmen"
+    sublabel: "Route in goede staat"
+  open_with_restrictions:
+    label: "Vrijgegeven met beperkingen"
+    sublabel: "Controleer de melding vóór gebruik"
+  closed:
+    label: "Gesloten"
+    sublabel: "Niet klimmen tot nieuw onderhoud"

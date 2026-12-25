@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:fixalog/main.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 
@@ -35,6 +36,7 @@ void main() {
       ProviderScope(
         overrides: [
           bancoDadosLocalProvider.overrideWithValue(banco),
+          localeSistemaProvider.overrideWithValue(const Locale('pt', 'BR')),
         ],
         child: const FixalogApp(),
       ),

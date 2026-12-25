@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import 'package:fixnum/fixnum.dart';
+import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/services/session_bundle_manager.dart';
 import '../../../core/services/protocol_parser.dart';
 import '../../../core/services/migrador_protocolo_registro.dart';
@@ -283,10 +284,11 @@ class WizardStateController extends Notifier<WizardState> {
       answers: initialAnswers,
       possuiAlteracoesPendentes: true,
     );
+    final codigoIdioma = ref.read(idiomaAtivoProvider).languageCode;
     unawaited(
       ServicoTelemetria.instancia.registrarInicioProtocolo(
         protocol.id,
-        idioma: 'pt',
+        idioma: codigoIdioma,
         modo: 'novo',
       ),
     );
@@ -319,10 +321,14 @@ class WizardStateController extends Notifier<WizardState> {
       yamlAtual: yamlAlvo,
     );
 
-    await ProtocolParser.garantirTraducoesCarregadas('pt');
+    final codigoIdioma = ref.read(idiomaAtivoProvider).languageCode;
+    await ProtocolParser.garantirTraducoesCarregadas(codigoIdioma);
 
     final yamlStr = registro.yamlConteudo;
-    final protocol = ProtocolParser.fromYaml(yamlStr);
+    final protocol = ProtocolParser.fromYaml(
+      yamlStr,
+      codigoIdioma: codigoIdioma,
+    );
 
     final queue = protocol.blocos
         .expand((b) => b.steps)
@@ -404,37 +410,41 @@ class WizardStateController extends Notifier<WizardState> {
     unawaited(
       ServicoTelemetria.instancia.registrarInicioProtocolo(
         protocol.id,
-        idioma: 'pt',
+        idioma: codigoIdioma,
         modo: 'edicao',
       ),
     );
   }
 
   static final RegExp _regexSufixoCopia = RegExp(
-    r'\s*\(Cópia(?:\s+\d+)?\)$',
+    r'\s*\((?:'
+    '${ResolvedorIdioma.idiomasSuportados.map((i) => RegExp.escape(ResolvedorIdioma.obterTraducoesPorCodigo(i.codigo).wizard.sufixoCopia)).toSet().join('|')}'
+    r')(?:\s+\d+)?\)$',
     caseSensitive: false,
   );
 
   static String _calcularProximoTituloCopia(
     String tituloOriginal,
-    Iterable<String> titulosExistentes,
-  ) {
+    Iterable<String> titulosExistentes, {
+    required String sufixoCopia,
+    required String nomePadrao,
+  }) {
     final base = tituloOriginal.trim().replaceFirst(_regexSufixoCopia, '').trim();
-    final nomeBase = base.isNotEmpty ? base : 'Relatório';
+    final nomeBase = base.isNotEmpty ? base : nomePadrao;
     final existentesNormalizados = titulosExistentes
         .map((t) => t.trim())
         .where((t) => t.isNotEmpty)
         .toSet()
       ..add(tituloOriginal.trim());
 
-    final candidato1 = '$nomeBase (Cópia)';
+    final candidato1 = '$nomeBase ($sufixoCopia)';
     if (!existentesNormalizados.contains(candidato1)) {
       return candidato1;
     }
 
     var indice = 2;
     while (true) {
-      final candidatoN = '$nomeBase (Cópia $indice)';
+      final candidatoN = '$nomeBase ($sufixoCopia $indice)';
       if (!existentesNormalizados.contains(candidatoN)) {
         return candidatoN;
       }
@@ -501,6 +511,12 @@ class WizardStateController extends Notifier<WizardState> {
       banco = null;
     }
 
+    final traducoes = ResolvedorIdioma.obterTraducoes(
+      ref.read(idiomaAtivoProvider),
+    );
+    final nomePadrao = traducoes.relatorios.tituloPadrao;
+    final sufixoCopia = traducoes.wizard.sufixoCopia;
+
     final registrosExistentes = banco?.listarSubmissoesSync() ?? const <SubmissionRecord>[];
     if (tituloBaseOriginal.isEmpty) {
       final regOrigem = banco?.obterSubmissaoPorIdSessaoSync(idSessaoOrigem);
@@ -509,7 +525,7 @@ class WizardStateController extends Notifier<WizardState> {
       } else if (protocol != null && protocol.nome.trim().isNotEmpty) {
         tituloBaseOriginal = protocol.nome.trim();
       } else {
-        tituloBaseOriginal = 'Relatório';
+        tituloBaseOriginal = nomePadrao;
       }
     }
 
@@ -520,6 +536,8 @@ class WizardStateController extends Notifier<WizardState> {
     final novoTitulo = _calcularProximoTituloCopia(
       tituloBaseOriginal,
       titulosExistentes,
+      sufixoCopia: sufixoCopia,
+      nomePadrao: nomePadrao,
     );
 
     if (chaveTituloEncontrada != null) {

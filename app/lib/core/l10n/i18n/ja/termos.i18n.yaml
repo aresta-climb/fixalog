@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+tituloTela: "利用規約および技術監査条件"
+erroCarregar: "ローカルの利用規約を読み込めませんでした。もう一度お試しください。"
+botaoTentarNovamente: "再試行"
+botaoLerPolitica: "プライバシーポリシーを読む"
+checkboxDeclaro: "利用規約およびプライバシーポリシーを読み、同意します。"
+botaoAceitar: "規約に同意して続行"
+politicaPrivacidadeTitulo: "プライバシーポリシー - Fixalog"

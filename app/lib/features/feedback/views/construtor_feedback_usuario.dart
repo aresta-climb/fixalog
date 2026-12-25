@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 
 /// Construtor customizado para o painel inferior do `BetterFeedback`,
-/// adaptado ao tema escuro do Fixalog e traduzido nos 7 idiomas suportados.
+/// adaptado ao tema escuro do Fixalog e traduzido nos 9 idiomas suportados.
 Widget construtorFeedbackUsuario(
   BuildContext context,
   OnSubmit onSubmit,
@@ -55,8 +55,10 @@ class _FormularioFeedbackFixalogState
 
   @override
   Widget build(BuildContext context) {
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
+    final tFeedback = ResolvedorIdioma.obterTraducoesContexto(
+      context,
+      ref,
+    ).configuracoes.feedback;
 
     const corDestaque = Color(0xFFFF6B00);
     const corFundoCampo = Color(0xFF1A1C1E);
@@ -75,7 +77,7 @@ class _FormularioFeedbackFixalogState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                l10n.feedbackTituloSheet,
+                tFeedback.tituloSheet,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -88,12 +90,12 @@ class _FormularioFeedbackFixalogState
                 segments: [
                   ButtonSegment<String>(
                     value: 'protocolo',
-                    label: Text(l10n.feedbackCategoriaProtocolo),
+                    label: Text(tFeedback.categoriaProtocolo),
                     icon: const Icon(Icons.assignment_outlined, size: 16),
                   ),
                   ButtonSegment<String>(
                     value: 'aplicativo',
-                    label: Text(l10n.feedbackCategoriaAplicativo),
+                    label: Text(tFeedback.categoriaAplicativo),
                     icon: const Icon(Icons.phone_android_rounded, size: 16),
                   ),
                 ],
@@ -131,7 +133,7 @@ class _FormularioFeedbackFixalogState
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 cursorColor: corDestaque,
                 decoration: InputDecoration(
-                  hintText: l10n.feedbackHintDescricao,
+                  hintText: tFeedback.hintDescricao,
                   hintStyle: TextStyle(
                     color: Colors.white.withValues(alpha: 0.5),
                     fontSize: 13,
@@ -165,7 +167,7 @@ class _FormularioFeedbackFixalogState
               ),
               const SizedBox(height: 6),
               Text(
-                l10n.feedbackAvisoOffline,
+                tFeedback.avisoOffline,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.6),
@@ -204,7 +206,7 @@ class _FormularioFeedbackFixalogState
                           }
                         : null,
                     child: Text(
-                      l10n.feedbackBotaoEnviar,
+                      tFeedback.botaoEnviar,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,

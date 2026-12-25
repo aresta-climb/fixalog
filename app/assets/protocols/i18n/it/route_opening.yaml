@@ -1,0 +1,141 @@
+protocolo:
+  nome: "Apertura di Via"
+  descricao: "Rapporto tecnico peritale di prima salita o apertura di nuove vie di arrampicata e delle protezioni fisse installate."
+blocos:
+  route:
+    titulo: "Blocco 1 — Identificazione della Nuova Via"
+    subtitulo: "Dati tecnici di posizione, apritori e linea della nuova via"
+  actions:
+    titulo: "Blocco 2 — Protezioni e Azioni di Apertura"
+    subtitulo: "Registra ogni protezione fissa, sosta o pulizia eseguita durante l'apertura. Minimo 1."
+  assessment:
+    titulo: "Blocco 3 — Valutazione e Chiusura"
+    subtitulo: "Condizione della via e materiale necessario per la ripetizione"
+conteudos:
+  route_notice:
+    titulo: "Identificazione della Prima Salita"
+    corpo: "Compila i dati della nuova via, le coordinate GPS della base e allega l'immagine della linea o dello schizzo del settore."
+  route_date:
+    label: "Data di Apertura / Prima Salita"
+    sublabel: "Compilata automaticamente con la data odierna (modificabile)"
+  route_gps:
+    label: "Posizione GPS della Base"
+    sublabel: "Acquisisci le coordinate geografiche esatte della base della via"
+  route_name:
+    label: "Nome della Via"
+    sublabel: "Nome attribuito alla via dall'apritore/dagli apritori"
+  route_first_ascensionists:
+    label: "Apritore/i"
+    sublabel: "Nomi degli apritori partecipanti"
+  route_grade:
+    label: "Grado Stimato"
+    sublabel: "Es.: 6b+, 7a, V+"
+  route_length:
+    label: "Lunghezza / Tiri"
+    sublabel: "Es.: 25m (monotiro) o 150m / 4 tiri"
+  route_sector:
+    label: "Settore / Falesia"
+  route_peak:
+    label: "Vetta / Area"
+  route_line_media:
+    label: "Media del Settore / Linea della Via"
+    sublabel: "Allega foto, video o PDF che mostri la linea della via o il tracciato"
+  ia_position:
+    label: "Posizione / Identificazione della Protezione"
+    sublabel: "Es.: 1ª protezione, Tiro 2 - 4ª piastrina"
+  ref_mat_protection:
+    label: "Materiali utilizzati"
+    sublabel: "Seleziona i materiali dal catalogo installati in questo punto o registrane uno nuovo"
+  ia_media:
+    label: "Media dopo l'installazione"
+  ia_notes:
+    label: "Osservazioni (opzionale)"
+  ba_position:
+    label: "Identificazione della Sosta"
+    sublabel: "Es.: Sosta S1, Sosta Finale"
+  ref_mat_belay:
+    label: "Materiali utilizzati nella sosta"
+    sublabel: "Seleziona i materiali dal catalogo installati in questa sosta o registrane uno nuovo"
+  ba_media:
+    label: "Media dopo l'installazione"
+  ba_notes:
+    label: "Osservazioni (opzionale)"
+  lr_notice:
+    titulo: "ATTENZIONE — Zona di Pericolo"
+    corpo: "La rimozione dei massi deve essere eseguita con la base isolata e senza persone sottostanti."
+  lr_size:
+    label: "Dimensione approssimativa del masso"
+    opcoes:
+      small:
+        label: "Piccolo (dimensione di un pugno)"
+      medium:
+        label: "Medio (dimensione di un'anguria)"
+      large:
+        label: "Grande (più grande di un'anguria)"
+  lr_media_before:
+    label: "Media prima della rimozione"
+  lr_media_after:
+    label: "Media dopo la rimozione"
+  vc_media_before:
+    label: "Media prima della pulizia"
+  vc_notes:
+    label: "Descrizione della pulizia"
+  vc_media_after:
+    label: "Media dopo la pulizia"
+  oth_description:
+    label: "Descrizione dell'azione eseguita"
+  ref_mat_other:
+    label: "Materiali utilizzati (opzionale)"
+    sublabel: "Se questa azione ha utilizzato materiali dal catalogo, selezionali qui sotto"
+  oth_media:
+    label: "Media (opzionale)"
+  action_list_c:
+    label: "Protezioni e Azioni Eseguite"
+    sublabel: "Aggiungi ogni protezione fissa installata, sosta o intervento sulla roccia. Minimo 1."
+  assessment_condition:
+    label: "Condizione attuale della via"
+    opcoes:
+      open:
+        label: "Aperta all'arrampicata"
+        sublabel: "Apertura completata e pronta per le ripetizioni"
+      project_in_progress:
+        label: "In apertura / Progetto aperto"
+        sublabel: "Via non ancora completata"
+      open_with_restrictions:
+        label: "Aperta con restrizioni"
+        sublabel: "Verificare le raccomandazioni prima di ripetere"
+  assessment_comments:
+    label: "Materiale consigliato per la ripetizione e commenti (opzionale)"
+    sublabel: "Es.: 12 rinvii, serie di friend dal #0.5 al #2, corda da 60m"
+tipos_acao:
+  installed_protection:
+    label: "Protezione Fissa Installata"
+    sublabel: "Installazione di piastrina, tassello ad espansione, fittone o ancoraggio chimico"
+  belay_rappel_station:
+    label: "Sosta / Calata Installata"
+    sublabel: "Installazione di sosta doppia/tripla o stazione di calata"
+  loose_rock_removal:
+    label: "Rimozione di Masso Instabile"
+    sublabel: "Rimozione di pietra o lama instabile durante l'apertura"
+  vegetation_cleaning:
+    label: "Pulizia della Vegetazione"
+    sublabel: "Pulizia di prese o fessure lungo la linea di apertura"
+  other:
+    label: "Altra Azione"
+    sublabel: "Azione o registrazione aggiuntiva dell'apertura"
+opcoes:
+  small:
+    label: "Piccolo (dimensione di un pugno)"
+  medium:
+    label: "Medio (dimensione di un'anguria)"
+  large:
+    label: "Grande (più grande di un'anguria)"
+  open:
+    label: "Aperta all'arrampicata"
+    sublabel: "Apertura completata e pronta per le ripetizioni"
+  project_in_progress:
+    label: "In apertura / Progetto aperto"
+    sublabel: "Via non ancora completata"
+  open_with_restrictions:
+    label: "Aperta con restrizioni"
+    sublabel: "Verificare le raccomandazioni prima di ripetere"

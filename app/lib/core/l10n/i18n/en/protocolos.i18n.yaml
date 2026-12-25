@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "INDEPENDENT MAINTAINER"
+saudacaoComNome: "Have a good day out, {nome}."
+saudacaoSemNome: "Have a good day out."
+secaoNovoRegistro: "NEW MAINTENANCE LOG"
+botaoIniciar: "START"
+tagPreventivo: "PREVENTIVE PROTOCOL"
+tagTecnico: "TECHNICAL PROTOCOL"
+tagRegistroLivre: "FREE-FORM LOG"
+tagCatalogoInsumos: "MATERIALS CATALOG"
+cardInspecaoTitulo: "Visual Inspection of\nFixed Hardware"
+cardManutencaoTitulo: "Fixed Hardware\nMaintenance"
+cardAberturaTitulo: "Route Opening"
+cardExpressoTitulo: "Express Log\n(Photos + Location)"
+cardMaterialTitulo: "Material\nRegistration"

@@ -1,0 +1,37 @@
+protocolo:
+  nome: "Snelle Registratie"
+  descricao: "Vrije en snelle registratie van meldingen, media, coördinaten en materialen zonder vooraf vastgestelde structuur."
+blocos:
+  identification_block:
+    titulo: "Blok 1 — Identificatie en Locatie"
+    subtitulo: "Titel van de registratie, datum en optionele locatie"
+  evidence_block:
+    titulo: "Blok 2 — Bewijsmateriaal en Materialen"
+    subtitulo: "Voeg media met beschrijvingen toe en koppel desgewenst materialen uit de catalogus"
+conteudos:
+  route_name:
+    label: "Titel / Identificatie van de Registratie"
+    sublabel: "Routenaam, locatie of onderwerp om deze registratie in de Geschiedenis te herkennen"
+  route_date:
+    label: "Registratiedatum"
+    sublabel: "Automatisch ingevuld met de huidige datum (aanpasbaar)"
+  route_gps:
+    label: "GPS-coördinaten (optioneel)"
+    sublabel: "Leg desgewenst de huidige locatie vast."
+  general_notes:
+    label: "Algemene Opmerkingen (optioneel)"
+  ev_media:
+    label: "Bewijsmedia"
+    sublabel: "Voeg foto's, video's of pdf's toe"
+  ev_description:
+    label: "Beschrijving (optioneel)"
+  evidence_list:
+    label: "Bewijsmateriaal (Foto's, Video's of Pdf's)"
+    sublabel: "Voeg zoveel mediabestanden en aantekeningen toe als gewenst (optioneel)."
+  ref_mat_express:
+    label: "Gerelateerde Materialen (optioneel)"
+    sublabel: "Selecteer materialen uit de lokale catalogus als deze registratie materiaal betreft"
+tipos_acao:
+  evidence_item:
+    label: "Bewijs / Aantekening"
+    sublabel: "Foto's, video's of pdf's met beschrijving"

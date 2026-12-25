@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
+import '../l10n/resolvedor_idioma.dart';
 
 /// Serviço responsável pelo empacotamento de relatórios no formato padronizado EPUB 3 (OCF/W3C).
 ///
@@ -150,12 +151,17 @@ class EpubPackagerService {
     bool incluirFontesNotoSans = false,
   }) {
     final arquivoZip = Archive();
-    final codigoNorm = codigoIdioma.split(RegExp(r'[-_]')).first.toLowerCase();
+    final langAttr = ResolvedorIdioma.obterTagBcp47Laudo(codigoIdioma);
+    final codigoNorm =
+        ResolvedorIdioma.extrairCodigoPrimarioSuportado(codigoIdioma) ?? 'en';
     final atributoDir = codigoNorm == 'ar' ? ' dir="rtl"' : '';
+    final tLaudo = ResolvedorIdioma.obterTraducoesPorCodigo(codigoNorm)
+        .relatorios
+        .laudo;
     final fontesEfetivas = arquivosFonte.isNotEmpty
         ? arquivosFonte
         : (incluirFontesNotoSans
-            ? obterFontesNotoSansParaIdioma(codigoIdioma)
+            ? obterFontesNotoSansParaIdioma(codigoNorm)
             : const <String, Uint8List>{});
 
     // 1. Arquivo 'mimetype' - DEVE ser o primeiro arquivo e armazenado sem compressão (CompressionType.none)
@@ -185,23 +191,25 @@ class EpubPackagerService {
     for (final uuidMat in materiaisAninhados.keys) {
       final nomeMat = titulosMateriais[uuidMat]?.trim() ?? '';
       final rotuloNav = nomeMat.isNotEmpty ? nomeMat : uuidMat;
+      final textoMaterial = _escaparXml(tLaudo.navItemMaterial(nome: rotuloNav));
+      final uuidSeguro = _escaparXml(uuidMat);
       itensNavMateriais.writeln(
-        '      <li><a href="materiais/$uuidMat/OEBPS/relatorio.xhtml">Material: $rotuloNav</a></li>',
+        '      <li><a href="materiais/$uuidSeguro/OEBPS/relatorio.xhtml">$textoMaterial</a></li>',
       );
     }
 
     final navXhtml = '''<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="$codigoIdioma"$atributoDir>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${_escaparXml(langAttr)}"$atributoDir>
 <head>
   <meta charset="utf-8"/>
-  <title>Sumário</title>
+  <title>${_escaparXml(tLaudo.navSumarioTitulo)}</title>
 </head>
 <body>
   <nav epub:type="toc" id="toc">
-    <h1>Sumário de Navegação</h1>
+    <h1>${_escaparXml(tLaudo.navSumarioCabecalho)}</h1>
     <ol>
-      <li><a href="relatorio.xhtml">Relatório de Vistoria</a></li>
+      <li><a href="relatorio.xhtml">${_escaparXml(tLaudo.navRelatorioVistoria)}</a></li>
 ${itensNavMateriais.toString().trimRight()}
     </ol>
   </nav>
@@ -293,9 +301,9 @@ ${itensNavMateriais.toString().trimRight()}
     bufferOpf.writeln('<?xml version="1.0" encoding="UTF-8"?>');
     bufferOpf.writeln('<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">');
     bufferOpf.writeln('  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">');
-    bufferOpf.writeln('    <dc:identifier id="pub-id">$idSessao</dc:identifier>');
-    bufferOpf.writeln('    <dc:title>$idProtocolo</dc:title>');
-    bufferOpf.writeln('    <dc:language>$codigoIdioma</dc:language>');
+    bufferOpf.writeln('    <dc:identifier id="pub-id">${_escaparXml(idSessao)}</dc:identifier>');
+    bufferOpf.writeln('    <dc:title>${_escaparXml(idProtocolo)}</dc:title>');
+    bufferOpf.writeln('    <dc:language>${_escaparXml(langAttr)}</dc:language>');
     bufferOpf.writeln('    <meta property="dcterms:modified">$dataModificacao</meta>');
     bufferOpf.writeln('  </metadata>');
     bufferOpf.writeln('  <manifest>');
@@ -358,5 +366,16 @@ ${itensNavMateriais.toString().trimRight()}
     final encoder = ZipEncoder();
     final bytesFinal = encoder.encode(arquivoZip);
     return Uint8List.fromList(bytesFinal);
+  }
+
+  /// Escapa caracteres especiais XML para manter `OEBPS/nav.xhtml` e `OEBPS/content.opf`
+  /// estritamente bem-formados segundo a especificação EPUB 3.
+  String _escaparXml(String texto) {
+    return texto
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&apos;');
   }
 }

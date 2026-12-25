@@ -1,13 +1,17 @@
-import sys
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
 import base64
 import hashlib
 import re
+import sys
 
 try:
-    from ecdsa import VerifyingKey, BadSignatureError
-    from ecdsa.util import sigdecode_der
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
 except ImportError:
-    print("Por favor, instale a biblioteca ecdsa: pip install ecdsa")
+    print("Por favor, instale a biblioteca cryptography: pip install -r requirements.txt")
     sys.exit(1)
 
 def verify_pdf(pdf_path):
@@ -60,18 +64,18 @@ def verify_pdf(pdf_path):
     computed_hash = hashlib.sha256(protobuf_bytes).hexdigest()
     print(f"Hash do Binário Protobuf (SHA-256): {computed_hash}")
     
-    # 2. Validar Assinatura ECDSA
+    # 2. Validar Assinatura ECDSA (PyCA cryptography com resistência a ataques de canal lateral)
     try:
-        # Carrega a chave pública (secp256r1 é padrão e suportado pelo ecdsa)
-        vk = VerifyingKey.from_pem(pubkey_pem, hashfunc=hashlib.sha256)
-        
+        chave_publica = serialization.load_pem_public_key(pubkey_pem.encode('utf-8'))
+        if not isinstance(chave_publica, ec.EllipticCurvePublicKey):
+            print("\n❌ [FALHA] A chave pública extraída não é ECDSA.")
+            return
+
         # A assinatura do basic_utils vem em formato ASN.1 DER padrão
-        is_valid = vk.verify(signature_bytes, protobuf_bytes, hashfunc=hashlib.sha256, sigdecode=sigdecode_der)
-        
-        if is_valid:
-            print("\n✅ [SUCESSO] A assinatura criptográfica é VÁLIDA!")
-            print("Isso prova matematicamente que o PDF foi gerado pelo proprietário desta chave e os metadados (Protobuf) não foram adulterados.")
-    except BadSignatureError:
+        chave_publica.verify(signature_bytes, protobuf_bytes, ec.ECDSA(hashes.SHA256()))
+        print("\n✅ [SUCESSO] A assinatura criptográfica é VÁLIDA!")
+        print("Isso prova matematicamente que o PDF foi gerado pelo proprietário desta chave e os metadados (Protobuf) não foram adulterados.")
+    except InvalidSignature:
         print("\n❌ [FALHA] A assinatura criptográfica é INVÁLIDA!")
         print("O documento pode ter sido adulterado.")
     except Exception as e:

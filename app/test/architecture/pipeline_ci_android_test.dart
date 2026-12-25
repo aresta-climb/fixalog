@@ -219,6 +219,14 @@ void main() {
         expect(iosContent, contains('DTSDKName'));
         expect(iosContent, contains('<key>uploadSymbols</key>'));
         expect(iosContent, contains('upload-symbols'));
+        expect(
+          iosContent.contains('firebase-ios-sdk/raw/main/Crashlytics/upload-symbols'),
+          isFalse,
+          reason:
+              'build_ios.yml não deve baixar upload-symbols da branch mutável main; deve fixar commit SHA e verificar SHA-256.',
+        );
+        expect(iosContent, contains('shasum -a 256 -c -'));
+        expect(workflowContent, contains('sha256sum -c -'));
         expect(iosContent, contains('6818883254'));
 
         var submitIosFile = File('../.github/workflows/submit_ios_review.yml');

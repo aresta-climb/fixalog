@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,25 +57,25 @@ void main() {
       },
     );
 
-    test('prioriza idiomaPreferidoSalvo válido (incluindo tags BCP 47) sobre o locale do sistema', () {
+    test('prioriza idiomaPreferidoSalvo válido (incluindo tags BCP 47) sobre os locales do sistema', () {
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: 'JA',
-          localeSistema: const Locale('pt', 'BR'),
+          localesSistema: const [Locale('pt', 'BR')],
         ),
         equals(const Locale('ja')),
       );
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: 'it-IT',
-          localeSistema: const Locale('en', 'US'),
+          localesSistema: const [Locale('en', 'US')],
         ),
         equals(const Locale('it')),
       );
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: 'nl_NL',
-          localeSistema: const Locale('en', 'US'),
+          localesSistema: const [Locale('en', 'US')],
         ),
         equals(const Locale('nl')),
       );
@@ -84,31 +85,60 @@ void main() {
       for (final codigo in idiomasOficiaisAresta) {
         final resolvido = ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: null,
-          localeSistema: Locale(codigo, 'XX'),
+          localesSistema: [Locale(codigo, 'XX')],
         );
         expect(resolvido, equals(Locale(codigo)));
       }
     });
 
-    test('faz fallback para Inglês (en) quando idioma salvo e idioma do sistema não são suportados', () {
+    test('percorre toda a lista ordenada de locales do SO e escolhe o primeiro suportado', () {
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: null,
-          localeSistema: const Locale('zh', 'CN'),
+          localesSistema: const [Locale('ko', 'KR'), Locale('pt', 'BR')],
+        ),
+        equals(const Locale('pt')),
+      );
+      expect(
+        ResolvedorIdioma.resolver(
+          idiomaPreferidoSalvo: null,
+          localesSistema: const [
+            Locale('zh', 'CN'),
+            Locale('ru', 'RU'),
+            Locale('nl', 'NL'),
+            Locale('it', 'IT'),
+          ],
+        ),
+        equals(const Locale('nl')),
+      );
+    });
+
+    test('faz fallback para Inglês (en) quando idioma salvo e lista de locales do sistema não são suportados ou vazios', () {
+      expect(
+        ResolvedorIdioma.resolver(
+          idiomaPreferidoSalvo: null,
+          localesSistema: const [Locale('zh', 'CN')],
         ),
         equals(const Locale('en')),
       );
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: 'ru',
-          localeSistema: const Locale('ko', 'KR'),
+          localesSistema: const [Locale('ko', 'KR'), Locale('sv', 'SE')],
+        ),
+        equals(const Locale('en')),
+      );
+      expect(
+        ResolvedorIdioma.resolver(
+          idiomaPreferidoSalvo: null,
+          localesSistema: const [],
         ),
         equals(const Locale('en')),
       );
       expect(
         ResolvedorIdioma.resolver(
           idiomaPreferidoSalvo: '   ',
-          localeSistema: null,
+          localesSistema: null,
         ),
         equals(const Locale('en')),
       );
@@ -230,7 +260,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             bancoDadosLocalProvider.overrideWithValue(banco),
-            localeSistemaProvider.overrideWithValue(const Locale('pt', 'BR')),
+            localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
           ],
         );
         addTearDown(container.dispose);
@@ -256,7 +286,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             bancoDadosLocalProvider.overrideWithValue(banco),
-            localeSistemaProvider.overrideWithValue(const Locale('fr', 'FR')),
+            localesSistemaProvider.overrideWithValue(const [Locale('fr', 'FR')]),
           ],
         );
         addTearDown(container.dispose);
@@ -300,7 +330,7 @@ void main() {
     test('adotarIdiomaRemoto ignora códigos não suportados pelo Fixalog', () {
       final container = ProviderContainer(
         overrides: [
-          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+          localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
         ],
       );
       addTearDown(container.dispose);
@@ -313,7 +343,7 @@ void main() {
     test('adotarIdiomaRemoto aplica idioma suportado (incluindo it e nl) com ou sem subtag BCP-47 sem marcar preferência explícita', () {
       final container = ProviderContainer(
         overrides: [
-          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+          localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
         ],
       );
       addTearDown(container.dispose);
@@ -331,7 +361,7 @@ void main() {
     test('adotarIdiomaRemoto não sobrescreve preferência explícita manual do usuário', () async {
       final container = ProviderContainer(
         overrides: [
-          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+          localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
         ],
       );
       addTearDown(container.dispose);
@@ -343,6 +373,45 @@ void main() {
       expect(container.read(idiomaAtivoProvider), equals(const Locale('fr')));
     });
 
+    test(
+      'idiomaAtivoProvider seleciona primeiro idioma suportado na lista de localesSistemaProvider quando sem preferência salva',
+      () {
+        final container = ProviderContainer(
+          overrides: [
+            localesSistemaProvider.overrideWithValue(const [
+              Locale('ko', 'KR'),
+              Locale('pt', 'BR'),
+              Locale('es', 'ES'),
+            ]),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('pt')));
+      },
+    );
+
+    test(
+      'localesSistemaProvider expõe diretamente PlatformDispatcher.instance.locales sem override',
+      () {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        expect(
+          container.read(localesSistemaProvider),
+          equals(PlatformDispatcher.instance.locales),
+        );
+        expect(
+          container.read(idiomaAtivoProvider),
+          equals(
+            ResolvedorIdioma.resolver(
+              localesSistema: PlatformDispatcher.instance.locales,
+            ),
+          ),
+        );
+      },
+    );
+
     testWidgets(
       'obterLocaleEfetivo e obterTraducoesContexto respeitam idiomaAtivoProvider mesmo em en_US sem delegates (sem hack de teste)',
       (tester) async {
@@ -352,7 +421,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
             ],
             child: MaterialApp(
               home: Consumer(
@@ -376,7 +445,7 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('it', 'IT')),
+              localesSistemaProvider.overrideWithValue(const [Locale('it', 'IT')]),
             ],
             child: MaterialApp(
               home: Consumer(

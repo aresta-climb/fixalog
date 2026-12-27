@@ -246,7 +246,7 @@ void main() {
           ProviderScope(
             overrides: [
               autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
-              localeSistemaProvider.overrideWithValue(const Locale('pt')),
+              localesSistemaProvider.overrideWithValue(const [Locale('pt')]),
             ],
             child: MaterialApp(
               navigatorKey: navKey,

@@ -9,11 +9,14 @@ import 'ambiente_teste_l10n.dart';
 
 void main() {
   group('ambiente_teste_l10n', () {
-    test('overrideLocalePtBr configura localeSistemaProvider e idiomaAtivoProvider para pt', () {
+    test('overrideLocalePtBr configura localesSistemaProvider e idiomaAtivoProvider para pt', () {
       final container = ProviderContainer(overrides: [overrideLocalePtBr]);
       addTearDown(container.dispose);
 
-      expect(container.read(localeSistemaProvider), equals(const Locale('pt', 'BR')));
+      expect(
+        container.read(localesSistemaProvider),
+        equals(const <Locale>[Locale('pt', 'BR')]),
+      );
       expect(container.read(idiomaAtivoProvider), equals(const Locale('pt')));
     });
 
@@ -23,8 +26,29 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      expect(container.read(localeSistemaProvider), equals(const Locale('nl', 'NL')));
+      expect(
+        container.read(localesSistemaProvider),
+        equals(const <Locale>[Locale('nl', 'NL')]),
+      );
       expect(container.read(idiomaAtivoProvider), equals(const Locale('nl')));
+    });
+
+    test('criarOverrideLocalesSistema configura lista ordenada de locales do SO', () {
+      final container = ProviderContainer(
+        overrides: [
+          criarOverrideLocalesSistema(const [
+            Locale('ko', 'KR'),
+            Locale('it', 'IT'),
+          ]),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        container.read(localesSistemaProvider),
+        equals(const <Locale>[Locale('ko', 'KR'), Locale('it', 'IT')]),
+      );
+      expect(container.read(idiomaAtivoProvider), equals(const Locale('it')));
     });
   });
 }

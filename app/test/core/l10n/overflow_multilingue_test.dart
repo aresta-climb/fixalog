@@ -155,7 +155,7 @@ void main() {
           key: UniqueKey(),
           overrides: [
             bancoDadosLocalProvider.overrideWithValue(banco),
-            localeSistemaProvider.overrideWithValue(locale),
+            localesSistemaProvider.overrideWithValue([locale]),
             cryptoServiceProvider.overrideWithValue(crypto),
             ...overrides,
           ],

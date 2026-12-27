@@ -182,7 +182,7 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              localeSistemaProvider.overrideWithValue(const Locale('pt')),
+              localesSistemaProvider.overrideWithValue(const [Locale('pt')]),
               autenticacaoNuvemServiceProvider.overrideWithValue(authSemSessao),
               servicoFilaFeedbackProvider.overrideWithValue(filaFake),
               currentIdentityProvider.overrideWith((ref) async => null),

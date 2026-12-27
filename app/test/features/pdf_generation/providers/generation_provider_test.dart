@@ -939,7 +939,7 @@ void main() {
     final containerIt = ProviderContainer(
       overrides: [
         bancoDadosLocalProvider.overrideWithValue(banco),
-        localeSistemaProvider.overrideWithValue(const Locale('it', 'IT')),
+        localesSistemaProvider.overrideWithValue(const [Locale('it', 'IT')]),
         generationRecoveryProvider.overrideWithValue(recoveryService),
         mediaCompressorProvider.overrideWithValue(mediaService),
         sessionBundleManagerProvider.overrideWithValue(sessionManager),
@@ -1001,4 +1001,97 @@ void main() {
     );
     expect(xhtmlAr, contains('lang="ar" dir="rtl"'));
   });
+
+  test(
+    'Sem idiomaPreferido no banco, resolve pela lista ordenada de localesSistemaProvider e usa PlatformDispatcher.instance.locales quando sem provedorLocaleAtivo',
+    () async {
+      final yamlInspecao = File(
+        'assets/protocols/inspecao_visual.yaml',
+      ).readAsStringSync();
+      final registro = Registro()
+        ..idProtocolo = 'inspecao_visual'
+        ..versaoProtocolo = '2'
+        ..yamlConteudo = yamlInspecao
+        ..respostas['via_nome'] = (Resposta()..texto = 'Route Oranje')
+        ..respostas['avaliacao_condicao'] = (Resposta()..texto = 'liberada');
+
+      await sessionManager.saveManifest(
+        sessionId: 'sessao-nl-locales-so',
+        binarypb: Uint8List.fromList(registro.writeToBuffer()),
+      );
+
+      final containerNl = ProviderContainer(
+        overrides: [
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          localesSistemaProvider.overrideWithValue(const [
+            Locale('ko', 'KR'),
+            Locale('nl', 'NL'),
+          ]),
+          generationRecoveryProvider.overrideWithValue(recoveryService),
+          mediaCompressorProvider.overrideWithValue(mediaService),
+          sessionBundleManagerProvider.overrideWithValue(sessionManager),
+          cryptoServiceProvider.overrideWithValue(cryptoService),
+        ],
+      );
+      addTearDown(containerNl.dispose);
+
+      final outNl = '${tempDir.path}/relatorio_nl_locales_so.epub';
+      final notifierNl = containerNl.read(generationProvider.notifier);
+      await notifierNl.startGeneration(
+        'Visuele Inspectie',
+        outNl,
+        sessionId: 'sessao-nl-locales-so',
+      );
+      expect(notifierNl.state.isComplete, isTrue);
+
+      final zipNl = ZipDecoder().decodeBytes(File(outNl).readAsBytesSync());
+      final opfNl = utf8.decode(
+        zipNl.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content
+            as List<int>,
+      );
+      final xhtmlNl = utf8.decode(
+        zipNl.files.firstWhere((f) => f.name == 'OEBPS/relatorio.xhtml').content
+            as List<int>,
+      );
+      expect(opfNl, contains('<dc:language>nl</dc:language>'));
+      expect(xhtmlNl, contains('lang="nl"'));
+
+      // Também exercita diretamente o caminho sem provedorLocaleAtivo (PlatformDispatcher.instance.locales)
+      await sessionManager.saveManifest(
+        sessionId: 'sessao-platform-dispatcher-locales',
+        binarypb: Uint8List.fromList(registro.writeToBuffer()),
+      );
+      final notifierDireto = GenerationNotifier(
+        mediaService,
+        recoveryService,
+        sessionManager,
+        banco,
+        epubBuilder,
+        epubPackager,
+        xmlSigner,
+        cryptoService,
+      );
+      final outDireto = '${tempDir.path}/relatorio_platform_locales.epub';
+      await notifierDireto.startGeneration(
+        'Inspection',
+        outDireto,
+        sessionId: 'sessao-platform-dispatcher-locales',
+      );
+      expect(notifierDireto.state.isComplete, isTrue);
+
+      final esperadoBcp47 = ResolvedorIdioma.obterTagBcp47Laudo(
+        ResolvedorIdioma.resolver(
+          localesSistema: PlatformDispatcher.instance.locales,
+        ).languageCode,
+      );
+      final zipDireto = ZipDecoder().decodeBytes(
+        File(outDireto).readAsBytesSync(),
+      );
+      final opfDireto = utf8.decode(
+        zipDireto.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content
+            as List<int>,
+      );
+      expect(opfDireto, contains('<dc:language>$esperadoBcp47</dc:language>'));
+    },
+  );
 }

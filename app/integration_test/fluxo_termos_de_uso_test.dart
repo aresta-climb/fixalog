@@ -36,7 +36,7 @@ void main() {
       ProviderScope(
         overrides: [
           bancoDadosLocalProvider.overrideWithValue(banco),
-          localeSistemaProvider.overrideWithValue(const Locale('pt', 'BR')),
+          localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
         ],
         child: const FixalogApp(),
       ),

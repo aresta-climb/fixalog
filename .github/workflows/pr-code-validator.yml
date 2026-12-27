@@ -13,7 +13,7 @@ jobs:
     uses: aresta-climb/.github/.github/workflows/validar-governanca-pea.yml@main
 
   testes-flutter:
-    name: Flutter Analyze, Testes e Cobertura LCOV
+    name: Flutter Analyze e Testes Unitários/Widget
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

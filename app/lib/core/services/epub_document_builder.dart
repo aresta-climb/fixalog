@@ -154,7 +154,7 @@ body {
 .cabecalho-protocolo {
   background-color: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
-  border-left: 4px solid var(--cor-destaque);
+  border-inline-start: 4px solid var(--cor-destaque);
   border-radius: 10px;
   padding: 18px 20px;
   margin-bottom: 24px;
@@ -246,7 +246,6 @@ h2 {
   font-weight: bold;
   font-size: 0.82rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--cor-destaque);
 }
 
@@ -266,7 +265,7 @@ h2 {
 /* Destaque de Escolha (LARGE_TILES e SelecaoRamo) */
 .destaque-escolha {
   background-color: var(--cor-destaque-suave);
-  border-left: 4px solid var(--cor-destaque);
+  border-inline-start: 4px solid var(--cor-destaque);
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -275,7 +274,6 @@ h2 {
 .pergunta-escolha {
   font-size: 0.82rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--cor-texto-suave);
   font-weight: bold;
 }
@@ -352,7 +350,7 @@ h2 {
   font-size: 0.85rem;
   color: var(--cor-destaque);
   margin-bottom: 8px;
-  text-align: left;
+  text-align: start;
 }
 
 .midia-foto img {
@@ -432,7 +430,7 @@ h2 {
 
 .corpo-card-item .card-item-lista {
   background-color: var(--cor-superficie);
-  border-left: 3px solid var(--cor-destaque);
+  border-inline-start: 3px solid var(--cor-destaque);
 }
 
 .cabecalho-card-item {
@@ -494,7 +492,9 @@ h2 {
 }
 
 .conteudo-markdown ul, .conteudo-markdown ol {
-  margin: 4px 0 8px 20px;
+  margin-block: 4px 8px;
+  margin-inline-start: 20px;
+  margin-inline-end: 0;
   padding: 0;
 }
 

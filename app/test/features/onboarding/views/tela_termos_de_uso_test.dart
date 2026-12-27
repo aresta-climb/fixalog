@@ -219,12 +219,15 @@ void main() {
 
     final seletor = find.byKey(const Key('seletor_idioma_termos'));
     expect(seletor, findsOneWidget);
+    expect(find.descendant(of: seletor, matching: find.text('PT')), findsOneWidget);
     await tester.tap(seletor);
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
+    expect(find.descendant(of: seletor, matching: find.text('EN')), findsOneWidget);
     expect(find.text('Terms of Use and Technical Audit'), findsOneWidget);
     expect(find.textContaining('Fixalog Terms EN'), findsOneWidget);
     expect(find.text('Accept Terms and Continue'), findsOneWidget);

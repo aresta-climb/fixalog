@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Fixalog needs access to your camera to photograph and record anchors, fixed protection, and gear during technical inspections and climbing route maintenance.";
+"NSMicrophoneUsageDescription" = "Fixalog needs access to your microphone to record audio in technical inspection and equipment test videos attached to the maintenance report.";
+"NSPhotoLibraryUsageDescription" = "Fixalog needs access to your photo library to attach images and videos of anchors, fixed protection, and gear to technical maintenance reports and material registrations.";
+"NSPhotoLibraryAddUsageDescription" = "Fixalog needs permission to save a copy of images and videos captured during climbing route inspection and maintenance to your photo library.";
+"NSLocationWhenInUseUsageDescription" = "Fixalog needs access to your GPS location to record the exact site of the maintenance.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Fixalog needs access to your GPS location to record the exact site of the maintenance.";
+"NSFaceIDUsageDescription" = "Fixalog needs biometric authentication to authorize the digital signature of the report.";

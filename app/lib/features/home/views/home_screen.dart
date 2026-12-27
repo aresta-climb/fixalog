@@ -231,7 +231,6 @@ class _BottomBarItem extends StatelessWidget {
                   color: isSelected ? activeColor : inactiveColor,
                   fontSize: 10,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  letterSpacing: 0.3,
                 ),
                 child: Text(label),
               ),

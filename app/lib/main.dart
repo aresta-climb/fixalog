@@ -256,7 +256,6 @@ class _FixalogAppState extends ConsumerState<FixalogApp> {
             headlineLarge: const TextStyle(
               fontFamily: 'NotoSans',
               fontFamilyFallback: ['NotoSansArabic', 'NotoSansJP'],
-              letterSpacing: -0.02,
             ),
             bodyMedium: const TextStyle(
               fontFamily: 'NotoSans',

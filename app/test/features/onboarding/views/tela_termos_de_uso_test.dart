@@ -7,20 +7,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
+import 'package:fixalog/core/models/local/identity_record.dart';
+import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/registro_logger.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/pacote_assets_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
-import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
 
 void main() {
   late PacoteAssetsFake assetsTeste;
   late BancoDadosLocal banco;
+  late AutenticacaoNuvemServiceFake authFake;
 
   setUp(() async {
     banco = await BancoDadosLocal.abrirEmMemoria();
+    authFake = AutenticacaoNuvemServiceFake(crypto: CryptoServiceFake());
     assetsTeste = PacoteAssetsFake(textos: {
       'legal/repo/public/docs/termos-de-uso-fixalog.md':
           '# Termos Fixalog\n\nTexto dos termos.\n\n[Privacidade Inline](/politica-de-privacidade-fixalog)',
@@ -53,6 +58,7 @@ void main() {
     return ProviderScope(
       overrides: [
         bancoDadosLocalProvider.overrideWithValue(banco),
+        autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
         localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
         ...overrides,
       ],
@@ -158,34 +164,40 @@ void main() {
   });
 
   testWidgets('Navega para HomeScreen quando aoAceitar for nulo e o usuario tiver identidade', (tester) async {
-    await tester.pumpWidget(criarWidgetDeTeste(
-      overrides: [
-        hasIdentityProvider.overrideWith((ref) => Future.value(true)),
-      ],
-    ));
+    await tester.runAsync(() async {
+      await banco.salvarIdentidade(
+        IdentityRecord()
+          ..nome = 'Escalador Cadastrado'
+          ..clubeAssociacao = 'FEMERJ',
+      );
+      await authFake.entrarComProvedorOidc(ProvedorOidc.google);
+    });
+    await tester.pumpWidget(criarWidgetDeTeste());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Aceitar Termos e Continuar'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('Navega para IdentitySetupScreen quando aoAceitar for nulo e o usuario nao tiver identidade', (tester) async {
-    await tester.pumpWidget(criarWidgetDeTeste(
-      overrides: [
-        hasIdentityProvider.overrideWith((ref) => Future.value(false)),
-      ],
-    ));
+    await tester.pumpWidget(criarWidgetDeTeste());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Aceitar Termos e Continuar'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(IdentitySetupScreen), findsOneWidget);

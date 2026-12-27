@@ -49,7 +49,7 @@ blocos:
               obrigatorio: true
 ''';
 
-  group('WizardScreen Widget Tests', () {
+  group('WizardScreen — Testes de Widget', () {
     testWidgets('renderiza o cabeçalho e campo de texto do protocolo YAML', (tester) async {
       await tester.pumpWidget(
         ProviderScope(

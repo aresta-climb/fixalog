@@ -7,7 +7,7 @@ import 'package:fixalog/core/services/providers.dart';
 import 'package:fixalog/core/services/crypto_service.dart';
 
 void main() {
-  test('cryptoServiceProvider should provide CryptoService instance', () {
+  test('cryptoServiceProvider deve prover uma instância de CryptoService', () {
     final container = ProviderContainer();
     final service = container.read(cryptoServiceProvider);
 

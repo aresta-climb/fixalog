@@ -67,20 +67,15 @@ class VisualizadorRelatorioScreen extends ConsumerStatefulWidget {
         abrirArquivoProxy = abrirArquivoProxy ?? abrirArquivoPadrao,
         webViewBuilder = webViewBuilder ?? construirWebViewPadrao;
 
-  /// Executor estático padrão para `SharePlus` (substituível em testes para evitar chamadas nativas do SO).
-  static Future<Object?> Function(ShareParams) executorSharePlus =
-      SharePlus.instance.share;
-
-  /// Executor estático padrão para `OpenFilex` (substituível em testes para evitar chamadas nativas do SO).
-  static Future<Object?> Function(String) executorOpenFilex = OpenFilex.open;
-
   /// Implementação padrão de compartilhamento via `SharePlus`.
   static Future<void> compartilharPadrao(
     List<String> paths, {
     String? text,
     String? subject,
+    Future<Object?> Function(ShareParams)? executorShare,
   }) async {
-    await executorSharePlus(
+    final executar = executorShare ?? SharePlus.instance.share;
+    await executar(
       ShareParams(
         files: paths.isEmpty ? null : paths.map(XFile.new).toList(),
         text: text,
@@ -90,8 +85,12 @@ class VisualizadorRelatorioScreen extends ConsumerStatefulWidget {
   }
 
   /// Implementação padrão de abertura externa via `OpenFilex`.
-  static Future<void> abrirArquivoPadrao(String path) async {
-    await executorOpenFilex(path);
+  static Future<void> abrirArquivoPadrao(
+    String path, {
+    Future<Object?> Function(String)? executorOpen,
+  }) async {
+    final executar = executorOpen ?? OpenFilex.open;
+    await executar(path);
   }
 
   /// Construtor padrão de `WebViewWidget` carregando o arquivo XHTML local.

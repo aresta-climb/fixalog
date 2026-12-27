@@ -42,7 +42,7 @@ void main() {
     }
   });
 
-  group('WizardStateController Persistence & Auto-Save Tests (TDD)', () {
+  group('WizardStateController — Persistência e Auto-Save (TDD)', () {
     test('saveMediaAnswerBytes deve salvar mídia original, calcular hash e disparar auto-save', () async {
       final notifier = container.read(wizardControllerProvider.notifier);
 

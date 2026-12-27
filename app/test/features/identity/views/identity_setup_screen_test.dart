@@ -72,7 +72,7 @@ void main() {
     );
   }
 
-  group('IdentitySetupScreen Widget Tests', () {
+  group('IdentitySetupScreen — Testes de Widget', () {
     testWidgets('Etapa 1 no iOS renderiza cabeçalho FIXA LOG e botões Google e Apple', (
       tester,
     ) async {

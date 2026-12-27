@@ -23,7 +23,6 @@ import 'package:fixalog/core/services/servico_app_check.dart';
 import 'package:fixalog/core/services/servico_configuracao_remota.dart';
 import 'package:fixalog/core/services/servico_telemetria.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
-import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
 import 'package:fixalog/features/identity/views/tela_conta_exclusao_agendada.dart';
 import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
@@ -34,7 +33,7 @@ import 'fakes/registro_logger_fake.dart';
 import 'helpers/ambiente_teste_l10n.dart';
 
 void main() {
-  group('FixalogApp Root Widget Tests', () {
+  group('FixalogApp — Roteamento Raiz, Tema e Telemetria', () {
     testWidgets('instancia FixalogApp com tema dark, família NotoSans e delegates dos 9 idiomas', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -78,6 +77,9 @@ void main() {
       'roteia declarativamente entre TelaTermosDeUso, IdentitySetupScreen, HomeScreen e estado de erro no _StartupRouter',
       (tester) async {
         late BancoDadosLocal banco;
+        final authFake = AutenticacaoNuvemServiceFake(
+          crypto: CryptoServiceFake(),
+        );
         await tester.runAsync(() async {
           banco = await BancoDadosLocal.abrirEmMemoria();
         });
@@ -91,7 +93,7 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              hasIdentityProvider.overrideWith((ref) async => false),
+              autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
             ],
             child: const FixalogApp(),
           ),
@@ -104,43 +106,59 @@ void main() {
         );
         expect(telaTermos.aoAceitar, isNotNull);
 
-        // 2. Ao aceitar termos -> transiciona declarativamente para IdentitySetupScreen (hasIdentity == false)
+        // 2. Ao aceitar termos sem identidade cadastrada -> transiciona para IdentitySetupScreen
         await tester.runAsync(() async {
           await banco.salvarConfiguracao(
             AppConfigRecord()..acceptedTermsVersion = kVersaoLegal,
           );
         });
         telaTermos.aoAceitar!();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(IdentitySetupScreen), findsOneWidget);
 
-        // 3. Quando hasIdentity == true -> exibe HomeScreen
+        // 3. Quando identidade local e sessão OIDC existem -> exibe HomeScreen
+        await tester.runAsync(() async {
+          await banco.salvarIdentidade(
+            IdentityRecord()
+              ..nome = 'Escalador Raiz'
+              ..clubeAssociacao = 'FEMERJ',
+          );
+          await authFake.entrarComProvedorOidc(ProvedorOidc.google);
+        });
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              hasIdentityProvider.overrideWith((ref) async => true),
+              autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
             ],
             child: const FixalogApp(),
           ),
         );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
 
-        // 4. Quando hasIdentityProvider falha -> exibe mensagem de erro fatal
+        // 4. Quando a leitura no SQLite falha (banco fechado) -> exibe mensagem de erro fatal
+        await tester.runAsync(() => banco.fechar());
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
             overrides: [
               overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
-              hasIdentityProvider.overrideWith(
-                (ref) => Future<bool>.error(StateError('banco corrompido')),
-              ),
+              autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
             ],
             child: const FixalogApp(),
           ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pumpAndSettle();
         expect(

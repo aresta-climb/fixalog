@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fixalog/core/utils/protocol_icons.dart';
 
 void main() {
-  group('ProtocolIcons Utility Tests', () {
+  group('ProtocolIcons — Testes de Utilitário', () {
     test('retorna ícones mapeados corretamente', () {
       expect(ProtocolIcons.get('layers'), Icons.layers_outlined);
       expect(ProtocolIcons.get('bolt'), Icons.bolt_rounded);

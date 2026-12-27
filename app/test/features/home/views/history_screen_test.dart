@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/home/views/history_screen.dart';
-import 'package:fixalog/features/home/providers/history_provider.dart';
 import 'package:fixalog/core/models/local/submission_record.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/registro_logger.dart';
@@ -20,51 +19,84 @@ import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
 import '../../../fakes/registro_logger_fake.dart';
 import '../../../helpers/ambiente_teste_l10n.dart';
 
-Widget _buildScreen({List<SubmissionRecord>? customLogs}) {
-  return ProviderScope(
-    overrides: [
-      overrideLocalePtBr,
-      historyProvider.overrideWith((ref) {
-        final logs = customLogs ?? List.generate(15, (index) {
+Future<BancoDadosLocal> _abrirBancoComRegistros(
+  WidgetTester tester, {
+  List<SubmissionRecord>? registros,
+}) async {
+  late BancoDadosLocal banco;
+  await tester.runAsync(() async {
+    banco = await BancoDadosLocal.abrirEmMemoria();
+    final itens =
+        registros ??
+        List.generate(15, (index) {
           return SubmissionRecord()
+            ..idSessao = 'sessao_padrao_$index'
             ..nomeProtocolo = 'Protocolo $index'
-            ..dataInclusao = index == 0 ? DateTime(2023, 10, 12) : DateTime(2023, 9, 25)
+            ..dataInclusao = index == 0
+                ? DateTime(2023, 10, 12)
+                : DateTime(2023, 9, 25).subtract(Duration(minutes: index))
             ..status = SubmissionStatus.gerado
             ..pdfPath = '/caminho/doc_$index.pdf';
         });
-        return Stream.value(logs);
-      }),
+    for (final registro in itens) {
+      await banco.salvarSubmissao(registro);
+    }
+  });
+  addTearDown(() async {
+    await tester.runAsync(() async => await banco.fechar());
+  });
+  return banco;
+}
+
+Widget _montarTelaHistorico({required BancoDadosLocal banco}) {
+  return ProviderScope(
+    overrides: [
+      overrideLocalePtBr,
+      bancoDadosLocalProvider.overrideWithValue(banco),
     ],
     child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
   );
 }
 
+Future<void> _aguardarCargaHistorico(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 20)),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  group('HistoryScreen Widget Tests (TDD)', () {
+  group('HistoryScreen — Listagem, Ações e Filtros (TDD)', () {
     testWidgets('Exibe o header FIXALOG', (tester) async {
-      await tester.pumpWidget(_buildScreen());
-      await tester.pump();
+      final banco = await _abrirBancoComRegistros(tester);
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('FIXALOG'), findsOneWidget);
     });
 
     testWidgets('Exibe título da página "Histórico"', (tester) async {
-      await tester.pumpWidget(_buildScreen());
-      await tester.pump();
+      final banco = await _abrirBancoComRegistros(tester);
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('Histórico'), findsOneWidget);
     });
 
     testWidgets('Exibe subtítulo descritivo', (tester) async {
-      await tester.pumpWidget(_buildScreen());
-      await tester.pump();
+      final banco = await _abrirBancoComRegistros(tester);
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('Registros de manutenção preenchidos'), findsOneWidget);
     });
 
-    testWidgets('Exibe os dois stat cards com valores dinâmicos', (WidgetTester tester) async {
-      await tester.pumpWidget(_buildScreen());
-      await tester.pumpAndSettle();
+    testWidgets('Exibe os dois stat cards com valores dinâmicos', (
+      WidgetTester tester,
+    ) async {
+      final banco = await _abrirBancoComRegistros(tester);
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('LOGS TOTAIS'), findsOneWidget);
       expect(find.text('15'), findsOneWidget);
@@ -72,24 +104,29 @@ void main() {
       expect(find.text('12/10/2023').first, findsOneWidget);
     });
 
-    testWidgets('Exibe tags distintas para relatórios EM PROGRESSO e GERADO', (tester) async {
-      final logs = [
-        SubmissionRecord()
-          ..idSessao = 's1'
-          ..nomeProtocolo = 'Via Em Progresso'
-          ..dataInclusao = DateTime(2025, 5, 10)
-          ..status = SubmissionStatus.emProgresso
-          ..pdfPath = '',
-        SubmissionRecord()
-          ..idSessao = 's2'
-          ..nomeProtocolo = 'Via Concluída'
-          ..dataInclusao = DateTime(2025, 5, 9)
-          ..status = SubmissionStatus.gerado
-          ..pdfPath = '/docs/relatorio.pdf',
-      ];
+    testWidgets('Exibe tags distintas para relatórios EM PROGRESSO e GERADO', (
+      tester,
+    ) async {
+      final banco = await _abrirBancoComRegistros(
+        tester,
+        registros: [
+          SubmissionRecord()
+            ..idSessao = 's1'
+            ..nomeProtocolo = 'Via Em Progresso'
+            ..dataInclusao = DateTime(2025, 5, 10)
+            ..status = SubmissionStatus.emProgresso
+            ..pdfPath = '',
+          SubmissionRecord()
+            ..idSessao = 's2'
+            ..nomeProtocolo = 'Via Concluída'
+            ..dataInclusao = DateTime(2025, 5, 9)
+            ..status = SubmissionStatus.gerado
+            ..pdfPath = '/docs/relatorio.pdf',
+        ],
+      );
 
-      await tester.pumpWidget(_buildScreen(customLogs: logs));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('Via Em Progresso'), findsOneWidget);
       expect(find.text('EM PROGRESSO'), findsOneWidget);
@@ -120,7 +157,9 @@ void main() {
             registro: Registro(idSessao: 's_relatorio_epub'),
           );
           final arquivoPdf = File(
-            await sessionManager.getReportFilePath(sessionId: 's_relatorio_epub'),
+            await sessionManager.getReportFilePath(
+              sessionId: 's_relatorio_epub',
+            ),
           )..writeAsStringSync('pdf valido');
 
           record = SubmissionRecord()
@@ -140,12 +179,11 @@ void main() {
             overrides: [
               overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
-              historyProvider.overrideWith((ref) => Stream.value([record])),
             ],
             child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
           ),
         );
-        await tester.pumpAndSettle();
+        await _aguardarCargaHistorico(tester);
 
         await tester.tap(find.text('Via com relatorio.epub na pasta'));
         await tester.pump();
@@ -213,7 +251,9 @@ protocolo:
             sessionId: 's_sem_epub',
             registro: regPb,
           );
-          final dirSessao = await sessionManager.getSessionDirectory('s_sem_epub');
+          final dirSessao = await sessionManager.getSessionDirectory(
+            's_sem_epub',
+          );
           pdfOrfao = File('${dirSessao.path}/fixalog_s_sem_epub.pdf')
             ..writeAsStringSync('pdf orfao');
 
@@ -237,12 +277,11 @@ protocolo:
               overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
               sessionBundleManagerProvider.overrideWithValue(sessionManager),
-              historyProvider.overrideWith((ref) => Stream.value([record])),
             ],
             child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
           ),
         );
-        await tester.pumpAndSettle();
+        await _aguardarCargaHistorico(tester);
 
         await tester.tap(find.text('Via Sem EPUB'));
         await tester.pumpAndSettle();
@@ -265,9 +304,12 @@ protocolo:
       },
     );
 
-    testWidgets('Exibe apenas 10 itens inicialmente e pagina para 15', (tester) async {
-      await tester.pumpWidget(_buildScreen());
-      await tester.pumpAndSettle();
+    testWidgets('Exibe apenas 10 itens inicialmente e pagina para 15', (
+      tester,
+    ) async {
+      final banco = await _abrirBancoComRegistros(tester);
+      await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+      await _aguardarCargaHistorico(tester);
 
       expect(find.text('Protocolo 0'), findsOneWidget);
       expect(find.text('Protocolo 9'), findsOneWidget);
@@ -285,212 +327,247 @@ protocolo:
       expect(carregarMaisFinder, findsNothing);
     });
 
-    testWidgets('Toque no item com relatório EPUB (via epubPath mesmo com protobufPath apontando para registro.yaml e pdfPath preenchido) abre VisualizadorRelatorioScreen', (tester) async {
-      final logs = [
-        SubmissionRecord()
-          ..idSessao = 's_epub'
-          ..nomeProtocolo = 'Via com EPUB'
-          ..dataInclusao = DateTime(2025, 5, 10)
-          ..status = SubmissionStatus.gerado
-          ..epubPath = '/path/to/sessoes/s_epub/relatorio.epub'
-          ..protobufPath = '/path/to/sessoes/s_epub/registro.yaml'
-          ..pdfPath = '/path/to/laudo.pdf',
-      ];
-
-      await tester.pumpWidget(_buildScreen(customLogs: logs));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Via com EPUB'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-
-      expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
-    });
-
-    testWidgets('Menu de contexto exibe Abrir Relatório (e não Abrir PDF) e abre VisualizadorRelatorioScreen', (tester) async {
-      final logs = [
-        SubmissionRecord()
-          ..idSessao = 's_context'
-          ..nomeProtocolo = 'Via Context Menu'
-          ..dataInclusao = DateTime(2025, 5, 10)
-          ..status = SubmissionStatus.gerado
-          ..protobufPath = '/path/to/laudo.epub',
-      ];
-
-      await tester.pumpWidget(_buildScreen(customLogs: logs));
-      await tester.pumpAndSettle();
-
-      // Abrir o menu de 3 pontos
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Abrir Relatório'), findsOneWidget);
-      expect(find.text('Abrir PDF'), findsNothing);
-
-      // Clicar em 'Abrir Relatório'
-      await tester.tap(find.text('Abrir Relatório'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-
-      expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
-    });
-
-    testWidgets('Item com PDF que possui EPUB irmão correspondente abre VisualizadorRelatorioScreen', (tester) async {
-      final tempDir = Directory.systemTemp.createTempSync('hist_epub_test_');
-      final fakePdf = File('${tempDir.path}/relatorio_com_irmao.pdf')..writeAsStringSync('fake pdf');
-      File('${tempDir.path}/relatorio_com_irmao.epub').writeAsStringSync('fake epub');
-
-      final logs = [
-        SubmissionRecord()
-          ..idSessao = 's_irmao'
-          ..nomeProtocolo = 'Via Irmão EPUB'
-          ..dataInclusao = DateTime(2025, 5, 10)
-          ..status = SubmissionStatus.gerado
-          ..pdfPath = fakePdf.path,
-      ];
-
-      await tester.pumpWidget(_buildScreen(customLogs: logs));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Via Irmão EPUB'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-
-      expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
-
-      tempDir.deleteSync(recursive: true);
-    });
-
-    testWidgets('Separa Manutenções e Materiais permitindo alternar entre as categorias e exibir tituloExibicao', (tester) async {
-      final logs = [
-        SubmissionRecord()
-          ..idSessao = 'manut_1'
-          ..idProtocolo = 'manutencao_ferragens'
-          ..nomeProtocolo = 'Manutenção de Proteções Fixas'
-          ..tituloExibicao = 'Via Diedro Sul'
-          ..tipoRegistro = SubmissionTipoRegistro.manutencao
-          ..dataInclusao = DateTime(2026, 10, 10)
-          ..status = SubmissionStatus.gerado
-          ..protobufPath = '/path/to/manut.epub',
-        SubmissionRecord()
-          ..idSessao = 'mat_1'
-          ..idProtocolo = 'cadastro_material'
-          ..nomeProtocolo = 'Cadastro de Material de Manutenção'
-          ..tituloExibicao = 'Kit Parabolt Inox 316 + Chapeleta'
-          ..tipoRegistro = SubmissionTipoRegistro.material
-          ..dataInclusao = DateTime(2026, 10, 11)
-          ..status = SubmissionStatus.gerado
-          ..protobufPath = '/path/to/mat.epub',
-      ];
-
-      await tester.pumpWidget(_buildScreen(customLogs: logs));
-      await tester.pumpAndSettle();
-
-      // Por padrão, a aba MANUTENÇÕES está selecionada: mostra a manutenção e oculta o material
-      expect(find.text('MANUTENÇÕES'), findsOneWidget);
-      expect(find.text('MATERIAIS'), findsOneWidget);
-      expect(find.text('Via Diedro Sul'), findsOneWidget);
-      expect(find.text('Kit Parabolt Inox 316 + Chapeleta'), findsNothing);
-
-      // Alterna para a categoria MATERIAIS
-      await tester.tap(find.text('MATERIAIS'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Kit Parabolt Inox 316 + Chapeleta'), findsOneWidget);
-      expect(find.text('Via Diedro Sul'), findsNothing);
-
-      // Verifica que o menu de contexto do material permite Abrir Relatório, Editar e Excluir
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Abrir Relatório'), findsOneWidget);
-      expect(find.text('Editar'), findsOneWidget);
-      expect(find.text('Excluir'), findsOneWidget);
-    });
-
-    testWidgets('Permite excluir relatório legado com artefato de assinatura e EPUB irmão sem erros', (tester) async {
-      late Directory tempDir;
-      late BancoDadosLocal banco;
-      late SessionBundleManager sessionManager;
-      late File relatorioPdf;
-      late File relatorioEpubIrmao;
-      late Directory dirSessao;
-      late File arqAssinatura;
-      late SubmissionRecord record;
-
-      await tester.runAsync(() async {
-        tempDir = await Directory.systemTemp.createTemp('hist_screen_del_');
-        banco = await BancoDadosLocal.abrirEmMemoria();
-        sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
-
-        relatorioPdf = File('${tempDir.path}/laudo_legado.pdf')..writeAsStringSync('pdf');
-        relatorioEpubIrmao = File('${tempDir.path}/laudo_legado.epub')..writeAsStringSync('epub');
-        dirSessao = await sessionManager.getSessionDirectory('sessao_legada_1');
-        arqAssinatura = File('${dirSessao.path}/assinatura_c_original.png')
-          ..writeAsBytesSync([1, 2, 3]);
-        final arqManifesto = File('${dirSessao.path}/registro.binarypb')
-          ..writeAsBytesSync([4, 5, 6]);
-
-        record = SubmissionRecord()
-          ..idSessao = 'sessao_legada_1'
-          ..idProtocolo = 'manutencao_ferragens'
-          ..nomeProtocolo = 'Manutenção Antiga com Assinatura'
-          ..tituloExibicao = 'Via Legada Com Assinatura'
-          ..tipoRegistro = SubmissionTipoRegistro.manutencao
-          ..dataInclusao = DateTime(2025, 8, 10)
-          ..status = SubmissionStatus.gerado
-          ..pdfPath = relatorioPdf.path
-          ..protobufPath = arqManifesto.path;
-
-        await banco.salvarSubmissao(record);
-      });
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            overrideLocalePtBr,
-            bancoDadosLocalProvider.overrideWithValue(banco),
-            sessionBundleManagerProvider.overrideWithValue(sessionManager),
-            historyProvider.overrideWith((ref) => Stream.value([record])),
+    testWidgets(
+      'Toque no item com relatório EPUB (via epubPath mesmo com protobufPath apontando para registro.yaml e pdfPath preenchido) abre VisualizadorRelatorioScreen',
+      (tester) async {
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 's_epub'
+              ..nomeProtocolo = 'Via com EPUB'
+              ..dataInclusao = DateTime(2025, 5, 10)
+              ..status = SubmissionStatus.gerado
+              ..epubPath = '/path/to/sessoes/s_epub/relatorio.epub'
+              ..protobufPath = '/path/to/sessoes/s_epub/registro.yaml'
+              ..pdfPath = '/path/to/laudo.pdf',
           ],
-          child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      expect(find.text('Via Legada Com Assinatura'), findsOneWidget);
+        await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+        await _aguardarCargaHistorico(tester);
 
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Excluir'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Via com EPUB'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Excluir Protocolo'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
-      await tester.pumpAndSettle();
+        expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
+      },
+    );
 
-      expect(relatorioPdf.existsSync(), isFalse);
-      expect(relatorioEpubIrmao.existsSync(), isFalse);
-      expect(arqAssinatura.existsSync(), isFalse);
-      expect(dirSessao.existsSync(), isFalse);
-      expect(banco.listarSubmissoesSync(), isEmpty);
+    testWidgets(
+      'Menu de contexto exibe Abrir Relatório (e não Abrir PDF) e abre VisualizadorRelatorioScreen',
+      (tester) async {
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 's_context'
+              ..nomeProtocolo = 'Via Context Menu'
+              ..dataInclusao = DateTime(2025, 5, 10)
+              ..status = SubmissionStatus.gerado
+              ..protobufPath = '/path/to/laudo.epub',
+          ],
+        );
 
-      await tester.runAsync(() async {
-        await banco.fechar();
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      });
-    });
+        await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+        await _aguardarCargaHistorico(tester);
 
-    testWidgets('Menu de 3 pontinhos exibe "Criar cópia" tanto para GERADO quanto EM PROGRESSO e abre WizardScreen na nova sessão com sufixo (Cópia)', (tester) async {
-      late Directory tempDir;
-      late BancoDadosLocal banco;
-      late SessionBundleManager sessionManager;
-      late SubmissionRecord recordGerado;
-      late SubmissionRecord recordRascunho;
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
 
-      const yamlTeste = '''
+        expect(find.text('Abrir Relatório'), findsOneWidget);
+        expect(find.text('Abrir PDF'), findsNothing);
+
+        await tester.tap(find.text('Abrir Relatório'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Item com PDF que possui EPUB irmão correspondente abre VisualizadorRelatorioScreen',
+      (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('hist_epub_test_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
+        final fakePdf = File('${tempDir.path}/relatorio_com_irmao.pdf')
+          ..writeAsStringSync('fake pdf');
+        File(
+          '${tempDir.path}/relatorio_com_irmao.epub',
+        ).writeAsStringSync('fake epub');
+
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 's_irmao'
+              ..nomeProtocolo = 'Via Irmão EPUB'
+              ..dataInclusao = DateTime(2025, 5, 10)
+              ..status = SubmissionStatus.gerado
+              ..pdfPath = fakePdf.path,
+          ],
+        );
+
+        await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+        await _aguardarCargaHistorico(tester);
+
+        await tester.tap(find.text('Via Irmão EPUB'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(VisualizadorRelatorioScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Separa Manutenções e Materiais permitindo alternar entre as categorias e exibir tituloExibicao',
+      (tester) async {
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 'manut_1'
+              ..idProtocolo = 'manutencao_ferragens'
+              ..nomeProtocolo = 'Manutenção de Proteções Fixas'
+              ..tituloExibicao = 'Via Diedro Sul'
+              ..tipoRegistro = SubmissionTipoRegistro.manutencao
+              ..dataInclusao = DateTime(2026, 10, 10)
+              ..status = SubmissionStatus.gerado
+              ..protobufPath = '/path/to/manut.epub',
+            SubmissionRecord()
+              ..idSessao = 'mat_1'
+              ..idProtocolo = 'cadastro_material'
+              ..nomeProtocolo = 'Cadastro de Material de Manutenção'
+              ..tituloExibicao = 'Kit Parabolt Inox 316 + Chapeleta'
+              ..tipoRegistro = SubmissionTipoRegistro.material
+              ..dataInclusao = DateTime(2026, 10, 11)
+              ..status = SubmissionStatus.gerado
+              ..protobufPath = '/path/to/mat.epub',
+          ],
+        );
+
+        await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+        await _aguardarCargaHistorico(tester);
+
+        expect(find.text('MANUTENÇÕES'), findsOneWidget);
+        expect(find.text('MATERIAIS'), findsOneWidget);
+        expect(find.text('Via Diedro Sul'), findsOneWidget);
+        expect(find.text('Kit Parabolt Inox 316 + Chapeleta'), findsNothing);
+
+        await tester.tap(find.text('MATERIAIS'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kit Parabolt Inox 316 + Chapeleta'), findsOneWidget);
+        expect(find.text('Via Diedro Sul'), findsNothing);
+
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Abrir Relatório'), findsOneWidget);
+        expect(find.text('Editar'), findsOneWidget);
+        expect(find.text('Excluir'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Permite excluir relatório legado com artefato de assinatura e EPUB irmão sem erros',
+      (tester) async {
+        late Directory tempDir;
+        late BancoDadosLocal banco;
+        late SessionBundleManager sessionManager;
+        late File relatorioPdf;
+        late File relatorioEpubIrmao;
+        late Directory dirSessao;
+        late File arqAssinatura;
+        late SubmissionRecord record;
+
+        await tester.runAsync(() async {
+          tempDir = await Directory.systemTemp.createTemp('hist_screen_del_');
+          banco = await BancoDadosLocal.abrirEmMemoria();
+          sessionManager = SessionBundleManager(
+            baseDirectoryGetter: () async => tempDir,
+          );
+
+          relatorioPdf = File('${tempDir.path}/laudo_legado.pdf')
+            ..writeAsStringSync('pdf');
+          relatorioEpubIrmao = File('${tempDir.path}/laudo_legado.epub')
+            ..writeAsStringSync('epub');
+          dirSessao = await sessionManager.getSessionDirectory(
+            'sessao_legada_1',
+          );
+          arqAssinatura = File('${dirSessao.path}/assinatura_c_original.png')
+            ..writeAsBytesSync([1, 2, 3]);
+          final arqManifesto = File('${dirSessao.path}/registro.binarypb')
+            ..writeAsBytesSync([4, 5, 6]);
+
+          record = SubmissionRecord()
+            ..idSessao = 'sessao_legada_1'
+            ..idProtocolo = 'manutencao_ferragens'
+            ..nomeProtocolo = 'Manutenção Antiga com Assinatura'
+            ..tituloExibicao = 'Via Legada Com Assinatura'
+            ..tipoRegistro = SubmissionTipoRegistro.manutencao
+            ..dataInclusao = DateTime(2025, 8, 10)
+            ..status = SubmissionStatus.gerado
+            ..pdfPath = relatorioPdf.path
+            ..protobufPath = arqManifesto.path;
+
+          await banco.salvarSubmissao(record);
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              overrideLocalePtBr,
+              bancoDadosLocalProvider.overrideWithValue(banco),
+              sessionBundleManagerProvider.overrideWithValue(sessionManager),
+            ],
+            child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
+          ),
+        );
+        await _aguardarCargaHistorico(tester);
+
+        expect(find.text('Via Legada Com Assinatura'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Excluir'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Excluir Protocolo'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
+        await tester.pumpAndSettle();
+
+        expect(relatorioPdf.existsSync(), isFalse);
+        expect(relatorioEpubIrmao.existsSync(), isFalse);
+        expect(arqAssinatura.existsSync(), isFalse);
+        expect(dirSessao.existsSync(), isFalse);
+        expect(banco.listarSubmissoesSync(), isEmpty);
+
+        await tester.runAsync(() async {
+          await banco.fechar();
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
+      },
+    );
+
+    testWidgets(
+      'Menu de 3 pontinhos exibe "Criar cópia" tanto para GERADO quanto EM PROGRESSO e abre WizardScreen na nova sessão com sufixo (Cópia)',
+      (tester) async {
+        late Directory tempDir;
+        late BancoDadosLocal banco;
+        late SessionBundleManager sessionManager;
+        late SubmissionRecord recordGerado;
+        late SubmissionRecord recordRascunho;
+
+        const yamlTeste = '''
 protocolo:
   id: manutencao_ferragens
   nome: "Manutenção de Proteções Fixas"
@@ -508,142 +585,145 @@ protocolo:
                 obrigatorio: true
 ''';
 
-      await tester.runAsync(() async {
-        tempDir = await Directory.systemTemp.createTemp('hist_screen_dup_');
-        banco = await BancoDadosLocal.abrirEmMemoria();
-        sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
+        await tester.runAsync(() async {
+          tempDir = await Directory.systemTemp.createTemp('hist_screen_dup_');
+          banco = await BancoDadosLocal.abrirEmMemoria();
+          sessionManager = SessionBundleManager(
+            baseDirectoryGetter: () async => tempDir,
+          );
 
-        final regPb = Registro(
-          idSessao: 'sessao_orig_1',
-          idProtocolo: 'manutencao_ferragens',
-          versaoProtocolo: '1.0.0',
-          yamlConteudo: yamlTeste,
-          respostas: [
-            MapEntry('via_nome', Resposta(texto: 'Via do Diedro')),
-          ],
-        );
-        await sessionManager.saveManifest(
-          sessionId: 'sessao_orig_1',
-          binarypb: regPb.writeToBuffer(),
-        );
+          final regPb = Registro(
+            idSessao: 'sessao_orig_1',
+            idProtocolo: 'manutencao_ferragens',
+            versaoProtocolo: '1.0.0',
+            yamlConteudo: yamlTeste,
+            respostas: [
+              MapEntry('via_nome', Resposta(texto: 'Via do Diedro')),
+            ],
+          );
+          await sessionManager.saveManifest(
+            sessionId: 'sessao_orig_1',
+            binarypb: regPb.writeToBuffer(),
+          );
 
-        recordGerado = SubmissionRecord()
-          ..idSessao = 'sessao_orig_1'
-          ..idProtocolo = 'manutencao_ferragens'
-          ..nomeProtocolo = 'Manutenção de Proteções Fixas'
-          ..tituloExibicao = 'Via do Diedro'
-          ..tipoRegistro = SubmissionTipoRegistro.manutencao
-          ..dataInclusao = DateTime(2026, 10, 20)
-          ..status = SubmissionStatus.gerado
-          ..pdfPath = '/tmp/via.pdf';
+          recordGerado = SubmissionRecord()
+            ..idSessao = 'sessao_orig_1'
+            ..idProtocolo = 'manutencao_ferragens'
+            ..nomeProtocolo = 'Manutenção de Proteções Fixas'
+            ..tituloExibicao = 'Via do Diedro'
+            ..tipoRegistro = SubmissionTipoRegistro.manutencao
+            ..dataInclusao = DateTime(2026, 10, 20)
+            ..status = SubmissionStatus.gerado
+            ..pdfPath = '/tmp/via.pdf';
 
-        recordRascunho = SubmissionRecord()
-          ..idSessao = 'sessao_rasc_1'
-          ..idProtocolo = 'manutencao_ferragens'
-          ..nomeProtocolo = 'Manutenção de Proteções Fixas'
-          ..tituloExibicao = 'Via em Rascunho'
-          ..tipoRegistro = SubmissionTipoRegistro.manutencao
-          ..dataInclusao = DateTime(2026, 10, 19)
-          ..status = SubmissionStatus.emProgresso;
+          recordRascunho = SubmissionRecord()
+            ..idSessao = 'sessao_rasc_1'
+            ..idProtocolo = 'manutencao_ferragens'
+            ..nomeProtocolo = 'Manutenção de Proteções Fixas'
+            ..tituloExibicao = 'Via em Rascunho'
+            ..tipoRegistro = SubmissionTipoRegistro.manutencao
+            ..dataInclusao = DateTime(2026, 10, 19)
+            ..status = SubmissionStatus.emProgresso;
 
-        await banco.salvarSubmissao(recordGerado);
-        await banco.salvarSubmissao(recordRascunho);
-      });
+          await banco.salvarSubmissao(recordGerado);
+          await banco.salvarSubmissao(recordRascunho);
+        });
 
-      late WidgetRef capturedRef;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            overrideLocalePtBr,
-            bancoDadosLocalProvider.overrideWithValue(banco),
-            sessionBundleManagerProvider.overrideWithValue(sessionManager),
-            historyProvider.overrideWith(
-              (ref) => Stream.value([recordGerado, recordRascunho]),
-            ),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: Consumer(
-                builder: (context, ref, _) {
-                  capturedRef = ref;
-                  return const HistoryScreen();
-                },
+        late WidgetRef capturedRef;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              overrideLocalePtBr,
+              bancoDadosLocalProvider.overrideWithValue(banco),
+              sessionBundleManagerProvider.overrideWithValue(sessionManager),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) {
+                    capturedRef = ref;
+                    return const HistoryScreen();
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await _aguardarCargaHistorico(tester);
 
-      // Verifica "Criar cópia" no item EM PROGRESSO (segundo item)
-      final botoesMenu = find.byIcon(Icons.more_vert);
-      expect(botoesMenu, findsNWidgets(2));
-      await tester.tap(botoesMenu.at(1));
-      await tester.pumpAndSettle();
-      expect(find.text('Continuar preenchimento'), findsOneWidget);
-      expect(find.text('Criar cópia'), findsOneWidget);
+        final botoesMenu = find.byIcon(Icons.more_vert);
+        expect(botoesMenu, findsNWidgets(2));
+        await tester.tap(botoesMenu.at(1));
+        await tester.pumpAndSettle();
+        expect(find.text('Continuar preenchimento'), findsOneWidget);
+        expect(find.text('Criar cópia'), findsOneWidget);
 
-      // Fecha o menu do segundo item tocando fora
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
 
-      // Abre menu do primeiro item (GERADO) e toca em "Criar cópia"
-      await tester.tap(botoesMenu.at(0));
-      await tester.pumpAndSettle();
-      expect(find.text('Abrir Relatório'), findsOneWidget);
-      expect(find.text('Editar'), findsOneWidget);
-      expect(find.text('Criar cópia'), findsOneWidget);
+        await tester.tap(botoesMenu.at(0));
+        await tester.pumpAndSettle();
+        expect(find.text('Abrir Relatório'), findsOneWidget);
+        expect(find.text('Editar'), findsOneWidget);
+        expect(find.text('Criar cópia'), findsOneWidget);
 
-      await tester.tap(find.text('Criar cópia'));
-      await tester.pump();
+        await tester.tap(find.text('Criar cópia'));
+        await tester.pump();
 
-      // O diálogo de carregamento giratório deve aparecer enquanto a cópia inicia
-      expect(find.text('Criando cópia do relatório...'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+        expect(find.text('Criando cópia do relatório...'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsWidgets);
 
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
 
-      // Deve ter aberto o WizardScreen carregado na nova sessão com sufixo (Cópia)
-      expect(find.byType(WizardScreen), findsOneWidget);
-      final wizardState = capturedRef.read(wizardControllerProvider);
-      expect(wizardState.sessionId, isNot(equals('sessao_orig_1')));
-      expect(wizardState.answers['route_name']?.texto, equals('Via do Diedro (Cópia)'));
+        expect(find.byType(WizardScreen), findsOneWidget);
+        final wizardState = capturedRef.read(wizardControllerProvider);
+        expect(wizardState.sessionId, isNot(equals('sessao_orig_1')));
+        expect(
+          wizardState.answers['route_name']?.texto,
+          equals('Via do Diedro (Cópia)'),
+        );
 
-      await tester.runAsync(() async {
-        await capturedRef.read(wizardControllerProvider.notifier).flushAutoSave();
-        await banco.fechar();
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      });
-    });
+        await tester.runAsync(() async {
+          await capturedRef
+              .read(wizardControllerProvider.notifier)
+              .flushAutoSave();
+          await banco.fechar();
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
+      },
+    );
 
     testWidgets(
       'Renderiza títulos, abas, menus e diálogo de exclusão localizados em Inglês, Árabe e Japonês sem overflow visual',
       (tester) async {
-        final logs = [
-          SubmissionRecord()
-            ..idSessao = 's1'
-            ..nomeProtocolo = 'Route A'
-            ..dataInclusao = DateTime(2026, 5, 10)
-            ..status = SubmissionStatus.gerado
-            ..pdfPath = '/docs/a.pdf',
-          SubmissionRecord()
-            ..idSessao = 's2'
-            ..nomeProtocolo = 'Draft B'
-            ..dataInclusao = DateTime(2026, 5, 9)
-            ..status = SubmissionStatus.emProgresso,
-        ];
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 's1'
+              ..nomeProtocolo = 'Route A'
+              ..dataInclusao = DateTime(2026, 5, 10)
+              ..status = SubmissionStatus.gerado
+              ..pdfPath = '/docs/a.pdf',
+            SubmissionRecord()
+              ..idSessao = 's2'
+              ..nomeProtocolo = 'Draft B'
+              ..dataInclusao = DateTime(2026, 5, 9)
+              ..status = SubmissionStatus.emProgresso,
+          ],
+        );
 
         late WidgetRef refCapturado;
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               localesSistemaProvider.overrideWithValue(const [Locale('en')]),
-              historyProvider.overrideWith((ref) => Stream.value(logs)),
+              bancoDadosLocalProvider.overrideWithValue(banco),
             ],
             child: MaterialApp(
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -659,14 +739,13 @@ protocolo:
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await _aguardarCargaHistorico(tester);
 
         expect(tester.takeException(), isNull);
         expect(find.text('History'), findsOneWidget);
         expect(find.text('GENERATED'), findsOneWidget);
         expect(find.text('IN PROGRESS'), findsOneWidget);
 
-        // Abre menu do item GERADO em inglês e cancela exclusão
         final botoesMenu = find.byIcon(Icons.more_vert);
         await tester.tap(botoesMenu.at(0));
         await tester.pumpAndSettle();
@@ -675,7 +754,6 @@ protocolo:
         await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
         await tester.pumpAndSettle();
 
-        // Abre menu do item EM PROGRESSO em inglês
         await tester.tap(botoesMenu.at(1));
         await tester.pumpAndSettle();
         await tester.tapAt(const Offset(10, 10));
@@ -698,14 +776,15 @@ protocolo:
     );
 
     testWidgets(
-      'Exibe estado vazio em PT e EN ao alternar entre Manutenções e Materiais e estado de erro do provider',
+      'Exibe estado vazio em PT e EN ao alternar entre Manutenções e Materiais',
       (tester) async {
+        final banco = await _abrirBancoComRegistros(tester, registros: const []);
         late WidgetRef refCapturado;
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               localesSistemaProvider.overrideWithValue(const [Locale('pt')]),
-              historyProvider.overrideWith((ref) => Stream.value(const [])),
+              bancoDadosLocalProvider.overrideWithValue(banco),
             ],
             child: MaterialApp(
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -721,7 +800,7 @@ protocolo:
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await _aguardarCargaHistorico(tester);
 
         expect(find.text('Nenhum relatório preenchido.'), findsOneWidget);
         await tester.tap(find.text('MATERIAIS'));
@@ -740,21 +819,22 @@ protocolo:
         await tester.tap(find.text('MATERIALS'));
         await tester.pumpAndSettle();
         expect(find.text('No materials registered.'), findsOneWidget);
+      },
+    );
 
-        await tester.pumpWidget(
-          ProviderScope(
-            key: UniqueKey(),
-            overrides: [
-              overrideLocalePtBr,
-              historyProvider.overrideWith(
-                (ref) => Stream.error(Exception('Falha de leitura')),
-              ),
-            ],
-            child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Falha de leitura'), findsOneWidget);
+    testWidgets(
+      'Exibe mensagem de erro quando a leitura do SQLite falha com banco fechado',
+      (tester) async {
+        late BancoDadosLocal bancoFechado;
+        await tester.runAsync(() async {
+          bancoFechado = await BancoDadosLocal.abrirEmMemoria();
+          await bancoFechado.fechar();
+        });
+
+        await tester.pumpWidget(_montarTelaHistorico(banco: bancoFechado));
+        await _aguardarCargaHistorico(tester);
+
+        expect(find.textContaining('Erro:'), findsOneWidget);
       },
     );
 
@@ -766,31 +846,38 @@ protocolo:
         addTearDown(RegistroLogger.resetarParaTestes);
 
         final tempDir = Directory.systemTemp.createTempSync('hist_err_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
         final sessionManager = SessionBundleManager(
           baseDirectoryGetter: () async => tempDir,
         );
-        final logs = [
-          SubmissionRecord()
-            ..idSessao = 'sessao_inexistente'
-            ..nomeProtocolo = ''
-            ..tituloExibicao = ''
-            ..dataInclusao = DateTime(2026, 11, 8)
-            ..status = SubmissionStatus.emProgresso,
-        ];
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 'sessao_inexistente'
+              ..nomeProtocolo = ''
+              ..tituloExibicao = ''
+              ..dataInclusao = DateTime(2026, 11, 8)
+              ..status = SubmissionStatus.emProgresso,
+          ],
+        );
 
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               overrideLocalePtBr,
+              bancoDadosLocalProvider.overrideWithValue(banco),
               sessionBundleManagerProvider.overrideWithValue(sessionManager),
-              historyProvider.overrideWith((ref) => Stream.value(logs)),
             ],
             child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
           ),
         );
-        await tester.pumpAndSettle();
+        await _aguardarCargaHistorico(tester);
 
-        // Título fallback padrão 'Protocolo' quando tituloExibicao e nomeProtocolo são vazios
         expect(find.text('Protocolo'), findsOneWidget);
         await tester.tap(find.text('Protocolo'));
         await tester.pumpAndSettle();
@@ -811,33 +898,34 @@ protocolo:
         await tester.pumpAndSettle();
         expect(find.textContaining('Erro ao criar cópia:'), findsOneWidget);
         expect(loggerFake.errosRegistrados, hasLength(2));
-
-        tempDir.deleteSync(recursive: true);
       },
     );
 
     testWidgets(
       'Exibe Icons.cloud_done_outlined quando enviadoNuvem=true, Icons.cloud_upload_outlined quando enviadoNuvem=false e aciona sincronização manual',
       (tester) async {
-        final logs = [
-          SubmissionRecord()
-            ..idSessao = 's_sincronizado'
-            ..nomeProtocolo = 'Via na Nuvem'
-            ..dataInclusao = DateTime(2026, 11, 8)
-            ..status = SubmissionStatus.gerado
-            ..pdfPath = '/docs/a.pdf'
-            ..enviadoNuvem = true,
-          SubmissionRecord()
-            ..idSessao = 's_pendente'
-            ..nomeProtocolo = 'Via Pendente Upload'
-            ..dataInclusao = DateTime(2026, 11, 7)
-            ..status = SubmissionStatus.gerado
-            ..pdfPath = '/docs/b.pdf'
-            ..enviadoNuvem = false,
-        ];
+        final banco = await _abrirBancoComRegistros(
+          tester,
+          registros: [
+            SubmissionRecord()
+              ..idSessao = 's_sincronizado'
+              ..nomeProtocolo = 'Via na Nuvem'
+              ..dataInclusao = DateTime(2026, 11, 8)
+              ..status = SubmissionStatus.gerado
+              ..pdfPath = '/docs/a.pdf'
+              ..enviadoNuvem = true,
+            SubmissionRecord()
+              ..idSessao = 's_pendente'
+              ..nomeProtocolo = 'Via Pendente Upload'
+              ..dataInclusao = DateTime(2026, 11, 7)
+              ..status = SubmissionStatus.gerado
+              ..pdfPath = '/docs/b.pdf'
+              ..enviadoNuvem = false,
+          ],
+        );
 
-        await tester.pumpWidget(_buildScreen(customLogs: logs));
-        await tester.pumpAndSettle();
+        await tester.pumpWidget(_montarTelaHistorico(banco: banco));
+        await _aguardarCargaHistorico(tester);
 
         expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
         expect(find.byIcon(Icons.cloud_upload_outlined), findsOneWidget);

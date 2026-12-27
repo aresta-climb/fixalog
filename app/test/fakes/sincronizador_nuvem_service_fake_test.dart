@@ -8,7 +8,7 @@ import 'sincronizador_nuvem_service_fake.dart';
 
 void main() {
   group('ClienteHttpFixalogNuvemFake', () {
-    test('Armazena versões enviadas em memória, suporta upload retomável em chunks, consulta status e simula falhas de rede', () async {
+    test('armazena versões enviadas, lista laudos da conta e disponibiliza download público', () async {
       final fake = ClienteHttpFixalogNuvemFake();
       final status = await fake.enviarVersaoEpub(
         idSessao: 's1',
@@ -16,12 +16,34 @@ void main() {
         jwtSupabase: 'jwt',
         tokenAppCheck: 'appcheck',
       );
+
       expect(status, equals(201));
       expect(fake.ordemIdsEnviados, equals(['s1']));
       expect(fake.versoesRecebidasPorSessao['s1']?.length, equals(1));
       expect(await fake.baixarEpubPublico(idSessao: 's1'), isNotNull);
 
-      // Testa consultarStatusLaudo e enviarChunkEpub
+      fake.laudosRemotosConta.add(
+        MetadadosLaudoRemoto(
+          idSessao: 's1',
+          categoria: 'MANUTENCAO',
+          idProtocolo: 'manutencao_ferragens',
+          titulo: 'Via 1',
+          versaoAtual: 1,
+          atualizadoEm: DateTime.utc(2026, 11, 8),
+        ),
+      );
+      final lista = await fake.listarLaudosConta(
+        jwtSupabase: 'jwt',
+        tokenAppCheck: 'appcheck',
+      );
+      expect(lista, hasLength(1));
+    });
+
+    test('suporta upload retomável em blocos, consulta de progresso parcial e atraso configurável', () async {
+      final fake = ClienteHttpFixalogNuvemFake(
+        atrasoEnvioChunk: const Duration(milliseconds: 1),
+      );
+
       final statusInicial = await fake.consultarStatusLaudo(
         idSessao: 's_chunk',
         sha256: 'abc123',
@@ -77,13 +99,26 @@ void main() {
         statusFinal.verificacaoConcluida,
         equals(statusFinal.verificacaoTotal),
       );
+    });
 
-      fake.statusModeracaoForcadoPorSessao['s_chunk'] = 'bloqueado';
-      fake.motivoModeracaoForcadoPorSessao['s_chunk'] =
+    test('permite forçar status/motivo de moderação e erros HTTP definitivos por sessão', () async {
+      final fake = ClienteHttpFixalogNuvemFake();
+      await fake.enviarChunkEpub(
+        idSessao: 's_mod',
+        sha256: 'hash_mod',
+        index: 0,
+        total: 1,
+        chunkBytes: Uint8List.fromList([1, 2]),
+        jwtSupabase: 'jwt',
+        tokenAppCheck: 'appcheck',
+      );
+
+      fake.statusModeracaoForcadoPorSessao['s_mod'] = 'bloqueado';
+      fake.motivoModeracaoForcadoPorSessao['s_mod'] =
           'WORKERS_AI_S12_NSFW:OEBPS/midias/doc_p2.webp';
       final statusBloqueado = await fake.consultarStatusLaudo(
-        idSessao: 's_chunk',
-        sha256: 'abc123',
+        idSessao: 's_mod',
+        sha256: 'hash_mod',
         jwtSupabase: 'jwt',
         tokenAppCheck: 'appcheck',
       );
@@ -93,7 +128,6 @@ void main() {
         equals('WORKERS_AI_S12_NSFW:OEBPS/midias/doc_p2.webp'),
       );
 
-      // Simula erro HTTP >= 400 configurado por sessão
       fake.erroHttpPorSessao['s_erro_400'] = const ExcecaoApiFixalogNuvem(
         400,
         'Assinatura XML-DSig inválida.',
@@ -118,38 +152,11 @@ void main() {
         ),
         throwsA(isA<ExcecaoApiFixalogNuvem>()),
       );
+    });
 
-      fake.laudosRemotosConta.add(
-        MetadadosLaudoRemoto(
-          idSessao: 's1',
-          categoria: 'MANUTENCAO',
-          idProtocolo: 'manutencao_ferragens',
-          titulo: 'Via 1',
-          versaoAtual: 1,
-          atualizadoEm: DateTime.utc(2026, 11, 8),
-        ),
-      );
-      final lista = await fake.listarLaudosConta(
-        jwtSupabase: 'jwt',
-        tokenAppCheck: 'appcheck',
-      );
-      expect(lista.length, equals(1));
+    test('simula indisponibilidade de rede via flag estática ou verificadorRedeAtiva dinâmico', () async {
+      final fake = ClienteHttpFixalogNuvemFake(deveLancarErroRede: true);
 
-      final fakeComAtraso = ClienteHttpFixalogNuvemFake(
-        atrasoEnvioChunk: const Duration(milliseconds: 1),
-      );
-      final resComAtraso = await fakeComAtraso.enviarChunkEpub(
-        idSessao: 's_atraso',
-        sha256: 'hash_atraso',
-        index: 0,
-        total: 1,
-        chunkBytes: Uint8List.fromList([1, 2]),
-        jwtSupabase: 'jwt',
-        tokenAppCheck: 'appcheck',
-      );
-      expect(resComAtraso.finalizado, isTrue);
-
-      fake.deveLancarErroRede = true;
       await expectLater(
         fake.enviarVersaoEpub(
           idSessao: 's1',

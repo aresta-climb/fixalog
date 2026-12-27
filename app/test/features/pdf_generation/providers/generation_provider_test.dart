@@ -435,50 +435,70 @@ void main() {
     );
   });
 
-  test('Deve incorporar materiais assinados em OEBPS/materiais/<uuid>/, exibir seus títulos reais no nav.xhtml, validar ambas as assinaturas XML-DSig, atualizar na re-geração e manter fallback se removido do catálogo', () async {
-    // 1. Gerar e assinar um material v1 no catálogo
-    final registroMatV1 = Registro()
+  Future<void> prepararMaterialAssinado({
+    required String idSessaoMaterial,
+    required String nomeMaterial,
+    required String lote,
+    required String caminhoEpubMaterial,
+  }) async {
+    final registroMat = Registro()
       ..idProtocolo = 'cadastro_material'
       ..yamlConteudo = kYamlProtocoloMaterial
-      ..respostas['mat_nome'] = (Resposta()..texto = 'Chumbador Químico Inox 316 v1')
-      ..respostas['mat_codigo_associacao'] = (Resposta()..texto = 'LOTE-001');
+      ..respostas['mat_nome'] = (Resposta()..texto = nomeMaterial)
+      ..respostas['mat_codigo_associacao'] = (Resposta()..texto = lote);
     await sessionManager.saveManifest(
-      sessionId: 'uuid-mat-inox',
-      binarypb: Uint8List.fromList(registroMatV1.writeToBuffer()),
+      sessionId: idSessaoMaterial,
+      binarypb: Uint8List.fromList(registroMat.writeToBuffer()),
     );
-
-    final caminhoEpubMat = '${tempDir.path}/mat_inox.epub';
     await notifier.startGeneration(
       'Cadastro de Material',
-      caminhoEpubMat,
-      sessionId: 'uuid-mat-inox',
+      caminhoEpubMaterial,
+      sessionId: idSessaoMaterial,
     );
     expect(notifier.state.isComplete, isTrue);
+  }
+
+  Future<void> prepararSessaoManutencaoComMaterial({
+    required String idSessaoManutencao,
+    required String idSessaoMaterial,
+  }) async {
+    final grupoAcao = GrupoRepetido()
+      ..idLista = 'lista_acoes_via_c'
+      ..idItem = 'item_acao_1'
+      ..idTipo = 'grampo'
+      ..respostasItem['ref_mat_grampo'] = (Resposta()..texto = idSessaoMaterial);
+
+    final registroManut = Registro()
+      ..idProtocolo = 'manutencao_ferragens'
+      ..yamlConteudo = kYamlProtocoloManut
+      ..respostas['via_nome'] = (Resposta()..texto = 'Via Paredão Sul')
+      ..respostas['lista_materiais_c'] = (Resposta()..texto = idSessaoMaterial)
+      ..listas.add(grupoAcao);
+
+    await sessionManager.saveManifest(
+      sessionId: idSessaoManutencao,
+      binarypb: Uint8List.fromList(registroManut.writeToBuffer()),
+    );
+  }
+
+  test('Deve incorporar materiais assinados em OEBPS/materiais/<uuid>/ com títulos reais e assinaturas XML-DSig válidas', () async {
+    final caminhoEpubMat = '${tempDir.path}/mat_inox.epub';
+    await prepararMaterialAssinado(
+      idSessaoMaterial: 'uuid-mat-inox',
+      nomeMaterial: 'Chumbador Químico Inox 316 v1',
+      lote: 'LOTE-001',
+      caminhoEpubMaterial: caminhoEpubMat,
+    );
 
     final matRecordV1 = await banco.obterSubmissaoPorIdSessao('uuid-mat-inox');
     expect(matRecordV1, isNotNull);
     expect(matRecordV1!.isMaterial, isTrue);
     expect(matRecordV1.tituloExibicao, 'Chumbador Químico Inox 316 v1');
 
-    // 2. Gerar relatório de manutenção que utiliza 'uuid-mat-inox'
-    final grupoAcao = GrupoRepetido()
-      ..idLista = 'lista_acoes_via_c'
-      ..idItem = 'item_acao_1'
-      ..idTipo = 'grampo'
-      ..respostasItem['ref_mat_grampo'] = (Resposta()..texto = 'uuid-mat-inox');
-
-    final registroManut = Registro()
-      ..idProtocolo = 'manutencao_ferragens'
-      ..yamlConteudo = kYamlProtocoloManut
-      ..respostas['via_nome'] = (Resposta()..texto = 'Via Paredão Sul')
-      ..respostas['lista_materiais_c'] = (Resposta()..texto = 'uuid-mat-inox')
-      ..listas.add(grupoAcao);
-
-    await sessionManager.saveManifest(
-      sessionId: 'sessao-manut-1',
-      binarypb: Uint8List.fromList(registroManut.writeToBuffer()),
+    await prepararSessaoManutencaoComMaterial(
+      idSessaoManutencao: 'sessao-manut-1',
+      idSessaoMaterial: 'uuid-mat-inox',
     );
-
     final caminhoEpubManut = '${tempDir.path}/manut_1.epub';
     await notifier.startGeneration(
       'Manutenção de Ferragens',
@@ -487,17 +507,13 @@ void main() {
     );
     expect(notifier.state.isComplete, isTrue);
 
-    // 3. Verificar estrutura do EPUB da manutenção e validade das assinaturas XML-DSig
     final publicKeyPem = await cryptoService.getPublicKeyPem();
     final zipManut1 = ZipDecoder().decodeBytes(File(caminhoEpubManut).readAsBytesSync());
-    final mapaArquivosManut1 = <String, List<int>>{};
-    for (final f in zipManut1.files) {
-      if (f.isFile) {
-        mapaArquivosManut1[f.name] = f.content as List<int>;
-      }
-    }
+    final mapaArquivosManut1 = <String, List<int>>{
+      for (final f in zipManut1.files)
+        if (f.isFile) f.name: f.content as List<int>,
+    };
 
-    // Verifica que o material v1 está em OEBPS/materiais/uuid-mat-inox/ com registro.yaml e schemas .proto
     expect(
       mapaArquivosManut1.containsKey('OEBPS/materiais/uuid-mat-inox/META-INF/signatures.xml'),
       isTrue,
@@ -514,24 +530,15 @@ void main() {
       mapaArquivosManut1.containsKey('OEBPS/materiais/uuid-mat-inox/OEBPS/dados/wizard.proto'),
       isTrue,
     );
-    expect(
-      mapaArquivosManut1.containsKey('OEBPS/dados/registro.yaml'),
-      isTrue,
-    );
-    expect(
-      mapaArquivosManut1.containsKey('OEBPS/dados/registro.proto'),
-      isTrue,
-    );
-    expect(
-      mapaArquivosManut1.containsKey('OEBPS/dados/wizard.proto'),
-      isTrue,
-    );
+    expect(mapaArquivosManut1.containsKey('OEBPS/dados/registro.yaml'), isTrue);
+    expect(mapaArquivosManut1.containsKey('OEBPS/dados/registro.proto'), isTrue);
+    expect(mapaArquivosManut1.containsKey('OEBPS/dados/wizard.proto'), isTrue);
+
     final xhtmlMatEmbutidoV1 = utf8.decode(
       mapaArquivosManut1['OEBPS/materiais/uuid-mat-inox/OEBPS/relatorio.xhtml']!,
     );
     expect(xhtmlMatEmbutidoV1, contains('Chumbador Químico Inox 316 v1'));
 
-    // Verifica que o nav.xhtml e o relatorio.xhtml da manutenção apontam para materiais/uuid-mat-inox/OEBPS/relatorio.xhtml com o título real
     final navManut1 = utf8.decode(mapaArquivosManut1['OEBPS/nav.xhtml']!);
     expect(navManut1, contains('Chumbador Químico Inox 316 v1'));
     final xhtmlManut1 = utf8.decode(mapaArquivosManut1['OEBPS/relatorio.xhtml']!);
@@ -541,7 +548,6 @@ void main() {
     );
     expect(xhtmlManut1, contains('Chumbador Químico Inox 316 v1'));
 
-    // Valida assinatura XML-DSig principal da manutenção
     final sigManutXml = utf8.decode(mapaArquivosManut1['META-INF/signatures.xml']!);
     expect(
       xmlSigner.verificarAssinatura(
@@ -552,15 +558,12 @@ void main() {
       isTrue,
     );
 
-    // Valida assinatura XML-DSig original do material isoladamente a partir da subpasta OEBPS/materiais/uuid-mat-inox/
     const prefixoSubpasta = 'OEBPS/materiais/uuid-mat-inox/';
-    final arquivosSubpastaMat = <String, List<int>>{};
-    for (final entrada in mapaArquivosManut1.entries) {
-      if (entrada.key.startsWith(prefixoSubpasta)) {
-        arquivosSubpastaMat[entrada.key.substring(prefixoSubpasta.length)] =
-            entrada.value;
-      }
-    }
+    final arquivosSubpastaMat = <String, List<int>>{
+      for (final entrada in mapaArquivosManut1.entries)
+        if (entrada.key.startsWith(prefixoSubpasta))
+          entrada.key.substring(prefixoSubpasta.length): entrada.value,
+    };
     final sigMatOriginalXml = utf8.decode(
       arquivosSubpastaMat['META-INF/signatures.xml']!,
     );
@@ -572,28 +575,38 @@ void main() {
       ),
       isTrue,
     );
+  });
 
-    // 4. Editar e re-assinar o material no catálogo (v2) e re-gerar a manutenção -> deve atualizar para v2!
-    final registroMatV2 = Registro()
-      ..idProtocolo = 'cadastro_material'
-      ..yamlConteudo = kYamlProtocoloMaterial
-      ..respostas['mat_nome'] = (Resposta()..texto = 'Chumbador Químico Inox 316 v2 Repassivado')
-      ..respostas['mat_codigo_associacao'] = (Resposta()..texto = 'LOTE-002');
-    await sessionManager.saveManifest(
-      sessionId: 'uuid-mat-inox',
-      binarypb: Uint8List.fromList(registroMatV2.writeToBuffer()),
-    );
-    await notifier.startGeneration(
-      'Cadastro de Material',
-      caminhoEpubMat,
-      sessionId: 'uuid-mat-inox',
-    );
+  test('Deve atualizar material embutido para nova versão ao re-gerar manutenção após edição no catálogo', () async {
+    final caminhoEpubMat = '${tempDir.path}/mat_inox_v.epub';
+    final caminhoEpubManut = '${tempDir.path}/manut_v.epub';
 
-    // Re-gerar a manutenção
+    await prepararMaterialAssinado(
+      idSessaoMaterial: 'uuid-mat-inox',
+      nomeMaterial: 'Chumbador Químico Inox 316 v1',
+      lote: 'LOTE-001',
+      caminhoEpubMaterial: caminhoEpubMat,
+    );
+    await prepararSessaoManutencaoComMaterial(
+      idSessaoManutencao: 'sessao-manut-v',
+      idSessaoMaterial: 'uuid-mat-inox',
+    );
     await notifier.startGeneration(
       'Manutenção de Ferragens',
       caminhoEpubManut,
-      sessionId: 'sessao-manut-1',
+      sessionId: 'sessao-manut-v',
+    );
+
+    await prepararMaterialAssinado(
+      idSessaoMaterial: 'uuid-mat-inox',
+      nomeMaterial: 'Chumbador Químico Inox 316 v2 Repassivado',
+      lote: 'LOTE-002',
+      caminhoEpubMaterial: caminhoEpubMat,
+    );
+    await notifier.startGeneration(
+      'Manutenção de Ferragens',
+      caminhoEpubManut,
+      sessionId: 'sessao-manut-v',
     );
 
     final zipManut2 = ZipDecoder().decodeBytes(File(caminhoEpubManut).readAsBytesSync());
@@ -603,15 +616,35 @@ void main() {
           .content as List<int>,
     );
     expect(xhtmlMatEmbutidoV2, contains('Chumbador Químico Inox 316 v2 Repassivado'));
+  });
 
-    // 5. Excluir o material do catálogo local e re-gerar a manutenção -> deve manter fallback da cópia v2 já embutida!
+  test('Deve preservar cópia embutida do material ao re-gerar manutenção após exclusão do catálogo local', () async {
+    final caminhoEpubMat = '${tempDir.path}/mat_inox_del.epub';
+    final caminhoEpubManut = '${tempDir.path}/manut_del.epub';
+
+    await prepararMaterialAssinado(
+      idSessaoMaterial: 'uuid-mat-inox',
+      nomeMaterial: 'Chumbador Químico Inox 316 v2 Repassivado',
+      lote: 'LOTE-002',
+      caminhoEpubMaterial: caminhoEpubMat,
+    );
+    await prepararSessaoManutencaoComMaterial(
+      idSessaoManutencao: 'sessao-manut-del',
+      idSessaoMaterial: 'uuid-mat-inox',
+    );
+    await notifier.startGeneration(
+      'Manutenção de Ferragens',
+      caminhoEpubManut,
+      sessionId: 'sessao-manut-del',
+    );
+
     await banco.deletarSubmissaoPorIdSessao('uuid-mat-inox');
     File(caminhoEpubMat).deleteSync();
 
     await notifier.startGeneration(
       'Manutenção de Ferragens',
       caminhoEpubManut,
-      sessionId: 'sessao-manut-1',
+      sessionId: 'sessao-manut-del',
     );
     expect(notifier.state.isComplete, isTrue);
 

@@ -15,7 +15,9 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_image_compress_platform_interface/flutter_image_compress_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import 'dart:ui';
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart';
 import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
 import 'package:fixalog/core/models/local/submission_record.dart';
@@ -956,15 +958,17 @@ protocolo:
       expect(record.isMaterial, isTrue);
       expect(record.tituloExibicao, equals('Barra Roscada Inox 316 14cm'));
 
-      // Reconstrói em um novo container via loadSession
+      // Reconstrói em um novo container via loadSession (em Português explícito)
       final container2 = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(
             SessionBundleManager(baseDirectoryGetter: () async => tempDir),
           ),
         ],
       );
+      addTearDown(container2.dispose);
       await container2.read(wizardControllerProvider.notifier).loadSession(sessionId);
       final restored = container2.read(wizardControllerProvider);
 
@@ -977,6 +981,24 @@ protocolo:
       expect(restored.lists[subListKeyMigrada]!.first.id, equals(subItemId));
       expect(restored.lists[subListKeyMigrada]!.first.tipoLabel, equals('Detalhe / Etapa de Fabricação'));
       expect(restored.answers['det_description__$subItemId']?.texto, equals('Corte e repassivação ácida'));
+
+      // Também verifica reconstrução localizada em Italiano via loadSession
+      final containerIt = ProviderContainer(
+        overrides: [
+          criarOverrideLocaleSistema(const Locale('it', 'IT')),
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          sessionBundleManagerProvider.overrideWithValue(
+            SessionBundleManager(baseDirectoryGetter: () async => tempDir),
+          ),
+        ],
+      );
+      addTearDown(containerIt.dispose);
+      await containerIt.read(wizardControllerProvider.notifier).loadSession(sessionId);
+      final restoredIt = containerIt.read(wizardControllerProvider);
+      expect(
+        restoredIt.lists[subListKeyMigrada]!.first.tipoLabel,
+        isNot(equals('Detalhe / Etapa de Fabricação')),
+      );
     });
 
     test('obterItensParaRefMateriais lista materiais do catálogo ordenados por dataUltimaSelecao e filtra nas ações', () async {
@@ -1230,6 +1252,7 @@ protocolo:
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
         ],
@@ -1445,6 +1468,7 @@ protocolo:
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
         ],
@@ -1631,6 +1655,7 @@ protocolo:
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
         ],
@@ -1747,12 +1772,50 @@ protocolo:
       await notifier.duplicarSessao(idOriginal);
       final state3 = container.read(wizardControllerProvider);
       expect(state3.answers['mat_name']?.texto, equals('Kit Parabolt Inox (Cópia 3)'));
+
+      // Verifica localização do sufixo de cópia em Italiano ("(Copia)" / "(Copia 2)") e Neerlandês ("(Kopie)")
+      final containerIt = ProviderContainer(
+        overrides: [
+          criarOverrideLocaleSistema(const Locale('it', 'IT')),
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          sessionBundleManagerProvider.overrideWithValue(sessionManager),
+        ],
+      );
+      addTearDown(containerIt.dispose);
+      final notifierIt = containerIt.read(wizardControllerProvider.notifier);
+      final idCopiaIt1 = await notifierIt.duplicarSessao(idOriginal);
+      expect(
+        containerIt.read(wizardControllerProvider).answers['mat_name']?.texto,
+        equals('Kit Parabolt Inox (Copia)'),
+      );
+      await notifierIt.duplicarSessao(idCopiaIt1);
+      expect(
+        containerIt.read(wizardControllerProvider).answers['mat_name']?.texto,
+        equals('Kit Parabolt Inox (Copia 2)'),
+      );
+
+      final containerNl = ProviderContainer(
+        overrides: [
+          criarOverrideLocaleSistema(const Locale('nl', 'NL')),
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          sessionBundleManagerProvider.overrideWithValue(sessionManager),
+        ],
+      );
+      addTearDown(containerNl.dispose);
+      await containerNl
+          .read(wizardControllerProvider.notifier)
+          .duplicarSessao(idCopiaIt1);
+      expect(
+        containerNl.read(wizardControllerProvider).answers['mat_name']?.texto,
+        equals('Kit Parabolt Inox (Kopie)'),
+      );
     });
 
     test('loadSession e duplicarSessao migram automaticamente sessões legadas (manutencao_ferragens, abertura_via_v1, inspecao_visual_v1, registro_expresso v1)', () async {
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
         ],
@@ -1851,6 +1914,7 @@ protocolo:
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
+          overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
         ],

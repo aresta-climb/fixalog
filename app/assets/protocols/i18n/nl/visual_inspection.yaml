@@ -1,0 +1,141 @@
+protocolo:
+  nome: "Visuele Inspectie van Vaste Zekeringen"
+  descricao: "Rapport voor periodieke controle en visuele inspectie punt voor punt van bestaande vaste zekeringen zonder mechanische ingreep."
+blocos:
+  route:
+    titulo: "Blok 1 — Route-identificatie"
+    subtitulo: "Datum, locatie en gegevens van de geïnspecteerde route"
+  inspection:
+    titulo: "Blok 2 — Inspectie Punt voor Punt"
+    subtitulo: "Registreer de visuele staat van elk beoordeeld punt langs de route. Minimaal 1."
+  assessment:
+    titulo: "Blok 3 — Eindoordeel van de Route"
+    subtitulo: "Algemeen overzicht van de staat van de route na de visuele inspectie"
+conteudos:
+  route_notice:
+    titulo: "Route-identificatie"
+    corpo: "Vul de locatiegegevens en de datum van de visuele inspectie in. GPS-coördinaten zijn verplicht."
+  route_date:
+    label: "Inspectiedatum"
+    sublabel: "Automatisch ingevuld met de huidige datum (aanpasbaar)"
+  route_gps:
+    label: "GPS-locatie"
+  route_name:
+    label: "Routenaam"
+  route_sector:
+    label: "Sector / Massief"
+  route_peak:
+    label: "Top / Gebied"
+  vi_ap_position:
+    label: "Positie / Identificatie van het Punt"
+    sublabel: "Bijv.: 1e haak, 3e lijmhaak, cruxhaak"
+  vi_ap_condition:
+    label: "Algemene Staat van de Zekering"
+    sublabel: "Beoordeel visueel de fysieke integriteit van het metaal en de verankering."
+    opcoes:
+      good:
+        label: "Goed"
+        sublabel: "GEEN AFWIJKINGEN"
+      worn:
+        label: "Versleten / Aandacht"
+        sublabel: "MONITOREN"
+      critical:
+        label: "Kritiek / Afgekeurd"
+        sublabel: "VERVANGING VEREIST"
+  vi_ap_corrosion:
+    label: "Corrosie of Speling aanwezig?"
+    sublabel: "Controleer op roest, scheurtjes of een draaiend haakplaatje."
+  vi_ap_notes:
+    label: "Opmerkingen"
+  vi_ap_media:
+    label: "Bewijsmedia"
+    sublabel: "Voeg foto's of video's toe die de staat van het punt tonen"
+  vi_ba_position:
+    label: "Identificatie van de Standplaats"
+    sublabel: "Bijv.: Standplaats P1, Topanker"
+  vi_ba_condition:
+    label: "Algemene Staat van de Standplaats"
+    opcoes:
+      good:
+        label: "Goed"
+        sublabel: "GEEN AFWIJKINGEN"
+      worn:
+        label: "Versleten / Aandacht"
+        sublabel: "SLIJTAGE VAN RING/SCHAKEL MONITOREN"
+      critical:
+        label: "Kritiek / Afgekeurd"
+        sublabel: "DIRECT ONDERHOUD VEREIST"
+  vi_ba_corrosion:
+    label: "Corrosie of Diepe Groef aanwezig?"
+  vi_ba_notes:
+    label: "Opmerkingen"
+  vi_ba_media:
+    label: "Bewijsmedia"
+  vi_re_description:
+    label: "Locatie en Beschrijving van de Melding"
+  vi_re_condition:
+    label: "Aandachtsniveau"
+    opcoes:
+      informative:
+        label: "Informatief / Laag Risico"
+        sublabel: "Geen directe invloed op de veiligheid"
+      warning:
+        label: "Let op"
+        sublabel: "Vereist voorzichtigheid bij het klimmen of toekomstige schoonmaak"
+      critical:
+        label: "Kritiek Risico"
+        sublabel: "Risico op vallend gesteente of ongeval"
+  vi_re_media:
+    label: "Bewijsmedia (optioneel)"
+  inspection_list_c:
+    label: "Geïnspecteerde Punten"
+    sublabel: "Voeg elke beoordeelde zekering, standplaats of rotsconditie toe. Minimaal 1."
+  assessment_condition:
+    label: "Eindstatus van de route voor beklimming"
+    opcoes:
+      open:
+        label: "Vrijgegeven voor klimmen"
+        sublabel: "Zekeringen in goede visuele staat"
+      open_with_restrictions:
+        label: "Vrijgegeven met beperkingen"
+        sublabel: "Punten vragen aandacht — controleer opmerkingen"
+      closed:
+        label: "Gesloten / In Afwachting van Onderhoud"
+        sublabel: "Niet klimmen totdat onderhoud is uitgevoerd"
+  assessment_comments:
+    label: "Algemene samenvatting en opmerkingen van de inspectie (optioneel)"
+tipos_acao:
+  anchor_protection:
+    label: "Zekering / Haak"
+    sublabel: "Tussenhaak, keilbout, haakplaatje of lijmhaak"
+  belay_rappel_station:
+    label: "Standplaats / Abseilpunt"
+    sublabel: "Dubbele/drievoudige standplaats, ringen of kettingen"
+  rock_environment:
+    label: "Rots / Omgeving"
+    sublabel: "Los blok, instabiele schilfer, begroeiing of aanloop"
+opcoes:
+  good:
+    label: "Goed"
+    sublabel: "GEEN AFWIJKINGEN"
+  worn:
+    label: "Versleten / Aandacht"
+    sublabel: "MONITOREN"
+  critical:
+    label: "Kritiek / Afgekeurd"
+    sublabel: "VERVANGING VEREIST"
+  informative:
+    label: "Informatief / Laag Risico"
+    sublabel: "Geen directe invloed op de veiligheid"
+  warning:
+    label: "Let op"
+    sublabel: "Vereist voorzichtigheid bij het klimmen of toekomstige schoonmaak"
+  open:
+    label: "Vrijgegeven voor klimmen"
+    sublabel: "Zekeringen in goede visuele staat"
+  open_with_restrictions:
+    label: "Vrijgegeven met beperkingen"
+    sublabel: "Punten vragen aandacht — controleer opmerkingen"
+  closed:
+    label: "Gesloten / In Afwachting van Onderhoud"
+    sublabel: "Niet klimmen totdat onderhoud is uitgevoerd"

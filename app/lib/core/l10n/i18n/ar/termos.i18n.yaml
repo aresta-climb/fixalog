@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+tituloTela: "شروط الاستخدام والتدقيق التقني"
+erroCarregar: "تعذّر تحميل شروط الاستخدام المحلية. يرجى المحاولة مرة أخرى."
+botaoTentarNovamente: "إعادة المحاولة"
+botaoLerPolitica: "قراءة سياسة الخصوصية"
+checkboxDeclaro: "لقد قرأت وأوافق على شروط الاستخدام وسياسة الخصوصية."
+botaoAceitar: "قبول الشروط والمتابعة"
+politicaPrivacidadeTitulo: "سياسة الخصوصية - Fixalog"

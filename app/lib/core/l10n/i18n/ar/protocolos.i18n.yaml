@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "فني صيانة مستقل"
+saudacaoComNome: "رحلة موفقة، {nome}."
+saudacaoSemNome: "رحلة موفقة."
+secaoNovoRegistro: "سجل صيانة جديد"
+botaoIniciar: "بدء"
+tagPreventivo: "بروتوكول وقائي"
+tagTecnico: "بروتوكول تقني"
+tagRegistroLivre: "تسجيل حر"
+tagCatalogoInsumos: "كتالوج المواد والمعدات"
+cardInspecaoTitulo: "الفحص البصري\nلنقاط التثبيت الثابتة"
+cardManutencaoTitulo: "صيانة\nنقاط التثبيت الثابتة"
+cardAberturaTitulo: "فتح مسار تسلق"
+cardExpressoTitulo: "سجل سريع\n(صور + موقع)"
+cardMaterialTitulo: "تسجيل\nالمواد"

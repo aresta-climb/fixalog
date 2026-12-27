@@ -16,7 +16,7 @@ class AppConfigRecord {
   /// Data e hora exata em que o usuário aceitou os termos de uso.
   DateTime? dataHoraAceiteTermos;
 
-  /// Código ISO 639-1 do idioma preferido escolhido pelo usuário (ex.: 'pt', 'en', 'es', 'fr', 'de', 'ar', 'ja').
+  /// Código ISO 639-1 do idioma preferido escolhido pelo usuário (ex.: 'pt', 'en', 'es', 'fr', 'de', 'it', 'nl', 'ar', 'ja').
   /// Quando nulo, o aplicativo utiliza a detecção automática do idioma do sistema operacional com fallback para 'en'.
   String? idiomaPreferido;
 

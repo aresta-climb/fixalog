@@ -1,0 +1,164 @@
+protocolo:
+  nome: "Manutenzione delle Protezioni Fisse"
+  descricao: "Protocollo per la manutenzione e l'installazione di protezioni fisse (tasselli, piastrine, anelli, ancoraggi, pulizia e massi instabili)"
+blocos:
+  route:
+    titulo: "Blocco 1 — Identificazione della Via"
+    subtitulo: "Dati di data, posizione e identificazione della via sottoposta a manutenzione"
+  actions:
+    titulo: "Blocco 2 — Azioni di Manutenzione"
+    subtitulo: "Registra ciascuna azione eseguita su questa via. Minimo 1."
+  assessment:
+    titulo: "Blocco 3 — Valutazione e Chiusura"
+    subtitulo: "Valutazione finale della via e osservazioni"
+conteudos:
+  route_notice:
+    titulo: "Identificazione della Via"
+    corpo: "Compila i dati di posizione e la data della manutenzione. Le coordinate GPS sono obbligatorie."
+  route_date:
+    label: "Data della Manutenzione"
+    sublabel: "Compilata automaticamente con la data odierna (modificabile)"
+  route_gps:
+    label: "Posizione GPS"
+  route_name:
+    label: "Nome della Via"
+  route_sector:
+    label: "Settore / Falesia"
+  route_peak:
+    label: "Vetta / Area"
+  route_has_permission:
+    label: "Hai l'autorizzazione dell'apritore?"
+  route_permission_media:
+    label: "Media dell'autorizzazione (se presente)"
+  ai_instruction:
+    titulo: "Valutazione Visiva e Meccanica"
+    corpo: "Registra lo stato attuale prima di qualsiasi intervento. Quindi valuta visivamente (corrosione, crepe) e meccanicamente (serraggio). Classifica il risultato."
+  ai_media_before:
+    label: "Media prima dell'intervento"
+  ai_ap_notes:
+    label: "Osservazioni"
+  ai_rt_torque:
+    label: "Coppia applicata (Nm)"
+  ai_rt_notes:
+    label: "Osservazioni"
+  ai_rep_notice:
+    titulo: "Strategia di Sostituzione"
+    corpo: "Se il foro può essere riutilizzato, usa un ancoraggio chimico. Altrimenti, esegui un nuovo foro."
+  ref_mat_reuse_hole:
+    label: "Materiali utilizzati"
+    sublabel: "Seleziona i materiali dal catalogo installati in questo ancoraggio o registrane uno nuovo"
+  ai_rep_rh_media:
+    label: "Media dopo l'installazione"
+  ref_mat_new_location:
+    label: "Materiali utilizzati"
+    sublabel: "Seleziona i materiali dal catalogo installati in questo ancoraggio o registrane uno nuovo"
+  ai_rep_nl_notes:
+    label: "Giustificazione della nuova posizione"
+  ai_rep_nl_media:
+    label: "Media dopo l'installazione"
+  ai_rep_branch:
+    label: "Come verrà eseguita la sostituzione?"
+  ai_result:
+    label: "Risultato della valutazione"
+  na_instruction:
+    titulo: "Nuovo punto di ancoraggio"
+    corpo: "Seleziona i materiali installati dal tuo catalogo locale e registra i media dopo l'installazione."
+  ref_mat_new_anchor:
+    label: "Materiali utilizzati"
+    sublabel: "Seleziona i materiali dal catalogo installati in questo punto o registrane uno nuovo"
+  na_media:
+    label: "Media dopo l'installazione"
+  lr_notice:
+    titulo: "ATTENZIONE — Zona di Pericolo"
+    corpo: "La rimozione dei massi deve essere eseguita con la via chiusa e senza persone sottostanti."
+  lr_size:
+    label: "Dimensione approssimativa del masso"
+    opcoes:
+      small:
+        label: "Piccolo (dimensione di un pugno)"
+      medium:
+        label: "Medio (dimensione di un'anguria)"
+      large:
+        label: "Grande (più grande di un'anguria)"
+  lr_media_before:
+    label: "Media prima della rimozione"
+  lr_media_after:
+    label: "Media dopo la rimozione"
+  vc_media_before:
+    label: "Media prima della pulizia"
+  vc_notes:
+    label: "Descrizione della pulizia"
+  vc_media_after:
+    label: "Media dopo la pulizia"
+  oth_description:
+    label: "Descrizione dell'azione eseguita"
+  ref_mat_other:
+    label: "Materiali utilizzati (opzionale)"
+    sublabel: "Se questa azione ha utilizzato materiali dal catalogo, selezionali qui sotto"
+  oth_media:
+    label: "Media (opzionale)"
+  action_list_c:
+    label: "Azioni eseguite"
+    sublabel: "Aggiungi ciascuna azione di manutenzione. Minimo 1."
+  assessment_condition:
+    label: "Condizione finale della via per l'arrampicata"
+    opcoes:
+      open:
+        label: "Aperta all'arrampicata"
+        sublabel: "Via in buone condizioni"
+      open_with_restrictions:
+        label: "Aperta con restrizioni"
+        sublabel: "Verificare l'avviso prima dell'uso"
+      closed:
+        label: "Chiusa"
+        sublabel: "Non arrampicare fino a nuova manutenzione"
+  assessment_comments:
+    label: "Commenti aggiuntivi (opzionale)"
+ramos:
+  approved:
+    label: "Approvato — Nessun intervento"
+    sublabel: "Ancoraggio in buone condizioni"
+  retightened:
+    label: "Serraggio eseguito"
+    sublabel: "Ancoraggio riserrato con chiave dinamometrica"
+  replace:
+    label: "Sostituzione necessaria"
+    sublabel: "Ancoraggio con danno strutturale"
+  reuse_hole:
+    label: "Riutilizza il foro esistente"
+    sublabel: "Con ancoraggio chimico"
+  new_location:
+    label: "Nuova posizione di foratura"
+    sublabel: "Foratura in una posizione diversa"
+tipos_acao:
+  anchor_inspection:
+    label: "Ispezione di Ancoraggio"
+    sublabel: "Valutazione dello stato di un ancoraggio esistente"
+  new_anchor_point:
+    label: "Nuovo Punto di Ancoraggio"
+    sublabel: "Installazione di un nuovo ancoraggio"
+  loose_rock_removal:
+    label: "Rimozione di Masso Instabile"
+    sublabel: "Rimozione di roccia instabile"
+  vegetation_cleaning:
+    label: "Pulizia della Vegetazione"
+    sublabel: "Rimozione di piante lungo la via"
+  other:
+    label: "Altra Azione"
+    sublabel: "Azione non elencata sopra"
+opcoes:
+  small:
+    label: "Piccolo (dimensione di un pugno)"
+  medium:
+    label: "Medio (dimensione di un'anguria)"
+  large:
+    label: "Grande (più grande di un'anguria)"
+  open:
+    label: "Aperta all'arrampicata"
+    sublabel: "Via in buone condizioni"
+  open_with_restrictions:
+    label: "Aperta con restrizioni"
+    sublabel: "Verificare l'avviso prima dell'uso"
+  closed:
+    label: "Chiusa"
+    sublabel: "Non arrampicare fino a nuova manutenzione"

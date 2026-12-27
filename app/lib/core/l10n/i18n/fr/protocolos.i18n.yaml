@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Fixalog Contributors
+
+mantenedorIndependente: "ÉQUIPEUR INDÉPENDANT"
+saudacaoComNome: "Bonne sortie, {nome}."
+saudacaoSemNome: "Bonne sortie."
+secaoNovoRegistro: "NOUVEL ENREGISTREMENT DE MAINTENANCE"
+botaoIniciar: "DÉMARRER"
+tagPreventivo: "PROTOCOLE PRÉVENTIF"
+tagTecnico: "PROTOCOLE TECHNIQUE"
+tagRegistroLivre: "ENREGISTREMENT LIBRE"
+tagCatalogoInsumos: "CATALOGUE DE MATÉRIEL"
+cardInspecaoTitulo: "Inspection Visuelle\nd'Ancrages Fixes"
+cardManutencaoTitulo: "Maintenance\nd'Ancrages Fixes"
+cardAberturaTitulo: "Ouverture de Voie"
+cardExpressoTitulo: "Journal Express\n(Photos + Lieu)"
+cardMaterialTitulo: "Enregistrement\nde Matériel"

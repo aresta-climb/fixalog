@@ -33,8 +33,7 @@ class BotaoFeedback extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
+    final traducoes = ResolvedorIdioma.obterTraducoesContexto(context, ref);
 
     return SizedBox(
       width: double.infinity,
@@ -50,7 +49,7 @@ class BotaoFeedback extends ConsumerWidget {
         ),
         icon: const Icon(Icons.bug_report_outlined, size: 18),
         label: Text(
-          l10n.configBotaoFeedback,
+          traducoes.configuracoes.botaoFeedback,
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -71,7 +70,7 @@ class BotaoFeedback extends ConsumerWidget {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(l10n.feedbackSucessoEnvio),
+                  content: Text(traducoes.configuracoes.feedback.sucessoEnvio),
                   backgroundColor: const Color(0xFF1B3D2F),
                 ),
               );

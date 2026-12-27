@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/l10n/generated/strings.g.dart';
 import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../../core/models/local/identity_record.dart';
 import '../../../core/services/autenticacao_nuvem_service.dart';
@@ -49,7 +49,7 @@ final sessaoOidcConfigProvider = FutureProvider<SessaoUsuarioNuvem?>((
 
 /// Tela de Configurações e Governança Pericial do Fixalog.
 ///
-/// Reúne o seletor multilíngue (7 idiomas), resumo da identidade técnica e conta OIDC
+/// Reúne o seletor multilíngue (9 idiomas), resumo da identidade técnica e conta OIDC
 /// (incluindo fingerprint ECDSA P-256), auditoria de aceite dos Termos de Uso,
 /// acionamento do feedback in-app offline e links oficiais da comunidade Aresta Climb.
 class TelaConfiguracoes extends ConsumerWidget {
@@ -82,8 +82,7 @@ class TelaConfiguracoes extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ResolvedorIdioma.obterLocaleEfetivo(context, ref);
-    final l10n = ResolvedorIdioma.obterTraducoes(locale);
-    final ehPt = locale.languageCode == 'pt';
+    final traducoes = ResolvedorIdioma.obterTraducoes(locale);
 
     final banco = ref.watch(bancoDadosLocalProvider);
     final configApp = banco?.obterConfiguracaoSync(1);
@@ -152,7 +151,7 @@ class TelaConfiguracoes extends ConsumerWidget {
                 ),
                 const SizedBox(height: 32),
                 Text(
-                  ehPt ? 'Configurações' : l10n.homeAbaConfig,
+                  traducoes.configuracoes.titulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
@@ -161,25 +160,24 @@ class TelaConfiguracoes extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                _construirCardSeletorIdioma(ref, locale, l10n),
+                _construirCardSeletorIdioma(ref, locale, traducoes),
                 const SizedBox(height: 16),
                 _construirCardIdentidade(
                   context,
-                  ehPt: ehPt,
-                  l10n: l10n,
+                  traducoes: traducoes,
                   identidade: identidadeAsync.valueOrNull,
                   sessaoOidc: sessaoOidcAsync.valueOrNull,
                 ),
                 const SizedBox(height: 16),
                 _construirCardGovernancaTermos(
                   context,
-                  l10n: l10n,
+                  traducoes: traducoes,
                   versaoAceita: configApp?.versaoTermosAceita ?? 0,
                   dataHoraAceite: configApp?.dataHoraAceiteTermos,
                 ),
                 const SizedBox(height: 16),
                 _construirCardComunidadeEFeedback(
-                  l10n: l10n,
+                  traducoes: traducoes,
                   abrirUrl: abridorUrlExterna,
                 ),
                 const SizedBox(height: 24),
@@ -194,8 +192,9 @@ class TelaConfiguracoes extends ConsumerWidget {
   Widget _construirCardSeletorIdioma(
     WidgetRef ref,
     Locale locale,
-    AppLocalizations l10n,
+    Translations traducoes,
   ) {
+    final tCfg = traducoes.configuracoes;
     return Container(
       key: const Key('seletor_idioma_config'),
       padding: const EdgeInsets.all(16),
@@ -219,7 +218,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  l10n.seletorIdiomaTitulo,
+                  tCfg.seletorIdiomaTitulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -231,7 +230,7 @@ class TelaConfiguracoes extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            l10n.seletorIdiomaSubtitulo,
+            tCfg.seletorIdiomaSubtitulo,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.6),
               fontSize: 12,
@@ -337,11 +336,12 @@ class TelaConfiguracoes extends ConsumerWidget {
 
   Widget _construirCardIdentidade(
     BuildContext context, {
-    required bool ehPt,
-    required AppLocalizations l10n,
+    required Translations traducoes,
     required IdentityRecord? identidade,
     required SessaoUsuarioNuvem? sessaoOidc,
   }) {
+    final tCfg = traducoes.configuracoes;
+    final tLaudo = traducoes.relatorios.laudo;
     final nomeExibicao =
         (identidade?.nome ?? sessaoOidc?.nomeCompleto ?? '').trim();
     final clubeExibicao =
@@ -350,7 +350,7 @@ class TelaConfiguracoes extends ConsumerWidget {
 
     final textoContaOidc = sessaoOidc != null
         ? '${sessaoOidc.provedor.valor.toUpperCase()} (${sessaoOidc.email})'
-        : l10n.configContaOidcNaoVinculada;
+        : tCfg.contaOidcNaoVinculada;
 
     final fingerprintBruto = sessaoOidc?.fingerprintChavePublica ?? '';
 
@@ -377,9 +377,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  ehPt
-                      ? 'Conta e Identidade Criptográfica'
-                      : 'Cryptographic Identity & Account',
+                  tCfg.secaoIdentidadeTitulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -391,18 +389,18 @@ class TelaConfiguracoes extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           if (nomeExibicao.isNotEmpty) ...[
-            _construirLinhaMetadado(l10n.laudoRotuloNome, nomeExibicao),
+            _construirLinhaMetadado(tLaudo.rotuloNome, nomeExibicao),
             const SizedBox(height: 6),
           ],
           if (clubeExibicao.isNotEmpty) ...[
-            _construirLinhaMetadado(l10n.laudoRotuloAssociacao, clubeExibicao),
+            _construirLinhaMetadado(tLaudo.rotuloAssociacao, clubeExibicao),
             const SizedBox(height: 6),
           ],
-          _construirLinhaMetadado(l10n.configRotuloContaOidc, textoContaOidc),
+          _construirLinhaMetadado(tCfg.rotuloContaOidc, textoContaOidc),
           if (fingerprintBruto.isNotEmpty) ...[
             const SizedBox(height: 6),
             _construirLinhaMetadado(
-              l10n.configRotuloFingerprintChave,
+              tCfg.rotuloFingerprintChave,
               formatarFingerprintCurto(fingerprintBruto),
             ),
           ],
@@ -430,9 +428,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               ),
               icon: const Icon(Icons.key, size: 18),
               label: Text(
-                ehPt
-                    ? 'VINCULAR / EDITAR CONTA OIDC'
-                    : 'LINK / EDIT OIDC ACCOUNT',
+                tCfg.botaoGerenciarIdentidade,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -444,10 +440,11 @@ class TelaConfiguracoes extends ConsumerWidget {
 
   Widget _construirCardGovernancaTermos(
     BuildContext context, {
-    required AppLocalizations l10n,
+    required Translations traducoes,
     required int versaoAceita,
     required DateTime? dataHoraAceite,
   }) {
+    final tCfg = traducoes.configuracoes;
     return Container(
       key: const Key('card_governanca_termos_config'),
       padding: const EdgeInsets.all(16),
@@ -471,7 +468,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  l10n.configSecaoGovernancaTitulo,
+                  tCfg.secaoGovernancaTitulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -484,7 +481,7 @@ class TelaConfiguracoes extends ConsumerWidget {
           const SizedBox(height: 10),
           if (versaoAceita > 0) ...[
             Text(
-              l10n.configTermosVersaoAceita(versaoAceita),
+              tCfg.termosVersaoAceita(versao: versaoAceita),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
@@ -494,8 +491,8 @@ class TelaConfiguracoes extends ConsumerWidget {
             if (dataHoraAceite != null) ...[
               const SizedBox(height: 4),
               Text(
-                l10n.configTermosDataAceite(
-                  formatarDataHoraAceite(dataHoraAceite),
+                tCfg.termosDataAceite(
+                  dataHora: formatarDataHoraAceite(dataHoraAceite),
                 ),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.7),
@@ -505,7 +502,7 @@ class TelaConfiguracoes extends ConsumerWidget {
             ],
           ] else
             Text(
-              l10n.configTermosPendente,
+              tCfg.termosPendente,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.65),
                 fontSize: 13,
@@ -537,7 +534,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               ),
               icon: const Icon(Icons.description_outlined, size: 18),
               label: Text(
-                l10n.configBotaoConsultarTermos,
+                tCfg.botaoConsultarTermos,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
@@ -551,9 +548,10 @@ class TelaConfiguracoes extends ConsumerWidget {
   }
 
   Widget _construirCardComunidadeEFeedback({
-    required AppLocalizations l10n,
+    required Translations traducoes,
     required AbridorUrlExternaCallback abrirUrl,
   }) {
+    final tCfg = traducoes.configuracoes;
     final configRemota = ServicoConfiguracaoRemota.instancia;
 
     return Container(
@@ -579,7 +577,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  l10n.configSecaoComunidadeTitulo,
+                  tCfg.secaoComunidadeTitulo,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -612,7 +610,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               ),
               icon: const Icon(Icons.groups_outlined, size: 18),
               label: Text(
-                l10n.configBotaoWhatsapp,
+                tCfg.botaoWhatsapp,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
@@ -641,7 +639,7 @@ class TelaConfiguracoes extends ConsumerWidget {
               ),
               icon: const Icon(Icons.language_outlined, size: 18),
               label: Text(
-                l10n.configBotaoPortalWeb,
+                tCfg.botaoPortalWeb,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,

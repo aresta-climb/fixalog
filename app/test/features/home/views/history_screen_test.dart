@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fixalog/core/l10n/generated/app_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/features/home/views/history_screen.dart';
 import 'package:fixalog/features/home/providers/history_provider.dart';
@@ -18,10 +18,12 @@ import 'package:fixalog/features/wizard/views/wizard_screen.dart';
 import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart';
 import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
 import '../../../fakes/registro_logger_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 Widget _buildScreen({List<SubmissionRecord>? customLogs}) {
   return ProviderScope(
     overrides: [
+      overrideLocalePtBr,
       historyProvider.overrideWith((ref) {
         final logs = customLogs ?? List.generate(15, (index) {
           return SubmissionRecord()
@@ -136,6 +138,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
               historyProvider.overrideWith((ref) => Stream.value([record])),
             ],
@@ -231,6 +234,7 @@ protocolo:
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(banco),
               sessionBundleManagerProvider.overrideWithValue(sessionManager),
               historyProvider.overrideWith((ref) => Stream.value([record])),
@@ -444,6 +448,7 @@ protocolo:
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            overrideLocalePtBr,
             bancoDadosLocalProvider.overrideWithValue(banco),
             sessionBundleManagerProvider.overrideWithValue(sessionManager),
             historyProvider.overrideWith((ref) => Stream.value([record])),
@@ -549,6 +554,7 @@ protocolo:
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            overrideLocalePtBr,
             bancoDadosLocalProvider.overrideWithValue(banco),
             sessionBundleManagerProvider.overrideWithValue(sessionManager),
             historyProvider.overrideWith(
@@ -640,7 +646,7 @@ protocolo:
               historyProvider.overrideWith((ref) => Stream.value(logs)),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: Scaffold(
                 body: Consumer(
@@ -656,17 +662,17 @@ protocolo:
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('AUDIT HISTORY'), findsOneWidget);
-        expect(find.text('COMPLETED'), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('GENERATED'), findsOneWidget);
         expect(find.text('IN PROGRESS'), findsOneWidget);
 
         // Abre menu do item GERADO em inglês e cancela exclusão
         final botoesMenu = find.byIcon(Icons.more_vert);
         await tester.tap(botoesMenu.at(0));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('DELETE'));
+        await tester.tap(find.text('Delete'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'CANCEL'));
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
         await tester.pumpAndSettle();
 
         // Abre menu do item EM PROGRESSO em inglês
@@ -680,14 +686,14 @@ protocolo:
             .selecionarIdioma('ar');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('سجل المعاينات'), findsOneWidget);
+        expect(find.text('السجل'), findsOneWidget);
 
         await refCapturado
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('ja');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('監査履歴'), findsOneWidget);
+        expect(find.text('履歴'), findsOneWidget);
       },
     );
 
@@ -702,7 +708,7 @@ protocolo:
               historyProvider.overrideWith((ref) => Stream.value(const [])),
             ],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: ResolvedorIdioma.localesSuportados,
               home: Scaffold(
                 body: Consumer(
@@ -730,15 +736,16 @@ protocolo:
             .read(idiomaAtivoProvider.notifier)
             .selecionarIdioma('en');
         await tester.pumpAndSettle();
-        expect(find.text('No reports found'), findsOneWidget);
-        await tester.tap(find.text('MATERIALS (0)'));
+        expect(find.text('No reports completed.'), findsOneWidget);
+        await tester.tap(find.text('MATERIALS'));
         await tester.pumpAndSettle();
-        expect(find.text('No materials registered'), findsOneWidget);
+        expect(find.text('No materials registered.'), findsOneWidget);
 
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
             overrides: [
+              overrideLocalePtBr,
               historyProvider.overrideWith(
                 (ref) => Stream.error(Exception('Falha de leitura')),
               ),
@@ -774,6 +781,7 @@ protocolo:
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               sessionBundleManagerProvider.overrideWithValue(sessionManager),
               historyProvider.overrideWith((ref) => Stream.value(logs)),
             ],

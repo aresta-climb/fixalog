@@ -1,0 +1,29 @@
+# Tasks
+
+## 1. Fundação de Contratos, Assets Legais e Dependências `slang`
+
+- [x] 1.1 Sincronizar `aresta_api` (`origin/main`), copiar `idiomas_oficiais.dart` para `app/lib/core/contratos/idiomas_oficiais.g.dart` e incluir `'idiomas_oficiais'` em `app/test/architecture/paridade_contratos_aresta_api_test.dart`, validando via `flutter test test/architecture/paridade_contratos_aresta_api_test.dart`
+- [x] 1.2 Sincronizar `app/legal/repo` para o commit do PR 1 (`arestaclimb.com#33`), declarar `legal/repo/public/docs/{it,nl}/` e `assets/protocols/i18n/{it,nl}/` em `app/pubspec.yaml`, executar `ferramentas/atualizador_legal` para atualizar `app/lib/core/constantes/versao_legal.g.dart` confirmando `kVersaoLegal` inalterada + 4 novos hashes (`it`, `nl`), e adicionar `slang` + `slang_flutter` removendo `flutter: generate: true`
+- [x] 1.3 Criar `app/slang.yaml` (`base_locale: pt-BR`, `namespaces: true`, `lazy: false`) e estruturar os 9 módulos `.i18n.yaml` em `app/lib/core/l10n/i18n/` (`pt-BR`, `en`, `es`, `fr`, `de`, `it`, `nl`, `ja`, `ar`), cobrindo as 181 chaves existentes + todas as chaves resgatadas dos ~70 desvios `ehPt`, textos literais de `EpubDocumentBuilder`, `EpubPackagerService`, `GenerationNotifier`, `VisualizadorRelatorioScreen`, `HistoryScreen`, `IdentityFormViewModel`, `IdentitySetupScreen`, `SeletorTrechoVideoDialog`, `WizardScreen`, `main.dart` e `BetterFeedback` + plurais CLDR (6 formas no árabe), gerando `app/lib/core/l10n/generated/strings*.g.dart` via `dart run slang`
+
+## 2. Protocolos YAML em Italiano (`it`) e Holandês (`nl`) + `ProtocolParser`
+
+- [x] 2.1 Criar os 10 dicionários YAML em `app/assets/protocols/i18n/{it,nl}/{visual_inspection,maintenance,route_opening,express_log,material_registration}.yaml` preservando 100% dos IDs canônicos em inglês e atualizar `app/lib/core/services/protocol_parser.dart` para normalizar tags BCP 47 de forma uniforme em `garantirTraducoesCarregadas`, `obterTraducoesLocais` e `fromYaml` + registrar falhas inesperadas de leitura dos 5 protocolos canônicos no `RegistroLogger` (TDD em `protocol_parser_test.dart`)
+
+## 3. Refatoração de `ResolvedorIdioma`, Corte Limpo de `gen-l10n`, Laudos e Eliminação de Textos Hardcoded
+
+- [x] 3.1 Escrever testes Red em `app/test/core/l10n/resolvedor_idioma_test.dart` e `app/test/architecture/l10n_parity_test.dart` exigindo os 9 idiomas de `idiomasOficiaisAresta`, cache $O(1)$ com `PluralResolver` em `'pt'` sem erro de runtime do `slang`, remoção de `ehLocalePadraoRunnerTeste`, paridade 100% (sem chaves vazias nem órfãs), 45 dicionários YAML de protocolos e 18 documentos legais com aviso `pt-BR` (incluindo `'Braziliaans Portugees (pt-BR)'` sem hífen)
+- [x] 3.2 Refatorar `app/lib/core/l10n/resolvedor_idioma.dart` para os 9 idiomas (`idiomasOficiaisAresta`), motor `slang` (`Translations` em cache estático + `PluralResolver` para `'pt'`), negociação BCP 47 e remoção de `ehLocalePadraoRunnerTeste`, removendo integralmente `app/l10n.yaml`, `app/lib/core/l10n/arb/` e `app/lib/core/l10n/generated/app_localizations*.dart`
+- [x] 3.3 Atualizar `GenerationNotifier` (`generation_provider.dart`) para resolver o idioma efetivo via `idiomaAtivoProvider` / `ResolvedorIdioma.resolver` (mesmo com `idiomaPreferido == null`, garantindo fontes `NotoSansArabic`/`NotoSansJP` e `dir="rtl"`) e localizar `GenerationState.status`, migrar `EpubDocumentBuilder`, `EpubPackagerService` (`OEBPS/nav.xhtml`) e `ConstrutorArvoreRelatorio` para `slang` sem textos presos em português, e integrar `RegistroLogger.instancia.logError` com `StackTrace` em `TelaTermosDeUso`
+- [x] 3.4 Migrar `app/lib/main.dart` (`TranslationProvider` + `DelegadoLocalizacaoFeedback` + `GlobalMaterialLocalizations.delegates` + 9 `supportedLocales`), `AutenticacaoNuvemService` e todas as telas/ViewModels/diálogos (`HistoryScreen`, `HomeScreen`, `NewProtocolScreen`, `IdentitySetupScreen`, `IdentityFormViewModel`, `TelaContaExclusaoAgendada`, `TelaTermosDeUso`, `GenerationProgressDialog`, `VisualizadorRelatorioScreen`, `TelaConfiguracoes`, `WizardScreen`, `SeletorTrechoVideoDialog`, `BotaoFeedback`, `ConstrutorFeedbackUsuario`) para `slang`, eliminando os ~70 desvios `ehPt` e todos os textos literais vazando em português/inglês (preservando `Key('dropdown_idioma_config')`, `Key('opcao_idioma_$codigo')` e `Key('seletor_idioma_termos')`)
+- [x] 3.5 Atualizar os testes unitários, de widget (incluindo `formatador_data_exclusao_test.dart` e `tela_conta_exclusao_agendada_test.dart` cobrindo `it` e `nl`, e o helper `app/test/helpers/ambiente_teste_l10n.dart` + teste espelhado) e `integration_test/` impactados até toda a suíte existente e `l10n_parity_test.dart` passarem verdes
+
+## 4. Jornada Ponta a Ponta, Caos e Validação Integral
+
+- [x] 4.1 Implementar o teste de jornada ponta a ponta `app/test/core/l10n/jornada_internacionalizacao_e2e_test.dart` cobrindo boot em `it_IT` com `idiomaPreferido == null`, geração real de laudo via `GenerationNotifier` / `EpubDocumentBuilder` / `EpubPackagerService` em `it` e `ar` (verificando fontes `NotoSansArabic`, `dir="rtl"`, `nav.xhtml` localizado e zero português), troca manual em `TelaConfiguracoes` para `nl` e `ar` com persistência SQLite e carregamento de protocolo YAML com tag regional (`it-IT`, `nl-NL`) preservando IDs canônicos
+- [x] 4.2 Atualizar documentação de 9 idiomas em `app/test/caos/motor_robo_caotico.dart`, executar `flutter test test/caos/regressao_caminhos_test.dart`, `flutter analyze --fatal-infos --fatal-warnings` e `flutter test --coverage` confirmando 100% de cobertura nos módulos alterados e zero falhas em toda a suíte
+
+## Workflow follow-up
+
+- Concluir Portão 2 com `revisor-fix-1` (`CODIGO_APROVADO`) antes de arquivar a mudança OpenSpec.
+- Sincronizar delta specs para `openspec/specs/internacionalizacao-app/spec.md`, validar com `openspec validate --specs` e mover para `openspec/changes/archive/`.

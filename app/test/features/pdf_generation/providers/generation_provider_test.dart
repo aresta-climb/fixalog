@@ -4,10 +4,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
 import 'package:fixalog/core/models/local/submission_record.dart';
 import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
@@ -918,5 +920,85 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('Quando idiomaPreferido é nulo no banco, resolve o idioma ativo via provedor de locale (it e ar) sem cair em pt-BR', () async {
+    final yamlInspecao = File('assets/protocols/inspecao_visual.yaml').readAsStringSync();
+    final registro = Registro()
+      ..idProtocolo = 'inspecao_visual'
+      ..versaoProtocolo = '2'
+      ..yamlConteudo = yamlInspecao
+      ..respostas['via_nome'] = (Resposta()..texto = 'Via Dolomiti')
+      ..respostas['avaliacao_condicao'] = (Resposta()..texto = 'liberada');
+
+    await sessionManager.saveManifest(
+      sessionId: 'sessao-it-auto',
+      binarypb: Uint8List.fromList(registro.writeToBuffer()),
+    );
+
+    final containerIt = ProviderContainer(
+      overrides: [
+        bancoDadosLocalProvider.overrideWithValue(banco),
+        localeSistemaProvider.overrideWithValue(const Locale('it', 'IT')),
+        generationRecoveryProvider.overrideWithValue(recoveryService),
+        mediaCompressorProvider.overrideWithValue(mediaService),
+        sessionBundleManagerProvider.overrideWithValue(sessionManager),
+        cryptoServiceProvider.overrideWithValue(cryptoService),
+      ],
+    );
+    addTearDown(containerIt.dispose);
+
+    final outIt = '${tempDir.path}/relatorio_it_auto.epub';
+    final notifierIt = containerIt.read(generationProvider.notifier);
+    await notifierIt.startGeneration(
+      'Ispezione Visiva',
+      outIt,
+      sessionId: 'sessao-it-auto',
+    );
+    expect(notifierIt.state.isComplete, isTrue);
+
+    final zipIt = ZipDecoder().decodeBytes(File(outIt).readAsBytesSync());
+    final opfIt = utf8.decode(
+      zipIt.files.firstWhere((f) => f.name == 'OEBPS/content.opf').content as List<int>,
+    );
+    final xhtmlIt = utf8.decode(
+      zipIt.files.firstWhere((f) => f.name == 'OEBPS/relatorio.xhtml').content as List<int>,
+    );
+    expect(opfIt, contains('<dc:language>it</dc:language>'));
+    expect(xhtmlIt, contains('lang="it"'));
+    expect(xhtmlIt, contains('Ispezione Visiva delle Protezioni Fisse'));
+
+    // Também testa árabe (RTL + NotoSansArabic) com idiomaPreferido nulo
+    await sessionManager.saveManifest(
+      sessionId: 'sessao-ar-auto',
+      binarypb: Uint8List.fromList(registro.writeToBuffer()),
+    );
+    final notifierAr = GenerationNotifier(
+      mediaService,
+      recoveryService,
+      sessionManager,
+      banco,
+      epubBuilder,
+      epubPackager,
+      xmlSigner,
+      cryptoService,
+      null,
+      () => const Locale('ar'),
+    );
+    final outAr = '${tempDir.path}/relatorio_ar_auto.epub';
+    await notifierAr.startGeneration(
+      'الفحص البصري',
+      outAr,
+      sessionId: 'sessao-ar-auto',
+    );
+    expect(notifierAr.state.isComplete, isTrue);
+
+    final zipAr = ZipDecoder().decodeBytes(File(outAr).readAsBytesSync());
+    final nomesAr = zipAr.files.map((f) => f.name).toSet();
+    expect(nomesAr, contains('OEBPS/fonts/NotoSansArabic-Regular.ttf'));
+    final xhtmlAr = utf8.decode(
+      zipAr.files.firstWhere((f) => f.name == 'OEBPS/relatorio.xhtml').content as List<int>,
+    );
+    expect(xhtmlAr, contains('lang="ar" dir="rtl"'));
   });
 }

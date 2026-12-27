@@ -13,6 +13,7 @@ import 'package:fixalog/features/feedback/views/botao_feedback.dart';
 import 'package:fixalog/features/feedback/views/construtor_feedback_usuario.dart';
 
 import '../../../fakes/servico_fila_feedback_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 void main() {
   group('BotaoFeedback — Acionamento do BetterFeedback e Enfileiramento Offline', () {
@@ -24,6 +25,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(null),
               servicoFilaFeedbackProvider.overrideWithValue(filaFake),
             ],
@@ -81,6 +83,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              overrideLocalePtBr,
               bancoDadosLocalProvider.overrideWithValue(null),
               servicoFilaFeedbackProvider.overrideWithValue(filaFake),
             ],

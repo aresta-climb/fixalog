@@ -351,164 +351,206 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Trata erros de extração, ausência de caminhos, abertura externa, clique em URL PDF e localização',
-    (tester) async {
-      final loggerFake = RegistroLoggerFake();
-      RegistroLogger.instancia = loggerFake;
-      addTearDown(RegistroLogger.resetarParaTestes);
+  testWidgets('Exibe estado de erro e registra no logger quando caminhoEpub e caminhoXhtml estão ausentes', (tester) async {
+    final loggerFake = RegistroLoggerFake();
+    RegistroLogger.instancia = loggerFake;
+    addTearDown(RegistroLogger.resetarParaTestes);
 
-      // 1. Ausência de caminhoEpub e caminhoXhtml
-      await tester.pumpWidget(
-        criarTelaParaTeste(
-          key: const Key('v_sem_caminho'),
-          caminhoEpub: null,
-          caminhoXhtml: null,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    await tester.pumpWidget(
+      criarTelaParaTeste(
+        key: const Key('v_sem_caminho'),
+        caminhoEpub: null,
+        caminhoXhtml: null,
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      // 2. Falha de extração real (EPUB corrompido) e tentar novamente após restaurar o arquivo
-      final epubRecuperavel = File(p.join(tempDir.path, 'corrompido.epub'))
-        ..writeAsBytesSync([0x00, 0x01, 0x02]);
-      final extratorReal = EpubExtratorService(
-        obterDiretorioTemporario: () async => tempDir,
-      );
-      await tester.pumpWidget(
-        criarTelaParaTeste(
-          key: const Key('v_falha_ext'),
-          caminhoEpub: epubRecuperavel.path,
-          extratorService: extratorReal,
-        ),
-      );
-      await _aguardarExtracaoReal(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('Tentar novamente'), findsOneWidget);
-      epubRecuperavel.writeAsBytesSync(_criarEpubAssinadoTeste());
-      await tester.tap(find.text('Tentar novamente'));
-      await _aguardarExtracaoReal(tester);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('fake_webview')), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(loggerFake.errosRegistrados, hasLength(1));
+  });
 
-      // 3. Abertura externa e interceptação de URL .pdf
-      final abertos = <String>[];
-      Future<bool> Function(String url)? tratarUrl;
-      await tester.pumpWidget(
-        criarTelaParaTeste(
-          key: const Key('v_urls'),
-          caminhoEpub: '/meu/laudo.epub',
-          caminhoXhtml: '/cache/s1/OEBPS/relatorio.xhtml',
-          idSessao: 's1',
-          abrirArquivoProxy: (path) async => abertos.add(path),
-          aoRegistrarTratadorUrl: (fn) => tratarUrl = fn,
-          compartilharArquivosProxy: (paths, {text, subject}) async {
-            throw Exception('Falha share simulada');
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('Exibe erro ao falhar extração de EPUB corrompido e recupera ao tocar em Tentar novamente', (tester) async {
+    final loggerFake = RegistroLoggerFake();
+    RegistroLogger.instancia = loggerFake;
+    addTearDown(RegistroLogger.resetarParaTestes);
 
-      await tester.tap(find.byKey(const Key('btn_abrir_externo')));
-      await tester.pump();
-      expect(abertos.last, equals('/meu/laudo.epub'));
+    final epubRecuperavel = File(p.join(tempDir.path, 'corrompido.epub'))
+      ..writeAsBytesSync([0x00, 0x01, 0x02]);
+    final extratorReal = EpubExtratorService(
+      obterDiretorioTemporario: () async => tempDir,
+    );
 
-      expect(await tratarUrl!('materiais/u1/relatorio.xhtml'), isFalse);
-      expect(await tratarUrl!('midias/nf.pdf'), isTrue);
-      expect(await tratarUrl!('file:///tmp/nf2.pdf'), isTrue);
+    await tester.pumpWidget(
+      criarTelaParaTeste(
+        key: const Key('v_falha_ext'),
+        caminhoEpub: epubRecuperavel.path,
+        extratorService: extratorReal,
+      ),
+    );
+    await _aguardarExtracaoReal(tester);
+    await tester.pumpAndSettle();
 
-      // Erro ao exportar EPUB e ao compartilhar link exibe SnackBar
-      await tester.tap(find.byKey(const Key('btn_appbar_exportar_epub')));
-      await tester.pump();
-      expect(find.textContaining('Erro ao compartilhar EPUB'), findsOneWidget);
+    expect(find.text('Tentar novamente'), findsOneWidget);
+    expect(loggerFake.errosRegistrados, hasLength(1));
 
-      clienteHttp.epubsPublicosPorSessao['s1'] = _criarEpubAssinadoTeste();
-      await tester.tap(find.byKey(const Key('btn_appbar_compartilhar')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        find.textContaining('Erro ao compartilhar link web'),
-        findsOneWidget,
-      );
+    epubRecuperavel.writeAsBytesSync(_criarEpubAssinadoTeste());
+    await tester.tap(find.text('Tentar novamente'));
+    await _aguardarExtracaoReal(tester);
+    await tester.pumpAndSettle();
 
-      // Erro ao abrir externamente
-      await tester.pumpWidget(
-        criarTelaParaTeste(
-          key: const Key('v_erro_abrir'),
-          caminhoEpub: '/meu/laudo.epub',
-          caminhoXhtml: '/cache/s1/OEBPS/relatorio.xhtml',
-          abrirArquivoProxy: (path) async {
-            throw Exception('Falha abrir externo');
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('btn_appbar_abrir_externo')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.textContaining('Erro ao abrir aplicativo externo'),
-        findsOneWidget,
-      );
-      expect(loggerFake.errosRegistrados, hasLength(5));
+    expect(find.byKey(const Key('fake_webview')), findsOneWidget);
+  });
 
-      // 4. Localização em Inglês e Japonês sem overflow
-      late WidgetRef refCapturado;
-      await tester.pumpWidget(
-        ProviderScope(
-          key: UniqueKey(),
-          overrides: [
-            localesSistemaProvider.overrideWithValue(const [Locale('en')]),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            supportedLocales: ResolvedorIdioma.localesSuportados,
-            home: Consumer(
-              builder: (context, ref, _) {
-                refCapturado = ref;
-                return VisualizadorRelatorioScreen(
-                  key: const Key('v_i18n'),
-                  caminhoEpub: '/meu/laudo.epub',
-                  caminhoXhtml: '/cache/relatorio.xhtml',
-                  webViewBuilder: (context, path) => const SizedBox.shrink(),
-                );
-              },
-            ),
+  testWidgets('Abre arquivo externamente e intercepta cliques em links PDF sem bloquear navegação XHTML', (tester) async {
+    final abertos = <String>[];
+    Future<bool> Function(String url)? tratarUrl;
+
+    await tester.pumpWidget(
+      criarTelaParaTeste(
+        key: const Key('v_urls'),
+        caminhoEpub: '/meu/laudo.epub',
+        caminhoXhtml: '/cache/s1/OEBPS/relatorio.xhtml',
+        idSessao: 's1',
+        abrirArquivoProxy: (path) async => abertos.add(path),
+        aoRegistrarTratadorUrl: (fn) => tratarUrl = fn,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('btn_abrir_externo')));
+    await tester.pump();
+    expect(abertos.last, equals('/meu/laudo.epub'));
+
+    expect(await tratarUrl!('materiais/u1/relatorio.xhtml'), isFalse);
+    expect(await tratarUrl!('midias/nf.pdf'), isTrue);
+    expect(await tratarUrl!('file:///tmp/nf2.pdf'), isTrue);
+  });
+
+  testWidgets('Exibe SnackBar e reporta ao logger quando exportar EPUB ou compartilhar link web falham', (tester) async {
+    final loggerFake = RegistroLoggerFake();
+    RegistroLogger.instancia = loggerFake;
+    addTearDown(RegistroLogger.resetarParaTestes);
+
+    await tester.pumpWidget(
+      criarTelaParaTeste(
+        key: const Key('v_erros_share'),
+        caminhoEpub: '/meu/laudo.epub',
+        caminhoXhtml: '/cache/s1/OEBPS/relatorio.xhtml',
+        idSessao: 's1',
+        compartilharArquivosProxy: (paths, {text, subject}) async {
+          throw Exception('Falha share simulada');
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('btn_appbar_exportar_epub')));
+    await tester.pump();
+    expect(find.textContaining('Erro ao compartilhar EPUB'), findsOneWidget);
+
+    clienteHttp.epubsPublicosPorSessao['s1'] = _criarEpubAssinadoTeste();
+    await tester.tap(find.byKey(const Key('btn_appbar_compartilhar')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      find.textContaining('Erro ao compartilhar link web'),
+      findsOneWidget,
+    );
+    expect(loggerFake.errosRegistrados, hasLength(2));
+  });
+
+  testWidgets('Exibe SnackBar e reporta ao logger quando abrir externamente falha', (tester) async {
+    final loggerFake = RegistroLoggerFake();
+    RegistroLogger.instancia = loggerFake;
+    addTearDown(RegistroLogger.resetarParaTestes);
+
+    await tester.pumpWidget(
+      criarTelaParaTeste(
+        key: const Key('v_erro_abrir'),
+        caminhoEpub: '/meu/laudo.epub',
+        caminhoXhtml: '/cache/s1/OEBPS/relatorio.xhtml',
+        idSessao: 's1',
+        abrirArquivoProxy: (path) async {
+          throw Exception('Falha abrir externo');
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('btn_appbar_abrir_externo')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.textContaining('Erro ao abrir aplicativo externo'),
+      findsOneWidget,
+    );
+    expect(loggerFake.errosRegistrados, hasLength(1));
+  });
+
+  testWidgets('Renderiza ações localizadas em Inglês e Japonês sem erros de layout', (tester) async {
+    late WidgetRef refCapturado;
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          localesSistemaProvider.overrideWithValue(const [Locale('en')]),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: ResolvedorIdioma.localesSuportados,
+          home: Consumer(
+            builder: (context, ref, _) {
+              refCapturado = ref;
+              return VisualizadorRelatorioScreen(
+                key: const Key('v_i18n'),
+                caminhoEpub: '/meu/laudo.epub',
+                caminhoXhtml: '/cache/relatorio.xhtml',
+                webViewBuilder: (context, path) => const SizedBox.shrink(),
+              );
+            },
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('SHARE'), findsOneWidget);
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SHARE'), findsOneWidget);
 
-      await refCapturado
-          .read(idiomaAtivoProvider.notifier)
-          .selecionarIdioma('ja');
-      await tester.pumpAndSettle();
-      expect(find.text('共有'), findsOneWidget);
+    await refCapturado
+        .read(idiomaAtivoProvider.notifier)
+        .selecionarIdioma('ja');
+    await tester.pumpAndSettle();
+    expect(find.text('共有'), findsOneWidget);
+  });
 
-      // Exercita implementações estáticas padrão sem acionar processos do SO
-      final executorShareOriginal = VisualizadorRelatorioScreen.executorSharePlus;
-      final executorOpenOriginal = VisualizadorRelatorioScreen.executorOpenFilex;
-      VisualizadorRelatorioScreen.executorSharePlus = (_) async => null;
-      VisualizadorRelatorioScreen.executorOpenFilex = (_) async => null;
-      await VisualizadorRelatorioScreen.compartilharPadrao(
-        const ['/tmp/a.epub'],
-        text: 't',
-        subject: 's',
-      );
-      await VisualizadorRelatorioScreen.compartilharPadrao(
-        const [],
-        text: 't',
-      );
-      await VisualizadorRelatorioScreen.abrirArquivoPadrao('/tmp/a.epub');
-      VisualizadorRelatorioScreen.executorSharePlus = executorShareOriginal;
-      VisualizadorRelatorioScreen.executorOpenFilex = executorOpenOriginal;
-      expect(
-        () => VisualizadorRelatorioScreen.construirWebViewPadrao(
-          tester.element(find.byType(VisualizadorRelatorioScreen)),
-          '/cache/relatorio.xhtml',
-        ),
-        throwsA(anything),
-      );
-    },
-  );
+  testWidgets('Delega compartilhamento e abertura padrão via executores injetados sem mutar estado estático', (tester) async {
+    var chamadasShare = 0;
+    var chamadasOpen = 0;
+
+    await VisualizadorRelatorioScreen.compartilharPadrao(
+      const ['/tmp/a.epub'],
+      text: 't',
+      subject: 's',
+      executorShare: (_) async {
+        chamadasShare++;
+        return null;
+      },
+    );
+    await VisualizadorRelatorioScreen.compartilharPadrao(
+      const [],
+      text: 't',
+      executorShare: (_) async {
+        chamadasShare++;
+        return null;
+      },
+    );
+    await VisualizadorRelatorioScreen.abrirArquivoPadrao(
+      '/tmp/a.epub',
+      executorOpen: (_) async {
+        chamadasOpen++;
+        return null;
+      },
+    );
+
+    expect(chamadasShare, equals(2));
+    expect(chamadasOpen, equals(1));
+  });
 }

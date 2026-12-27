@@ -15,7 +15,6 @@ import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/providers.dart';
 import 'package:fixalog/core/services/sincronizador_nuvem_service.dart';
-import 'package:fixalog/features/home/providers/history_provider.dart';
 import 'package:fixalog/features/home/views/history_screen.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
@@ -204,6 +203,11 @@ void main() {
               ..dataInclusao = DateTime(2026, 6, 30)
               ..status = SubmissionStatus.emProgresso,
           ];
+          await tester.runAsync(() async {
+            for (final log in logsExemplo) {
+              await banco.salvarSubmissao(log);
+            }
+          });
 
           // 1. TelaTermosDeUso
           await verificarTelaSemOverflow(
@@ -265,7 +269,6 @@ void main() {
             overrides: [
               autenticacaoNuvemServiceProvider.overrideWithValue(authLogado),
               sincronizadorNuvemServiceProvider.overrideWithValue(sincronizador),
-              historyProvider.overrideWith((ref) => Stream.value(logsExemplo)),
             ],
           );
 
@@ -278,7 +281,6 @@ void main() {
             overrides: [
               autenticacaoNuvemServiceProvider.overrideWithValue(authLogado),
               sincronizadorNuvemServiceProvider.overrideWithValue(sincronizador),
-              historyProvider.overrideWith((ref) => Stream.value(logsExemplo)),
             ],
           );
 

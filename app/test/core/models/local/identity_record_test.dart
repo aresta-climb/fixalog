@@ -6,7 +6,7 @@ import 'package:fixalog/core/models/local/identity_record.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 
 void main() {
-  group('IdentityRecord Model Tests', () {
+  group('IdentityRecord — Testes de Modelo', () {
     test('instancia, serializa e persiste no SQLite em memoria corretamente', () async {
       final banco = await BancoDadosLocal.abrirEmMemoria();
       addTearDown(() async => await banco.fechar());

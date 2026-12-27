@@ -11,34 +11,36 @@ import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/gerenciador_notificacao_upload_laudo.dart';
 import 'package:fixalog/core/services/gravador_breadcrumbs.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
-import 'package:fixalog/features/home/providers/history_provider.dart';
-import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
-import 'package:fixalog/core/models/local/identity_record.dart';
 import '../../../fakes/plugin_notificacoes_locais_fake.dart';
 import '../../../helpers/ambiente_teste_l10n.dart';
 
-// Helper que envolve o widget numa árvore mínima com providers configurados.
-Widget _buildTestApp({IdentityRecord? identity}) {
+// Helper que envolve o widget numa árvore mínima sobre SQLite real em memória.
+Widget _buildTestApp({required BancoDadosLocal banco}) {
   return ProviderScope(
     overrides: [
       overrideLocalePtBr,
-      currentIdentityProvider.overrideWith(
-        (ref) async => identity ?? IdentityRecord(),
-      ),
-      historyProvider.overrideWith(
-        (ref) => Stream.value([]),
-      ),
+      bancoDadosLocalProvider.overrideWithValue(banco),
     ],
     child: const MaterialApp(home: HomeScreen()),
   );
 }
 
 void main() {
-  group('HomeScreen Shell Tests', () {
+  group('HomeScreen — Navegação entre Abas e Notificações', () {
+    late BancoDadosLocal banco;
+
+    setUp(() async {
+      banco = await BancoDadosLocal.abrirEmMemoria();
+    });
+
+    tearDown(() async {
+      await banco.fechar();
+    });
+
     testWidgets('Exibe o bottom navigation bar com os três itens', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(banco: banco));
       await tester.pump();
 
       expect(find.text('Novo Protocolo'), findsOneWidget);
@@ -49,7 +51,7 @@ void main() {
     testWidgets('Navegar para aba Configurações exibe o conteúdo correto', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(banco: banco));
       await tester.pump();
 
       await tester.tap(find.text('Configurações'));
@@ -59,40 +61,40 @@ void main() {
     });
 
     testWidgets('Inicia na aba "Novo Protocolo" por padrão', (tester) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(banco: banco));
       await tester.pump();
 
-      // A seção de protocolos está visível na aba inicial
       expect(find.text('NOVO REGISTRO DE MANUTENÇÃO'), findsOneWidget);
-      // A seção de histórico NÃO está na árvore enquanto a aba 0 está ativa
       expect(find.text('HISTÓRICO RECENTE'), findsNothing);
     });
 
     testWidgets('Trocar para aba Histórico exibe o conteúdo correto', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(banco: banco));
       await tester.pump();
 
-      // Toca no item "Histórico" no bottom bar
       await tester.tap(find.text('Histórico'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pumpAndSettle();
 
-      // Título específico da aba de histórico
       expect(find.text('Histórico'), findsWidgets);
       expect(find.text('LOGS TOTAIS'), findsOneWidget);
     });
 
     testWidgets('Voltar para aba Novo Protocolo após navegar', (tester) async {
       GravadorBreadcrumbs.resetarParaTestes();
-      await tester.pumpWidget(_buildTestApp());
+      await tester.pumpWidget(_buildTestApp(banco: banco));
       await tester.pump();
 
-      // Vai para Histórico
       await tester.tap(find.text('Histórico'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pumpAndSettle();
 
-      // Volta para Novo Protocolo
       await tester.tap(find.text('Novo Protocolo'));
       await tester.pumpAndSettle();
 
@@ -125,10 +127,6 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              currentIdentityProvider.overrideWith(
-                (ref) async => IdentityRecord(),
-              ),
-              historyProvider.overrideWith((ref) => Stream.value([])),
             ],
             child: MaterialApp(
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -216,10 +214,6 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              currentIdentityProvider.overrideWith(
-                (ref) async => IdentityRecord(),
-              ),
-              historyProvider.overrideWith((ref) => Stream.value([])),
             ],
             child: const MaterialApp(home: HomeScreen()),
           ),

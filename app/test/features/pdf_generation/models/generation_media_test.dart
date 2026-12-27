@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fixalog/features/pdf_generation/models/generation_media.dart';
 
 void main() {
-  group('GenerationMedia Model Tests', () {
+  group('GenerationMedia — Testes de Modelo', () {
     test('instancia com arquivo e descrição padrão', () {
       final file = File('/tmp/foto.jpg');
       final media = GenerationMedia(file: file);

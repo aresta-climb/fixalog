@@ -33,7 +33,7 @@ void main() {
       );
     });
 
-    test('getSessionDirectory should return correct path and create directory if not exists', () async {
+    test('getSessionDirectory retorna o caminho correto e cria o diretório quando não existe', () async {
       const sessionId = 'test-session-123';
       final dir = await manager.getSessionDirectory(sessionId);
 
@@ -134,7 +134,7 @@ void main() {
       expect(arquivoJson.readAsStringSync(), contains(idLegado));
     });
 
-    test('deleteSessionBundle should delete directory and all contents', () async {
+    test('deleteSessionBundle remove o diretório da sessão e todo o seu conteúdo', () async {
       const sessionId = 'session-to-delete';
 
       await manager.salvarRegistroSessao(

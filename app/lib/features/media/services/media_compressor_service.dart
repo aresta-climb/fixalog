@@ -152,17 +152,15 @@ class MediaCompressorService {
     } catch (_) {}
   }
 
-  /// Executor estático configurável para testes de [rasterizarPdfPadrao].
-  static Stream<PdfRaster> Function(Uint8List pdfBytes, {double dpi})
-  executorPrintingRaster = Printing.raster;
-
-  /// Rasterizador padrão utilizando [Printing.raster] para converter cada página do PDF em PNG.
+  /// Rasterizador padrão utilizando [Printing.raster] (ou [fonteRaster] injetada) para converter cada página do PDF em PNG.
   static Future<List<Uint8List>> rasterizarPdfPadrao(
     Uint8List pdfBytes, {
     double dpi = 150.0,
+    Stream<PdfRaster> Function(Uint8List pdfBytes, {double dpi})? fonteRaster,
   }) async {
+    final raster = fonteRaster ?? Printing.raster;
     final paginasPng = <Uint8List>[];
-    await for (final pagina in executorPrintingRaster(pdfBytes, dpi: dpi)) {
+    await for (final pagina in raster(pdfBytes, dpi: dpi)) {
       final pngBytes = await pagina.toPng();
       paginasPng.add(pngBytes);
     }

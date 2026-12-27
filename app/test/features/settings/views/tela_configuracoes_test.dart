@@ -16,7 +16,6 @@ import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/crypto_service.dart';
 import 'package:fixalog/features/feedback/services/servico_fila_feedback.dart';
 import 'package:fixalog/features/feedback/views/construtor_feedback_usuario.dart';
-import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/settings/views/tela_configuracoes.dart';
 
 import '../../../fakes/autenticacao_nuvem_service_fake.dart';
@@ -71,6 +70,7 @@ void main() {
           ..nome = 'Renato Auditor'
           ..clubeAssociacao = 'FEMERJ'
           ..dataRegistro = DateTime(2026, 11, 8);
+        await tester.runAsync(() => banco.salvarIdentidade(identidade));
 
         final urlsAbertas = <Uri>[];
 
@@ -80,7 +80,6 @@ void main() {
               bancoDadosLocalProvider.overrideWithValue(banco),
               autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
               servicoFilaFeedbackProvider.overrideWithValue(filaFake),
-              currentIdentityProvider.overrideWith((ref) async => identidade),
             ],
             child: BetterFeedback(
               feedbackBuilder: construtorFeedbackUsuario,
@@ -109,6 +108,9 @@ void main() {
           ),
         );
 
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         await tester.pumpAndSettle();
 
         // 1. Seletor de idioma
@@ -185,7 +187,6 @@ void main() {
               localesSistemaProvider.overrideWithValue(const [Locale('pt')]),
               autenticacaoNuvemServiceProvider.overrideWithValue(authSemSessao),
               servicoFilaFeedbackProvider.overrideWithValue(filaFake),
-              currentIdentityProvider.overrideWith((ref) async => null),
             ],
             child: BetterFeedback(
               feedbackBuilder: construtorFeedbackUsuario,

@@ -53,7 +53,7 @@ void main() {
     }
   });
 
-  group('MediaCompressorService Tests', () {
+  group('MediaCompressorService — Compressão de Mídias e Documentos', () {
     test('compressImage comprime para WebP qualidade 85 e 4MP (2048x2048)', () async {
       final imgOriginal = File('${tempDir.path}/foto.jpg');
       await imgOriginal.writeAsBytes([10, 20, 30]);
@@ -576,7 +576,7 @@ void main() {
       expect(File(thumb1).existsSync(), isTrue);
     });
 
-    test('filas de concorrencia, sobrescrita atomica, cache de video pronto, fallback PDF e excecoes funcionam com seguranca', () async {
+    test('compressImage e compressThumbnail sobrescrevem destino existente de forma atômica', () async {
       final imgOriginal = File('${tempDir.path}/foto_over.jpg')
         ..writeAsBytesSync([1, 2, 3]);
       final outImg = '${tempDir.path}/foto_over.webp';
@@ -584,17 +584,29 @@ void main() {
       File(outImg).writeAsBytesSync([0]);
       File(outThumb).writeAsBytesSync([0]);
 
-      // Sobrescreve destino existente
       expect(await service.compressImage(imgOriginal, outImg), isNotNull);
       expect(await service.compressThumbnail(imgOriginal, outThumb), isNotNull);
+    });
 
-      // Trata exceção lançada pelo compressor nativo
+    test('compressImage e compressThumbnail retornam null quando o compressor nativo lança exceção', () async {
+      final imgOriginal = File('${tempDir.path}/foto_err.jpg')
+        ..writeAsBytesSync([1, 2, 3]);
       fakeImageCompress.deveLancarErro = true;
-      expect(await service.compressImage(imgOriginal, outImg), isNull);
-      expect(await service.compressThumbnail(imgOriginal, outThumb), isNull);
-      fakeImageCompress.deveLancarErro = false;
 
-      // Pool de imagens (>2 simultâneas)
+      expect(
+        await service.compressImage(imgOriginal, '${tempDir.path}/err.webp'),
+        isNull,
+      );
+      expect(
+        await service.compressThumbnail(
+          imgOriginal,
+          '${tempDir.path}/err_thumb.jpg',
+        ),
+        isNull,
+      );
+    });
+
+    test('comprimirImagemSessao controla pool concorrente quando há mais de 3 imagens simultâneas', () async {
       for (int i = 1; i <= 4; i++) {
         await sessionManager.saveOriginalMedia(
           sessionId: 's_pool',
@@ -603,6 +615,7 @@ void main() {
           bytes: Uint8List.fromList([i]),
         );
       }
+
       final resPool = await Future.wait([
         service.comprimirImagemSessao(
           sessionManager: sessionManager,
@@ -626,8 +639,9 @@ void main() {
         ),
       ]);
       expect(resPool.whereType<File>().length, equals(4));
+    });
 
-      // Fila de vídeos (2 vídeos diferentes em paralelo) + cache de vídeo/poster já existentes em disco
+    test('transcodificarVideoSessao enfileira vídeos concorrentes e reutiliza cache pronto em disco', () async {
       final transcoderCriador = VideoTranscoderService(
         executador: (cmd) async {
           final m = RegExp(r'"([^"]+\.(?:mp4|jpg))"$').firstMatch(cmd);
@@ -653,6 +667,7 @@ void main() {
         extension: '.mp4',
         bytes: Uint8List.fromList([2]),
       );
+
       await Future.wait([
         serviceCriador.transcodificarVideoSessao(
           sessionManager: sessionManager,
@@ -665,7 +680,7 @@ void main() {
           mediaUuid: 'v2',
         ),
       ]);
-      // 2ª chamada para v1 retorna imediatamente do cache em disco
+
       final cacheVideo = await serviceCriador.transcodificarVideoSessao(
         sessionManager: sessionManager,
         sessionId: 's_vpool',
@@ -673,8 +688,9 @@ void main() {
       );
       expect(cacheVideo.video, isNotNull);
       expect(cacheVideo.poster, isNotNull);
+    });
 
-      // Fallback PDF quando compressImage falha e quando rasterizador lança erro
+    test('rasterizarDocumentoPdfSessao faz fallback quando compressão falha e retorna vazio quando rasterizador lança erro', () async {
       await sessionManager.saveOriginalMedia(
         sessionId: 's_pdf_fb',
         mediaUuid: 'doc_fb',
@@ -716,16 +732,15 @@ void main() {
         ),
         isEmpty,
       );
+    });
 
-      final executorOriginal = MediaCompressorService.executorPrintingRaster;
-      MediaCompressorService.executorPrintingRaster =
-          (pdfBytes, {double dpi = 150.0}) => Stream.fromIterable([
-            PdfRaster(1, 1, Uint8List.fromList([255, 0, 0, 255])),
-          ]);
+    test('rasterizarPdfPadrao converte páginas recebidas da fonteRaster injetada para PNG', () async {
       final pngsGerados = await MediaCompressorService.rasterizarPdfPadrao(
         Uint8List.fromList([1, 2, 3]),
+        fonteRaster: (pdfBytes, {double dpi = 150.0}) => Stream.fromIterable([
+          PdfRaster(1, 1, Uint8List.fromList([255, 0, 0, 255])),
+        ]),
       );
-      MediaCompressorService.executorPrintingRaster = executorOriginal;
       expect(pngsGerados.length, equals(1));
       expect(pngsGerados.first, isNotEmpty);
     });

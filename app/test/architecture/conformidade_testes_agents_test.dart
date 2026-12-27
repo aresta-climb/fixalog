@@ -245,5 +245,35 @@ void main() {
         );
       },
     );
+
+    test(
+      'pr-code-validator.yml deve executar flutter test --coverage com gate LCOV e testes Python do verify_signature.py',
+      () {
+        var workflow = File('../.github/workflows/pr-code-validator.yml');
+        if (!workflow.existsSync()) {
+          workflow = File('.github/workflows/pr-code-validator.yml');
+        }
+        expect(
+          workflow.existsSync(),
+          isTrue,
+          reason: 'O workflow .github/workflows/pr-code-validator.yml deve existir.',
+        );
+        final conteudo = workflow.readAsStringSync();
+
+        expect(conteudo, contains('flutter test --coverage'));
+        expect(
+          conteudo,
+          contains('tool/release_tools/verificar_cobertura_lcov.dart'),
+        );
+        expect(
+          conteudo,
+          contains('python -m unittest discover -s tests'),
+        );
+        expect(
+          conteudo,
+          contains('actions/setup-python@'),
+        );
+      },
+    );
   });
 }

@@ -17,6 +17,10 @@ const Map<String, String> kHashesLegais = {
   'es/politica-de-privacidade-fixalog.md': '611633aef91b60e20f5d274a8693c4ce3bb938ff44082ed78201318a7c3d1a73',
   'fr/termos-de-uso-fixalog.md': '4b6c4288f9f62feb987e3ca0f42f836556b284cf0de5b1129157be056c2bb030',
   'fr/politica-de-privacidade-fixalog.md': '44138330455ee9d024af9e698a2b1d8b9c20dce39e73e1acd7dd8ae4ed937e0d',
+  'it/termos-de-uso-fixalog.md': '77f29b21f80d5918074ee04eb636983d4a3dfeb41f5c9dd2111274f4b5d49ab5',
+  'it/politica-de-privacidade-fixalog.md': 'badd6dc294cf3ac02399f6c4e3d01cfed246e719ff981951ad589e10b239afac',
   'ja/termos-de-uso-fixalog.md': '0bf947799c9296a92b14fe99114ef417415045b02d319734d326769b8df4fdf5',
   'ja/politica-de-privacidade-fixalog.md': '76510fd49ca471bdb2eec8b4a40570285881d8a68ef81c341f2c6202bf4722fa',
+  'nl/termos-de-uso-fixalog.md': '8288554f5a28459239cc64ea2dd5addc62bb6b616082f0a89564607dc7538df5',
+  'nl/politica-de-privacidade-fixalog.md': 'ccdc195766be1de8ec8268ff11c652f109ea488917ef55c6e7a1aa408dc3d975',
 };

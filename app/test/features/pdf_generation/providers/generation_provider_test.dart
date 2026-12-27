@@ -751,6 +751,32 @@ void main() {
     expect(notifier.state.isComplete, isFalse);
   });
 
+  test('GenerationNotifier aceita estadoInicial opcional para renderização determinística sem mocks', () {
+    final inicial = GenerationState(
+      progress: 0.75,
+      status: 'Empacotando EPUB...',
+      sessionId: 'sessao_inicial',
+      title: 'Via Agulha',
+    );
+    final notifierInicial = GenerationNotifier(
+      mediaService,
+      recoveryService,
+      sessionManager,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      inicial,
+    );
+    expect(notifierInicial.state.progress, equals(0.75));
+    expect(notifierInicial.state.status, equals('Empacotando EPUB...'));
+    expect(notifierInicial.state.sessionId, equals('sessao_inicial'));
+    expect(notifierInicial.state.title, equals('Via Agulha'));
+  });
+
   test('GenerationNotifier pode ser instanciado com construtor padrão sem parâmetros opcionais', () {
     final n = GenerationNotifier(
       mediaService,

@@ -110,11 +110,12 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
     CryptoService? cryptoService,
     this._sincronizadorNuvem,
     this._provedorLocaleAtivo,
+    GenerationState? estadoInicial,
   ])  : _epubBuilder = epubBuilder ?? const EpubDocumentBuilder(),
         _epubPackager = epubPackager ?? EpubPackagerService(),
         _xmlSigner = xmlSigner ?? XmlDsigSigner(),
         _cryptoService = cryptoService ?? CryptoService(),
-        super(GenerationState());
+        super(estadoInicial ?? GenerationState());
 
   Future<Locale> _resolverLocaleEfetivoGeracao() async {
     String? idiomaPreferidoBanco;

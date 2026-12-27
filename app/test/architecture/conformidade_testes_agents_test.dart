@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Fixalog Contributors
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Remove comentários de linha simples para evitar falsos positivos na análise estática.
+String _removerComentariosLinha(String conteudo) {
+  return conteudo
+      .split('\n')
+      .map((linha) => linha.replaceFirst(RegExp(r'//.*$'), ''))
+      .join('\n');
+}
+
+/// Lista todos os arquivos `.dart` em `test/` e `integration_test/` excluindo gerados e este próprio auditor.
+List<File> _listarArquivosDartTeste() {
+  final arquivos = <File>[];
+  for (final nomeDir in const ['test', 'integration_test']) {
+    final dir = Directory(nomeDir);
+    if (!dir.existsSync()) continue;
+    for (final entidade in dir.listSync(recursive: true)) {
+      if (entidade is! File) continue;
+      final caminho = entidade.path.replaceAll(r'\', '/');
+      if (!caminho.endsWith('.dart')) continue;
+      if (caminho.endsWith('conformidade_testes_agents_test.dart')) continue;
+      arquivos.add(entidade);
+    }
+  }
+  return arquivos;
+}
+
+void main() {
+  group('Conformidade Arquitetural dos Testes com o AGENTS.md', () {
+    test(
+      'pubspec.yaml e pubspec.lock não devem declarar ou resolver mocktail ou mockito',
+      () {
+        final pubspec = File('pubspec.yaml').readAsStringSync();
+        final lock = File('pubspec.lock').readAsStringSync();
+
+        final padraoDependenciaProibida = RegExp(
+          r'^\s*(?:mocktail|mockito)\s*:',
+          multiLine: true,
+        );
+
+        expect(
+          padraoDependenciaProibida.hasMatch(pubspec),
+          isFalse,
+          reason:
+              'Violação do Princípio V (AGENTS.md): remova mocktail/mockito de app/pubspec.yaml.',
+        );
+        expect(
+          padraoDependenciaProibida.hasMatch(lock),
+          isFalse,
+          reason:
+              'Violação do Princípio V (AGENTS.md): execute flutter pub get para remover mocktail/mockito de app/pubspec.lock.',
+        );
+      },
+    );
+
+    test(
+      'nenhum teste em test/ ou integration_test/ deve importar mocktail/mockito ou declarar extends/with Mock',
+      () {
+        final padraoImportProibido = RegExp(
+          r'''import\s+['"]package:(?:mocktail|mockito)/''',
+        );
+        final padraoMockProibido = RegExp(r'\b(?:extends|with)\s+Mock\b');
+
+        final violacoes = <String>[];
+        for (final arquivo in _listarArquivosDartTeste()) {
+          final caminho = arquivo.path.replaceAll(r'\', '/');
+          final codigo = _removerComentariosLinha(arquivo.readAsStringSync());
+          if (padraoImportProibido.hasMatch(codigo)) {
+            violacoes.add('$caminho -> import proibido de mocktail/mockito');
+          }
+          if (padraoMockProibido.hasMatch(codigo)) {
+            violacoes.add('$caminho -> declaração proibida de extends/with Mock');
+          }
+        }
+
+        expect(
+          violacoes,
+          isEmpty,
+          reason:
+              'Violação do Princípio V (AGENTS.md): uso proibido de mocks dinâmicos encontrado:\n'
+              '${violacoes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+
+    test(
+      'nenhum arquivo *_test.dart deve conter testes pulados via skip:',
+      () {
+        final padraoSkip = RegExp(
+          r'''(?:,\s*|\(\s*)skip\s*:\s*(?:true|['"])''',
+        );
+        final violacoes = <String>[];
+
+        for (final arquivo in _listarArquivosDartTeste()) {
+          final caminho = arquivo.path.replaceAll(r'\', '/');
+          if (!caminho.endsWith('_test.dart')) continue;
+          final codigo = _removerComentariosLinha(arquivo.readAsStringSync());
+          if (padraoSkip.hasMatch(codigo)) {
+            violacoes.add(caminho);
+          }
+        }
+
+        expect(
+          violacoes,
+          isEmpty,
+          reason:
+              'Violação dos Princípios III e IV (AGENTS.md): testes pulados com skip: mascaram cobertura:\n'
+              '${violacoes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+
+    test(
+      'todo arquivo *_fake.dart em test/ deve possuir arquivo espelho *_fake_test.dart',
+      () {
+        final testDir = Directory('test');
+        expect(testDir.existsSync(), isTrue);
+
+        final ausentes = <String>[];
+        for (final entidade in testDir.listSync(recursive: true)) {
+          if (entidade is! File) continue;
+          final caminho = entidade.path.replaceAll(r'\', '/');
+          if (!caminho.endsWith('_fake.dart')) continue;
+
+          final espelho = caminho.replaceFirst(
+            RegExp(r'\.dart$'),
+            '_test.dart',
+          );
+          if (!File(espelho).existsSync()) {
+            ausentes.add('$caminho -> esperava existir: $espelho');
+          }
+        }
+
+        expect(
+          ausentes,
+          isEmpty,
+          reason:
+              'Violação do Princípio V (AGENTS.md): bibliotecas Fake devem possuir testes espelhados:\n'
+              '${ausentes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+
+    test(
+      'todo arquivo Dart em tool/ deve possuir arquivo espelho *_test.dart em test/tool/',
+      () {
+        final toolDir = Directory('tool');
+        if (!toolDir.existsSync()) return;
+
+        final ausentes = <String>[];
+        for (final entidade in toolDir.listSync(recursive: true)) {
+          if (entidade is! File) continue;
+          final caminho = entidade.path.replaceAll(r'\', '/');
+          if (!caminho.endsWith('.dart')) continue;
+
+          final relativo = caminho.replaceFirst(RegExp(r'^tool/'), '');
+          final espelho =
+              'test/tool/${relativo.replaceFirst(RegExp(r'\.dart$'), '_test.dart')}';
+          if (!File(espelho).existsSync()) {
+            ausentes.add('$caminho -> esperava existir: $espelho');
+          }
+        }
+
+        expect(
+          ausentes,
+          isEmpty,
+          reason:
+              'Violação do Princípio III (AGENTS.md): scripts em tool/ devem possuir testes espelhados em test/tool/:\n'
+              '${ausentes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+  });
+}

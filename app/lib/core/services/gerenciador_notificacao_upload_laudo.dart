@@ -5,6 +5,160 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+/// Fronteira fina de acesso às notificações locais e Foreground Service nativos.
+///
+/// Isola apenas os métodos efetivamente consumidos pelo Fixalog para que Fakes
+/// de teste implementem o contrato com verificação estática completa (sem `noSuchMethod`).
+abstract interface class ClienteNotificacoesLocais {
+  /// Inicializa o subsistema nativo de notificações e registra o callback de toque.
+  Future<bool?> inicializar({
+    required InitializationSettings settings,
+    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+  });
+
+  /// Cria um canal de notificação no Android (no-op em plataformas sem Android).
+  Future<void> criarCanalAndroid(AndroidNotificationChannel channel);
+
+  /// Solicita permissão de notificações no Android (retorna `null` fora do Android).
+  Future<bool?> solicitarPermissaoAndroid();
+
+  /// Solicita permissão de notificações no iOS (retorna `null` fora do iOS).
+  Future<bool?> solicitarPermissaoIOS({
+    bool alert = false,
+    bool badge = false,
+    bool sound = false,
+  });
+
+  /// Inicia ou atualiza o Foreground Service no Android.
+  ///
+  /// Retorna `true` quando o serviço Android foi acionado e `false` quando a
+  /// plataforma atual não expõe implementação Android (ex.: iOS).
+  Future<bool> iniciarServicoPrimeiroPlanoAndroid({
+    required int id,
+    String? title,
+    String? body,
+    AndroidNotificationDetails? notificationDetails,
+    String? payload,
+    Set<AndroidServiceForegroundType>? foregroundServiceTypes,
+  });
+
+  /// Encerra o Foreground Service no Android (no-op fora do Android).
+  Future<void> pararServicoPrimeiroPlanoAndroid();
+
+  /// Exibe ou atualiza uma notificação local padrão.
+  Future<void> exibir({
+    required int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails,
+    String? payload,
+  });
+
+  /// Cancela uma notificação local pelo [id].
+  Future<void> cancelar({required int id});
+}
+
+/// Implementação de produção de [ClienteNotificacoesLocais] sobre [FlutterLocalNotificationsPlugin].
+class ClienteNotificacoesLocaisPlugin implements ClienteNotificacoesLocais {
+  final FlutterLocalNotificationsPlugin _plugin;
+
+  /// Cria o adaptador de produção para [FlutterLocalNotificationsPlugin].
+  ClienteNotificacoesLocaisPlugin({FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  @override
+  Future<bool?> inicializar({
+    required InitializationSettings settings,
+    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+  }) => _plugin.initialize(
+    settings: settings,
+    onDidReceiveNotificationResponse: onDidReceiveNotificationResponse,
+  );
+
+  @override
+  Future<void> criarCanalAndroid(AndroidNotificationChannel channel) async {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(channel);
+  }
+
+  @override
+  Future<bool?> solicitarPermissaoAndroid() async {
+    return _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
+  }
+
+  @override
+  Future<bool?> solicitarPermissaoIOS({
+    bool alert = false,
+    bool badge = false,
+    bool sound = false,
+  }) async {
+    return _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: alert, badge: badge, sound: sound);
+  }
+
+  @override
+  Future<bool> iniciarServicoPrimeiroPlanoAndroid({
+    required int id,
+    String? title,
+    String? body,
+    AndroidNotificationDetails? notificationDetails,
+    String? payload,
+    Set<AndroidServiceForegroundType>? foregroundServiceTypes,
+  }) async {
+    final implAndroid = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (implAndroid == null) return false;
+    await implAndroid.startForegroundService(
+      id: id,
+      title: title,
+      body: body,
+      payload: payload,
+      notificationDetails: notificationDetails,
+      foregroundServiceTypes: foregroundServiceTypes,
+    );
+    return true;
+  }
+
+  @override
+  Future<void> pararServicoPrimeiroPlanoAndroid() async {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.stopForegroundService();
+  }
+
+  @override
+  Future<void> exibir({
+    required int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails,
+    String? payload,
+  }) => _plugin.show(
+    id: id,
+    title: title,
+    body: body,
+    payload: payload,
+    notificationDetails: notificationDetails,
+  );
+
+  @override
+  Future<void> cancelar({required int id}) => _plugin.cancel(id: id);
+}
+
 /// Gerenciador de notificações locais *sticky* para o envio de pacotes `.epub`
 /// e verificação assíncrona de mídias no servidor Fixalog.
 ///
@@ -17,7 +171,7 @@ class GerenciadorNotificacaoUploadLaudo {
   static final GerenciadorNotificacaoUploadLaudo instancia =
       GerenciadorNotificacaoUploadLaudo._interno();
 
-  FlutterLocalNotificationsPlugin _plugin;
+  ClienteNotificacoesLocais _plugin;
   bool _inicializado = false;
   bool _permissaoSolicitada = false;
   bool _servicoPrimeiroPlanoAtivo = false;
@@ -56,20 +210,20 @@ class GerenciadorNotificacaoUploadLaudo {
       'Avisos de conclusão da verificação de laudos prontos para compartilhamento';
 
   GerenciadorNotificacaoUploadLaudo._interno({
-    FlutterLocalNotificationsPlugin? plugin,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    ClienteNotificacoesLocais? plugin,
+  }) : _plugin = plugin ?? ClienteNotificacoesLocaisPlugin();
 
-  /// Construtor dedicado para testes com injeção explícita do plugin de notificações.
+  /// Construtor dedicado para testes com injeção explícita da fronteira de notificações.
   @visibleForTesting
   factory GerenciadorNotificacaoUploadLaudo.paraTestes({
-    required FlutterLocalNotificationsPlugin plugin,
+    required ClienteNotificacoesLocais plugin,
   }) {
     return GerenciadorNotificacaoUploadLaudo._interno(plugin: plugin);
   }
 
   /// Reinicia o estado interno do gerenciador para testes isolados.
   @visibleForTesting
-  void reiniciarParaTestes({FlutterLocalNotificationsPlugin? novoPlugin}) {
+  void reiniciarParaTestes({ClienteNotificacoesLocais? novoPlugin}) {
     if (novoPlugin != null) {
       _plugin = novoPlugin;
     }
@@ -121,36 +275,30 @@ class GerenciadorNotificacaoUploadLaudo {
         iOS: configIOS,
       );
 
-      await _plugin.initialize(
+      await _plugin.inicializar(
         settings: configuracoes,
         onDidReceiveNotificationResponse: _aoReceberToqueNotificacao,
       );
 
-      final implAndroid = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      if (implAndroid != null) {
-        await implAndroid.createNotificationChannel(
-          const AndroidNotificationChannel(
-            _idCanalProgresso,
-            _nomeCanalProgresso,
-            description: _descricaoCanalProgresso,
-            importance: Importance.low,
-            playSound: false,
-            enableVibration: false,
-            showBadge: false,
-          ),
-        );
-        await implAndroid.createNotificationChannel(
-          const AndroidNotificationChannel(
-            _idCanalConclusao,
-            _nomeCanalConclusao,
-            description: _descricaoCanalConclusao,
-            importance: Importance.defaultImportance,
-          ),
-        );
-      }
+      await _plugin.criarCanalAndroid(
+        const AndroidNotificationChannel(
+          _idCanalProgresso,
+          _nomeCanalProgresso,
+          description: _descricaoCanalProgresso,
+          importance: Importance.low,
+          playSound: false,
+          enableVibration: false,
+          showBadge: false,
+        ),
+      );
+      await _plugin.criarCanalAndroid(
+        const AndroidNotificationChannel(
+          _idCanalConclusao,
+          _nomeCanalConclusao,
+          description: _descricaoCanalConclusao,
+          importance: Importance.defaultImportance,
+        ),
+      );
       _inicializado = true;
     } catch (_) {
       // Ambiente sem suporte nativo a notificações
@@ -162,17 +310,8 @@ class GerenciadorNotificacaoUploadLaudo {
     _permissaoSolicitada = true;
     try {
       await inicializar();
-      final implAndroid = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      await implAndroid?.requestNotificationsPermission();
-
-      final implIOS = _plugin
-          .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin
-          >();
-      await implIOS?.requestPermissions(
+      await _plugin.solicitarPermissaoAndroid();
+      await _plugin.solicitarPermissaoIOS(
         alert: true,
         badge: true,
         sound: false,
@@ -187,11 +326,7 @@ class GerenciadorNotificacaoUploadLaudo {
     if (!_servicoPrimeiroPlanoAtivo) return;
     _servicoPrimeiroPlanoAtivo = false;
     try {
-      final implAndroid = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      await implAndroid?.stopForegroundService();
+      await _plugin.pararServicoPrimeiroPlanoAndroid();
     } catch (_) {}
   }
 
@@ -233,29 +368,24 @@ class GerenciadorNotificacaoUploadLaudo {
         ],
       );
 
-      final implAndroid = _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-
       var exibiuEmPrimeiroPlano = false;
-      if (implAndroid != null) {
-        try {
-          await implAndroid.startForegroundService(
-            id: id,
-            title: tituloLaudo,
-            body: corpo,
-            payload: idSessao,
-            notificationDetails: detalhesAndroid,
-            foregroundServiceTypes: {
-              AndroidServiceForegroundType.foregroundServiceTypeDataSync,
-            },
-          );
+      try {
+        exibiuEmPrimeiroPlano = await _plugin
+            .iniciarServicoPrimeiroPlanoAndroid(
+              id: id,
+              title: tituloLaudo,
+              body: corpo,
+              payload: idSessao,
+              notificationDetails: detalhesAndroid,
+              foregroundServiceTypes: {
+                AndroidServiceForegroundType.foregroundServiceTypeDataSync,
+              },
+            );
+        if (exibiuEmPrimeiroPlano) {
           _servicoPrimeiroPlanoAtivo = true;
-          exibiuEmPrimeiroPlano = true;
-        } catch (_) {
-          exibiuEmPrimeiroPlano = false;
         }
+      } catch (_) {
+        exibiuEmPrimeiroPlano = false;
       }
 
       if (!exibiuEmPrimeiroPlano) {
@@ -264,7 +394,7 @@ class GerenciadorNotificacaoUploadLaudo {
           presentBadge: false,
           presentSound: false,
         );
-        await _plugin.show(
+        await _plugin.exibir(
           id: id,
           title: tituloLaudo,
           body: corpo,
@@ -304,7 +434,7 @@ class GerenciadorNotificacaoUploadLaudo {
         presentSound: true,
       );
 
-      await _plugin.show(
+      await _plugin.exibir(
         id: id,
         title: tituloLaudo,
         body:
@@ -344,7 +474,7 @@ class GerenciadorNotificacaoUploadLaudo {
         presentSound: false,
       );
 
-      await _plugin.show(
+      await _plugin.exibir(
         id: id,
         title: tituloLaudo,
         body: motivo,
@@ -362,7 +492,7 @@ class GerenciadorNotificacaoUploadLaudo {
     try {
       await inicializar();
       await _pararServicoPrimeiroPlanoSeAtivo();
-      await _plugin.cancel(id: _idNotificacaoParaSessao(idSessao));
+      await _plugin.cancelar(id: _idNotificacaoParaSessao(idSessao));
     } catch (_) {}
   }
 }

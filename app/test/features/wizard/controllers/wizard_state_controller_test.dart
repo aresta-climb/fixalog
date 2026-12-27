@@ -8,15 +8,13 @@
 // Uso: flutter test test/wizard_state_controller_test.dart
 
 import 'dart:io';
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:flutter_image_compress_platform_interface/flutter_image_compress_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'dart:ui';
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
+import '../../../fakes/compressor_imagem_nativo_fake.dart';
 import '../../../helpers/ambiente_teste_l10n.dart';
 import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart';
 import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
@@ -28,34 +26,6 @@ import 'package:fixalog/core/services/migrador_protocolo_registro.dart';
 import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/media/services/video_transcoder_service.dart';
 import 'package:fixnum/fixnum.dart';
-
-class _FakeImageCompressPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements FlutterImageCompressPlatform {
-  @override
-  FlutterImageCompressValidator get validator =>
-      FlutterImageCompressValidator(const MethodChannel('flutter_image_compress'));
-
-  @override
-  Future<XFile?> compressAndGetFile(
-    String path,
-    String targetPath, {
-    int minWidth = 1920,
-    int minHeight = 1080,
-    int inSampleSize = 1,
-    int quality = 95,
-    int rotate = 0,
-    bool autoCorrectionAngle = true,
-    CompressFormat format = CompressFormat.jpeg,
-    bool keepExif = false,
-    int numberOfRetries = 5,
-  }) async {
-    final file = File(targetPath);
-    await file.create(recursive: true);
-    await file.writeAsBytes([1, 2, 3, 4]);
-    return XFile(targetPath);
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Builders para construir protos de teste sem YAML
@@ -1383,7 +1353,6 @@ protocolo:
     });
 
     test('dispara pré-processamento não-bloqueante em background no MediaCompressorService ao anexar fotos e vídeos', () async {
-      FlutterImageCompressPlatform.instance = _FakeImageCompressPlatform();
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final comandosVideo = <String>[];
       final transcoder = VideoTranscoderService(
@@ -1400,6 +1369,7 @@ protocolo:
       );
       final mediaCompressor = MediaCompressorService(
         videoTranscoderService: transcoder,
+        compressorImagem: CompressorImagemNativoFake(),
       );
 
       final container = ProviderContainer(
@@ -1533,7 +1503,6 @@ protocolo:
     });
 
     test('loadSession verifica midias da sessao e dispara pre-processamento em 2o plano quando arquivos finais nao existem', () async {
-      FlutterImageCompressPlatform.instance = _FakeImageCompressPlatform();
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final transcoder = VideoTranscoderService(
         executador: (cmd) async {
@@ -1548,6 +1517,7 @@ protocolo:
       );
       final mediaCompressor = MediaCompressorService(
         videoTranscoderService: transcoder,
+        compressorImagem: CompressorImagemNativoFake(),
       );
 
       final container = ProviderContainer(
@@ -1651,13 +1621,17 @@ protocolo:
     });
 
     test('duplicarSessao clona respostas, listas e midias com sufixo incremental (Cópia), (Cópia 2), (Cópia 3) e atualiza data atual', () async {
-      FlutterImageCompressPlatform.instance = _FakeImageCompressPlatform();
       final sessionManager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
       final container = ProviderContainer(
         overrides: [
           overrideLocalePtBr,
           bancoDadosLocalProvider.overrideWithValue(banco),
           sessionBundleManagerProvider.overrideWithValue(sessionManager),
+          mediaCompressorProvider.overrideWithValue(
+            MediaCompressorService(
+              compressorImagem: CompressorImagemNativoFake(),
+            ),
+          ),
         ],
       );
       addTearDown(container.dispose);

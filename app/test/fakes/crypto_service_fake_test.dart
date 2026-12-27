@@ -57,6 +57,17 @@ void main() {
         throwsException,
       );
       await expectLater(fakeFalha.signDocument([1]), throwsException);
+
+      final fakeSemCert = CryptoServiceFake(retornarCertificadoNulo: true);
+      await fakeSemCert.generateAndStoreKeysIfNeeded();
+      await fakeSemCert.generateX509Certificate('Renato');
+      expect(await fakeSemCert.obterCertificadoX509Pem(), isNull);
+
+      final fakeErroChavePriv = CryptoServiceFake(
+        deveFalharLeituraChavePrivada: true,
+      );
+      await fakeErroChavePriv.generateAndStoreKeysIfNeeded();
+      await expectLater(fakeErroChavePriv.getPrivateKeyPem(), throwsException);
     });
   });
 }

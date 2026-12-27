@@ -13,7 +13,7 @@ String _removerComentariosLinha(String conteudo) {
       .join('\n');
 }
 
-/// Lista todos os arquivos `.dart` em `test/` e `integration_test/` excluindo gerados e este próprio auditor.
+/// Lista todos os arquivos `.dart` em `test/` e `integration_test/` excluindo este próprio auditor.
 List<File> _listarArquivosDartTeste() {
   final arquivos = <File>[];
   for (final nomeDir in const ['test', 'integration_test']) {
@@ -89,6 +89,42 @@ void main() {
     );
 
     test(
+      'nenhum arquivo em test/ ou integration_test/ deve usar noSuchMethod, extends Fake ou http/testing.dart (MockClient)',
+      () {
+        final padraoNoSuchMethod = RegExp(r'\bnoSuchMethod\s*\(');
+        final padraoExtendsFake = RegExp(r'\bextends\s+Fake\b');
+        final padraoHttpMock = RegExp(
+          r'''package:http/testing\.dart|\bMockClient\b''',
+        );
+
+        final violacoes = <String>[];
+        for (final arquivo in _listarArquivosDartTeste()) {
+          final caminho = arquivo.path.replaceAll(r'\', '/');
+          final codigo = _removerComentariosLinha(arquivo.readAsStringSync());
+          if (padraoNoSuchMethod.hasMatch(codigo)) {
+            violacoes.add('$caminho -> uso proibido de noSuchMethod');
+          }
+          if (padraoExtendsFake.hasMatch(codigo)) {
+            violacoes.add('$caminho -> herança proibida extends Fake');
+          }
+          if (padraoHttpMock.hasMatch(codigo)) {
+            violacoes.add(
+              '$caminho -> uso proibido de package:http/testing.dart / MockClient (use HttpServer loopback)',
+            );
+          }
+        }
+
+        expect(
+          violacoes,
+          isEmpty,
+          reason:
+              'Violação do Princípio V (AGENTS.md): proxies mágicos ou MockClient encontrados:\n'
+              '${violacoes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+
+    test(
       'nenhum arquivo *_test.dart deve conter testes pulados via skip:',
       () {
         final padraoSkip = RegExp(
@@ -116,32 +152,66 @@ void main() {
     );
 
     test(
-      'todo arquivo *_fake.dart em test/ deve possuir arquivo espelho *_fake_test.dart',
+      'todo arquivo *_fake.dart deve residir exclusivamente em test/fakes/ e possuir arquivo espelho *_fake_test.dart',
       () {
         final testDir = Directory('test');
         expect(testDir.existsSync(), isTrue);
 
-        final ausentes = <String>[];
+        final violacoes = <String>[];
         for (final entidade in testDir.listSync(recursive: true)) {
           if (entidade is! File) continue;
           final caminho = entidade.path.replaceAll(r'\', '/');
           if (!caminho.endsWith('_fake.dart')) continue;
+
+          if (!caminho.startsWith('test/fakes/')) {
+            violacoes.add(
+              '$caminho -> deve residir no diretório canônico test/fakes/',
+            );
+          }
 
           final espelho = caminho.replaceFirst(
             RegExp(r'\.dart$'),
             '_test.dart',
           );
           if (!File(espelho).existsSync()) {
-            ausentes.add('$caminho -> esperava existir: $espelho');
+            violacoes.add('$caminho -> esperava existir: $espelho');
           }
         }
 
         expect(
-          ausentes,
+          violacoes,
           isEmpty,
           reason:
-              'Violação do Princípio V (AGENTS.md): bibliotecas Fake devem possuir testes espelhados:\n'
-              '${ausentes.map((v) => '  - $v').join('\n')}',
+              'Violação do Princípio V (AGENTS.md): bibliotecas Fake devem residir em test/fakes/ com testes espelhados:\n'
+              '${violacoes.map((v) => '  - $v').join('\n')}',
+        );
+      },
+    );
+
+    test(
+      'nenhum arquivo *_test.dart deve declarar classes Fake ad-hoc inline',
+      () {
+        final padraoClasseFakeInline = RegExp(
+          r'^\s*(?:abstract\s+|base\s+|final\s+)?class\s+_?(?:Fake\w+|\w+Fake)\b',
+          multiLine: true,
+        );
+        final violacoes = <String>[];
+
+        for (final arquivo in _listarArquivosDartTeste()) {
+          final caminho = arquivo.path.replaceAll(r'\', '/');
+          if (!caminho.endsWith('_test.dart')) continue;
+          final codigo = _removerComentariosLinha(arquivo.readAsStringSync());
+          for (final match in padraoClasseFakeInline.allMatches(codigo)) {
+            violacoes.add('$caminho -> ${match.group(0)!.trim()}');
+          }
+        }
+
+        expect(
+          violacoes,
+          isEmpty,
+          reason:
+              'Violação do Princípio V (AGENTS.md): extraia Fakes de fronteira para test/fakes/*_fake.dart (com *_fake_test.dart) ou use implementações reais para código interno:\n'
+              '${violacoes.map((v) => '  - $v').join('\n')}',
         );
       },
     );

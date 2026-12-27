@@ -2,85 +2,29 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:io';
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:flutter_image_compress_platform_interface/flutter_image_compress_platform_interface.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:printing/printing.dart';
 import 'package:fixalog/core/services/session_bundle_manager.dart';
 import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/media/services/video_transcoder_service.dart';
-import 'package:ffmpeg_kit_flutter_platform_interface/ffmpeg_kit_flutter_platform_interface.dart';
-
-class FakeFlutterImageCompressPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements FlutterImageCompressPlatform {
-  bool shouldFail = false;
-  bool shouldThrow = false;
-  CompressFormat? lastFormat;
-  int? lastQuality;
-  int? lastMinWidth;
-  int? lastMinHeight;
-
-  @override
-  FlutterImageCompressValidator get validator =>
-      FlutterImageCompressValidator(const MethodChannel('flutter_image_compress'));
-
-  @override
-  Future<XFile?> compressAndGetFile(
-    String path,
-    String targetPath, {
-    int minWidth = 1920,
-    int minHeight = 1080,
-    int inSampleSize = 1,
-    int quality = 95,
-    int rotate = 0,
-    bool autoCorrectionAngle = true,
-    CompressFormat format = CompressFormat.jpeg,
-    bool keepExif = false,
-    int numberOfRetries = 5,
-  }) async {
-    lastFormat = format;
-    lastQuality = quality;
-    lastMinWidth = minWidth;
-    lastMinHeight = minHeight;
-
-    if (shouldThrow) throw Exception('Falha simulada nativa');
-    if (shouldFail) return null;
-    final file = File(targetPath);
-    await file.create(recursive: true);
-    await file.writeAsBytes([1, 2, 3, 4]);
-    return XFile(targetPath);
-  }
-}
-
-class FakePathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String path;
-  FakePathProviderPlatform(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-}
+import '../../../fakes/compressor_imagem_nativo_fake.dart';
+import '../../../fakes/motor_ffmpeg_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
-  late FakeFlutterImageCompressPlatform fakeImageCompress;
+  late CompressorImagemNativoFake fakeImageCompress;
   late SessionBundleManager sessionManager;
   late MediaCompressorService service;
   late List<String> comandosExecutados;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('media_compressor_test_');
-    PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
-    fakeImageCompress = FakeFlutterImageCompressPlatform();
-    FlutterImageCompressPlatform.instance = fakeImageCompress;
+    fakeImageCompress = CompressorImagemNativoFake();
 
     comandosExecutados = [];
     final transcoder = VideoTranscoderService(
@@ -90,9 +34,12 @@ void main() {
       },
     );
 
-    sessionManager = SessionBundleManager();
+    sessionManager = SessionBundleManager(
+      baseDirectoryGetter: () async => tempDir,
+    );
     service = MediaCompressorService(
       videoTranscoderService: transcoder,
+      compressorImagem: fakeImageCompress,
       audioExecutador: (cmd) async {
         comandosExecutados.add(cmd);
         return !cmd.contains('FAIL');
@@ -116,10 +63,10 @@ void main() {
 
       expect(resultado, isNotNull);
       expect(resultado!.path, equals(outPath));
-      expect(fakeImageCompress.lastFormat, equals(CompressFormat.webp));
-      expect(fakeImageCompress.lastQuality, equals(85));
-      expect(fakeImageCompress.lastMinWidth, equals(2048));
-      expect(fakeImageCompress.lastMinHeight, equals(2048));
+      expect(fakeImageCompress.ultimoFormato, equals(CompressFormat.webp));
+      expect(fakeImageCompress.ultimaQualidade, equals(85));
+      expect(fakeImageCompress.ultimaLarguraMinima, equals(2048));
+      expect(fakeImageCompress.ultimaAlturaMinima, equals(2048));
     });
 
     test('compressThumbnail comprime para JPEG qualidade 80 e 2MP (1440x1440)', () async {
@@ -131,10 +78,10 @@ void main() {
 
       expect(resultado, isNotNull);
       expect(resultado!.path, equals(outPath));
-      expect(fakeImageCompress.lastFormat, equals(CompressFormat.jpeg));
-      expect(fakeImageCompress.lastQuality, equals(80));
-      expect(fakeImageCompress.lastMinWidth, equals(1440));
-      expect(fakeImageCompress.lastMinHeight, equals(1440));
+      expect(fakeImageCompress.ultimoFormato, equals(CompressFormat.jpeg));
+      expect(fakeImageCompress.ultimaQualidade, equals(80));
+      expect(fakeImageCompress.ultimaLarguraMinima, equals(1440));
+      expect(fakeImageCompress.ultimaAlturaMinima, equals(1440));
     });
 
     test('compressThumbnail retorna null quando arquivo de entrada não existe', () async {
@@ -146,7 +93,7 @@ void main() {
     });
 
     test('compressThumbnail retorna null quando compressAndGetFile falha', () async {
-      fakeImageCompress.shouldFail = true;
+      fakeImageCompress.deveFalhar = true;
       final imgOriginal = File('${tempDir.path}/foto.jpg');
       await imgOriginal.writeAsBytes([10, 20, 30]);
 
@@ -164,7 +111,7 @@ void main() {
     });
 
     test('compressImage retorna null quando compressAndGetFile falha', () async {
-      fakeImageCompress.shouldFail = true;
+      fakeImageCompress.deveFalhar = true;
       final imgOriginal = File('${tempDir.path}/foto.jpg');
       await imgOriginal.writeAsBytes([10, 20, 30]);
 
@@ -414,22 +361,21 @@ void main() {
       expect(inst, isA<MediaCompressorService>());
     });
 
-    test('MediaCompressorService com construtor padrão executa compressAudio via VideoTranscoderService.executarFfmpeg', () async {
-      final defaultService = MediaCompressorService();
-      expect(defaultService, isNotNull);
-
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('flutter.arthenica.com/ffmpeg_kit_event'),
-        (MethodCall call) async => null,
+    test('MediaCompressorService sem audioExecutador executa compressAudio via MotorFfmpeg do VideoTranscoderService', () async {
+      final motorFake = MotorFfmpegFake();
+      final serviceComMotor = MediaCompressorService(
+        videoTranscoderService: VideoTranscoderService(motor: motorFake),
+        compressorImagem: fakeImageCompress,
       );
-      FFmpegKitPlatform.instance = FakeFFmpegKitPlatform();
 
       final audioFile = File('${tempDir.path}/audio_padrao.wav');
       await audioFile.writeAsBytes([1, 2]);
 
       final outPath = '${tempDir.path}/audio_padrao.m4a';
-      final resultado = await defaultService.compressAudio(audioFile, outPath);
+      final resultado = await serviceComMotor.compressAudio(audioFile, outPath);
       expect(resultado, isNotNull);
+      expect(motorFake.comandosExecutados, hasLength(1));
+      expect(motorFake.comandosExecutados.single, contains('-c:a aac -b:a 96k'));
     });
 
     test('rasterizarDocumentoPdfSessao gera um arquivo WebP para PDF de 1 página preservando o PDF original', () async {
@@ -437,6 +383,7 @@ void main() {
       const mediaUuid = 'doc-1p-uuid';
 
       final servicoComPdf = MediaCompressorService(
+        compressorImagem: fakeImageCompress,
         rasterizadorPdf: (pdfBytes, {double dpi = 150.0}) async {
           return [
             Uint8List.fromList([137, 80, 78, 71, 1]),
@@ -468,6 +415,7 @@ void main() {
       const mediaUuid = 'doc-3p-uuid';
 
       final servicoComPdf = MediaCompressorService(
+        compressorImagem: fakeImageCompress,
         rasterizadorPdf: (pdfBytes, {double dpi = 150.0}) async {
           return [
             Uint8List.fromList([137, 80, 78, 71, 1]),
@@ -538,7 +486,7 @@ void main() {
       expect(File(tmpOrfaoPath).existsSync(), isFalse);
 
       // Se a compressão fosse chamada de novo, falharia porque ligamos shouldFail = true
-      fakeImageCompress.shouldFail = true;
+      fakeImageCompress.deveFalhar = true;
 
       // 2ª execução deve reutilizar o que já está pronto em disco!
       final res2 = await service.comprimirImagemSessao(
@@ -556,6 +504,7 @@ void main() {
 
       var rasterizadorChamado = false;
       final servicoComPdf = MediaCompressorService(
+        compressorImagem: fakeImageCompress,
         rasterizadorPdf: (pdfBytes, {double dpi = 150.0}) async {
           rasterizadorChamado = true;
           return [Uint8List.fromList([1, 2, 3])];
@@ -640,10 +589,10 @@ void main() {
       expect(await service.compressThumbnail(imgOriginal, outThumb), isNotNull);
 
       // Trata exceção lançada pelo compressor nativo
-      fakeImageCompress.shouldThrow = true;
+      fakeImageCompress.deveLancarErro = true;
       expect(await service.compressImage(imgOriginal, outImg), isNull);
       expect(await service.compressThumbnail(imgOriginal, outThumb), isNull);
-      fakeImageCompress.shouldThrow = false;
+      fakeImageCompress.deveLancarErro = false;
 
       // Pool de imagens (>2 simultâneas)
       for (int i = 1; i <= 4; i++) {
@@ -690,6 +639,7 @@ void main() {
       );
       final serviceCriador = MediaCompressorService(
         videoTranscoderService: transcoderCriador,
+        compressorImagem: fakeImageCompress,
       );
       await sessionManager.saveOriginalMedia(
         sessionId: 's_vpool',
@@ -731,8 +681,9 @@ void main() {
         extension: '.pdf',
         bytes: Uint8List.fromList([1, 2, 3]),
       );
-      fakeImageCompress.shouldFail = true;
+      fakeImageCompress.deveFalhar = true;
       final servicoPdfFallback = MediaCompressorService(
+        compressorImagem: fakeImageCompress,
         rasterizadorPdf: (bytes, {double dpi = 150.0}) async => [
           Uint8List.fromList([10, 20, 30]),
         ],
@@ -743,9 +694,10 @@ void main() {
         mediaUuid: 'doc_fb',
       );
       expect(pagsFb.length, equals(1));
-      fakeImageCompress.shouldFail = false;
+      fakeImageCompress.deveFalhar = false;
 
       final servicoPdfErro = MediaCompressorService(
+        compressorImagem: fakeImageCompress,
         rasterizadorPdf: (bytes, {double dpi = 150.0}) async {
           throw Exception('PDF inválido');
         },
@@ -778,38 +730,4 @@ void main() {
       expect(pngsGerados.first, isNotEmpty);
     });
   });
-}
-
-class FakeFFmpegKitPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements FFmpegKitPlatform {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final name = invocation.memberName.toString();
-    if (name.contains('ffmpegKitConfigGetSession')) {
-      return Future.value({
-        'sessionId': 1,
-        'createTime': 0,
-        'startTime': 0,
-        'endTime': 100,
-        'duration': 100,
-        'command': '-version',
-        'state': 2,
-        'returnCode': 0,
-      });
-    }
-    if (name.contains('abstractSessionGetReturnCode')) {
-      return Future.value(0);
-    }
-    if (name.contains('GetLogLevel')) {
-      return Future.value(0);
-    }
-    if (name.contains('GetPlatform') || name.contains('GetArch') || name.contains('getPackageName')) {
-      return Future.value('test');
-    }
-    if (name.contains('IsLTSBuild')) {
-      return Future.value(false);
-    }
-    return Future.value(null);
-  }
 }

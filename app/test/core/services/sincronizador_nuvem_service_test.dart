@@ -16,8 +16,8 @@ import 'package:path/path.dart' as p;
 import '../../fakes/crypto_service_fake.dart';
 import '../../fakes/plugin_notificacoes_locais_fake.dart';
 import '../../fakes/registro_logger_fake.dart';
-import 'autenticacao_nuvem_service_fake.dart';
-import 'sincronizador_nuvem_service_fake.dart';
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../fakes/sincronizador_nuvem_service_fake.dart';
 
 Uint8List _criarZipEpubTeste({
   List<String> idsMateriaisAninhados = const [],

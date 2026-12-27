@@ -28,7 +28,7 @@ import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
 import 'package:fixalog/features/identity/views/tela_conta_exclusao_agendada.dart';
 import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 
-import 'core/services/autenticacao_nuvem_service_fake.dart';
+import 'fakes/autenticacao_nuvem_service_fake.dart';
 import 'fakes/crypto_service_fake.dart';
 import 'fakes/registro_logger_fake.dart';
 import 'helpers/ambiente_teste_l10n.dart';

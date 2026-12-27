@@ -6,7 +6,7 @@ import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/coordenador_carencia_exclusao.dart';
 import 'package:fixalog/features/identity/viewmodels/conta_exclusao_agendada_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
 import '../../../fakes/crypto_service_fake.dart';
 
 void main() {

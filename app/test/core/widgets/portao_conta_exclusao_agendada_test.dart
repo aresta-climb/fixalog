@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../fakes/crypto_service_fake.dart';
-import '../services/autenticacao_nuvem_service_fake.dart';
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
 
 void main() {
   SessaoUsuarioNuvem criarSessao({DateTime? exclusaoAgendadaEm}) {

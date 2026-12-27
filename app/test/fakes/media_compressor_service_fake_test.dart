@@ -102,5 +102,98 @@ void main() {
       expect(paginas.every((f) => f.existsSync()), isTrue);
       expect(fake.documentosSolicitados, equals(['doc_1']));
     });
+
+    test('suporta mapas explícitos por UUID e modo retornarNuloQuandoNaoMapeado', () async {
+      final imgCustom = File('${tempDir.path}/custom.webp')..writeAsBytesSync([9]);
+      final vidCustom = File('${tempDir.path}/custom.mp4')..writeAsBytesSync([8]);
+      final posCustom = File('${tempDir.path}/custom.jpg')..writeAsBytesSync([7]);
+      final docCustom = File('${tempDir.path}/custom_p1.webp')..writeAsBytesSync([6]);
+
+      final fakeMapeado = MediaCompressorServiceFake(
+        diretorioSaida: tempDir,
+        imagensPorUuid: {'u-img': imgCustom},
+        videosPorUuid: {'u-vid': (video: vidCustom, poster: posCustom)},
+        documentosPorUuid: {'u-doc': [docCustom]},
+        retornarNuloQuandoNaoMapeado: true,
+      );
+
+      expect(
+        await fakeMapeado.comprimirImagemSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'u-img',
+        ),
+        same(imgCustom),
+      );
+      expect(
+        await fakeMapeado.comprimirImagemSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'desconhecido',
+        ),
+        isNull,
+      );
+      expect(
+        (await fakeMapeado.transcodificarVideoSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'u-vid',
+        )).video,
+        same(vidCustom),
+      );
+      expect(
+        (await fakeMapeado.transcodificarVideoSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'desconhecido',
+        )).video,
+        isNull,
+      );
+      expect(
+        await fakeMapeado.rasterizarDocumentoPdfSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'u-doc',
+        ),
+        equals([docCustom]),
+      );
+      expect(
+        await fakeMapeado.rasterizarDocumentoPdfSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'desconhecido',
+        ),
+        isEmpty,
+      );
+
+      final fakeVazioEstrito = MediaCompressorServiceFake(
+        diretorioSaida: tempDir,
+        retornarNuloQuandoNaoMapeado: true,
+      );
+      expect(
+        await fakeVazioEstrito.comprimirImagemSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'x',
+        ),
+        isNull,
+      );
+      expect(
+        (await fakeVazioEstrito.transcodificarVideoSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'x',
+        )).video,
+        isNull,
+      );
+      expect(
+        await fakeVazioEstrito.rasterizarDocumentoPdfSessao(
+          sessionManager: sessionManager,
+          sessionId: 's1',
+          mediaUuid: 'x',
+        ),
+        isEmpty,
+      );
+    });
   });
 }

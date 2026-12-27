@@ -5,14 +5,13 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/protocol_parser.dart';
+import 'package:fixalog/core/services/servico_localizacao_nativa.dart';
 import 'package:fixalog/core/services/session_bundle_manager.dart';
 import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/media/services/seletor_documento_service.dart';
@@ -26,15 +25,9 @@ import 'package:fixalog/features/wizard/views/wizard_screen.dart';
 import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart';
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
 import '../../../fakes/servico_galeria_dispositivo_fake.dart';
+import '../../../fakes/servico_localizacao_nativa_fake.dart';
 import '../../../fakes/video_transcoder_service_fake.dart';
 import '../../../helpers/ambiente_teste_l10n.dart';
-
-class _FakeGeolocatorDesativado extends Fake
-    with MockPlatformInterfaceMixin
-    implements GeolocatorPlatform {
-  @override
-  Future<bool> isLocationServiceEnabled() async => false;
-}
 
 void main() {
   const testYaml = '''
@@ -1942,13 +1935,12 @@ blocos:
         expect(find.byIcon(Icons.delete_outline), findsNothing);
 
         // 2. Tipo de conteúdo não suportado, tipo de campo não implementado (SIGNATURE), refMateriais vazio do bloco 1 e GPS desativado
-        final geolocatorOriginal = GeolocatorPlatform.instance;
-        GeolocatorPlatform.instance = _FakeGeolocatorDesativado();
-        addTearDown(() => GeolocatorPlatform.instance = geolocatorOriginal);
-
         final container = ProviderContainer(
           overrides: [
             overrideLocalePtBr,
+            servicoLocalizacaoNativaProvider.overrideWithValue(
+              ServicoLocalizacaoNativaFake(gpsAtivado: false),
+            ),
             sessionBundleManagerProvider.overrideWithValue(
               SessionBundleManager(
                 baseDirectoryGetter: () async =>

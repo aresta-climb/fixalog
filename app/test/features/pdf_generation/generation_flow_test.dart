@@ -14,9 +14,9 @@ import 'package:fixalog/core/services/epub_document_builder.dart';
 import 'package:fixalog/core/services/epub_packager_service.dart';
 import 'package:fixalog/core/services/xml_dsig_signer.dart';
 import 'package:fixalog/core/services/crypto_service.dart';
-import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/pdf_generation/providers/generation_provider.dart';
 import 'package:fixalog/features/pdf_generation/services/generation_recovery_service.dart';
+import '../../fakes/media_compressor_service_fake.dart';
 
 const String kYamlProtocoloFluxo = '''
 id: "PROT-2026-99"
@@ -37,39 +37,6 @@ blocos:
               label: "Vídeo 1"
               tipo: "VIDEO"
 ''';
-
-class FakeMediaCompressorService extends MediaCompressorService {
-  final Directory dir;
-  FakeMediaCompressorService(this.dir);
-
-  @override
-  Future<File?> comprimirImagemSessao({
-    required SessionBundleManager sessionManager,
-    required String sessionId,
-    required String mediaUuid,
-    int maxDimension = 2048,
-    int quality = 85,
-  }) async {
-    final file = File('${dir.path}/$mediaUuid.webp');
-    await file.writeAsBytes(Uint8List.fromList([1, 2, 3]));
-    return file;
-  }
-
-  @override
-  Future<({File? video, File? poster})> transcodificarVideoSessao({
-    required SessionBundleManager sessionManager,
-    required String sessionId,
-    required String mediaUuid,
-    double? inicioSegundos,
-    double? duracaoSegundos,
-  }) async {
-    final video = File('${dir.path}/$mediaUuid.mp4');
-    final poster = File('${dir.path}/${mediaUuid}_poster.jpg');
-    await video.writeAsBytes(Uint8List.fromList([4, 5, 6]));
-    await poster.writeAsBytes(Uint8List.fromList([7, 8, 9]));
-    return (video: video, poster: poster);
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -107,7 +74,7 @@ void main() {
       cryptoService = CryptoService();
 
       notifier = GenerationNotifier(
-        FakeMediaCompressorService(tempDir),
+        MediaCompressorServiceFake(diretorioSaida: tempDir),
         recoveryService,
         sessionManager,
         null,

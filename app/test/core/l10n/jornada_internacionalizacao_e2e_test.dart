@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fixalog/main.dart';
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/l10n/generated/strings.g.dart';
@@ -26,25 +27,9 @@ import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/pdf_generation/providers/generation_provider.dart';
 import 'package:fixalog/features/pdf_generation/services/generation_recovery_service.dart';
 import 'package:fixalog/features/wizard/controllers/wizard_state_controller.dart';
-import '../services/autenticacao_nuvem_service_fake.dart';
-import '../services/sincronizador_nuvem_service_fake.dart';
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../fakes/sincronizador_nuvem_service_fake.dart';
 import '../../fakes/crypto_service_fake.dart';
-
-class _GenerationRecoveryServiceE2e extends GenerationRecoveryService {
-  final Directory workspaceDir;
-
-  _GenerationRecoveryServiceE2e(this.workspaceDir)
-    : super(tempDirGetter: () async => workspaceDir);
-
-  @override
-  Future<Directory> getWorkspaceDir() async => workspaceDir;
-
-  @override
-  Future<void> markAsProcessing(bool isProcessing) async {}
-
-  @override
-  Future<bool> wasInterrupted() async => false;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,10 +40,11 @@ void main() {
     late CryptoServiceFake crypto;
     late AutenticacaoNuvemServiceFake auth;
     late SessionBundleManager sessionManager;
-    late _GenerationRecoveryServiceE2e recoveryService;
+    late GenerationRecoveryService recoveryService;
     late SincronizadorNuvemService sincronizador;
 
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
       tempDir = Directory.systemTemp.createTempSync('fixalog_i18n_e2e_');
       banco = await BancoDadosLocal.abrirEmMemoria();
       crypto = CryptoServiceFake();
@@ -87,7 +73,9 @@ void main() {
       sessionManager = SessionBundleManager(
         baseDirectoryGetter: () async => tempDir,
       );
-      recoveryService = _GenerationRecoveryServiceE2e(tempDir);
+      recoveryService = GenerationRecoveryService(
+        tempDirGetter: () async => tempDir,
+      );
     });
 
     tearDown(() async {

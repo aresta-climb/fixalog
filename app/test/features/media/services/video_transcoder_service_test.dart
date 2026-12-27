@@ -2,12 +2,10 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:io';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:ffmpeg_kit_flutter_platform_interface/ffmpeg_kit_flutter_platform_interface.dart';
 import 'package:fixalog/features/media/services/video_transcoder_service.dart';
+import '../../../fakes/motor_ffmpeg_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -237,75 +235,20 @@ void main() {
       expect(service, isA<VideoTranscoderService>());
     });
 
-    test('executarFfmpeg e inspecionarDuracaoPadrao utilizam FFmpegKit/FFprobeKit através da plataforma', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('flutter.arthenica.com/ffmpeg_kit_event'),
-        (MethodCall call) async => null,
-      );
+    test('delega execução de comando e inspeção de duração para MotorFfmpeg injetado', () async {
+      final motorFake = MotorFfmpegFake(duracaoSimuladaSegundos: 75.4);
+      final service = VideoTranscoderService(motor: motorFake);
 
-      final fakePlatform = FakeFFmpegKitPlatform(duracaoSimulada: '75.4');
-      FFmpegKitPlatform.instance = fakePlatform;
-
-      final sucesso = await VideoTranscoderService.executarFfmpeg('-version');
+      final sucesso = await service.executarComandoDireto('-version');
       expect(sucesso, isTrue);
+      expect(motorFake.comandosExecutados, equals(['-version']));
 
-      final duracao = await VideoTranscoderService.inspecionarDuracaoPadrao(videoOriginal);
+      final duracao = await service.obterDuracaoSegundos(videoOriginal);
       expect(duracao, equals(75.4));
 
-      fakePlatform.duracaoSimulada = null;
-      final duracaoNula = await VideoTranscoderService.inspecionarDuracaoPadrao(videoOriginal);
+      motorFake.duracaoSimuladaSegundos = null;
+      final duracaoNula = await service.obterDuracaoSegundos(videoOriginal);
       expect(duracaoNula, isNull);
     });
   });
-}
-
-class FakeFFmpegKitPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements FFmpegKitPlatform {
-  String? duracaoSimulada;
-
-  FakeFFmpegKitPlatform({this.duracaoSimulada});
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final name = invocation.memberName.toString();
-    if (name.contains('ffmpegKitConfigGetSession') ||
-        name.contains('createMediaInformationSession')) {
-      return Future.value({
-        'sessionId': 1,
-        'createTime': 0,
-        'startTime': 0,
-        'endTime': 100,
-        'duration': 100,
-        'command': '-version',
-        'state': 2,
-        'returnCode': 0,
-      });
-    }
-    if (name.contains('mediaInformationSessionGetMediaInformation')) {
-      if (duracaoSimulada == null) return Future.value(null);
-      return Future.value({
-        'format': {'duration': duracaoSimulada},
-      });
-    }
-    if (name.contains('mediaInformationJsonParserFrom')) {
-      if (duracaoSimulada == null) return Future.value(null);
-      return Future.value({
-        'format': {'duration': duracaoSimulada},
-      });
-    }
-    if (name.contains('abstractSessionGetReturnCode')) {
-      return Future.value(0);
-    }
-    if (name.contains('GetLogLevel')) {
-      return Future.value(0);
-    }
-    if (name.contains('GetPlatform') || name.contains('GetArch') || name.contains('getPackageName')) {
-      return Future.value('test');
-    }
-    if (name.contains('IsLTSBuild')) {
-      return Future.value(false);
-    }
-    return Future.value(null);
-  }
 }

@@ -4,7 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
@@ -18,45 +18,18 @@ import '../../fakes/media_compressor_service_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const canalSecureStorage = MethodChannel(
-    'plugins.it_nomads.com/flutter_secure_storage',
-  );
-
   group('ExecutorJornadaSmoke', () {
     late Directory tempDir;
     late BancoDadosLocal banco;
     ServidorSmokeCi? servidor;
     late String urlSupabaseOriginal;
     HttpOverrides? overridesOriginais;
-    late Map<String, String> cofreEmMemoria;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
       overridesOriginais = HttpOverrides.current;
       HttpOverrides.global = null;
-      cofreEmMemoria = <String, String>{};
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(canalSecureStorage, (call) async {
-        final args = (call.arguments as Map<dynamic, dynamic>?) ?? <dynamic, dynamic>{};
-        final key = args['key'] as String?;
-        switch (call.method) {
-          case 'read':
-            return key != null ? cofreEmMemoria[key] : null;
-          case 'write':
-            if (key != null) {
-              cofreEmMemoria[key] = (args['value'] as String?) ?? '';
-            }
-            return null;
-          case 'delete':
-            if (key != null) cofreEmMemoria.remove(key);
-            return null;
-          case 'deleteAll':
-            cofreEmMemoria.clear();
-            return null;
-          default:
-            return null;
-        }
-      });
       urlSupabaseOriginal = AutenticacaoNuvemService.urlSupabaseAtiva;
       tempDir = await Directory.systemTemp.createTemp('executor_smoke_test_');
       banco = await BancoDadosLocal.abrirEmMemoria();
@@ -65,8 +38,6 @@ void main() {
     tearDown(() async {
       HttpOverrides.global = overridesOriginais;
       AutenticacaoNuvemService.urlSupabaseAtiva = urlSupabaseOriginal;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(canalSecureStorage, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
         AutenticacaoNuvemService.canalAutenticacaoNativa,
@@ -210,7 +181,9 @@ void main() {
       expect(resSemFoto.erros.join('\n'), contains('foto_smoke.webp'));
 
       // Caso B: geração falha dentro do GenerationNotifier por erro de chaves
-      final cryptoComFalhaTardia = _CryptoFalhaNaGeracaoEpub();
+      final cryptoComFalhaTardia = CryptoServiceFake(
+        deveFalharLeituraChavePrivada: true,
+      );
       final resErroGeracao = await ExecutorJornadaSmoke(
         config: config,
         diretorioBase: tempDir,
@@ -227,7 +200,7 @@ void main() {
         config: config,
         diretorioBase: tempDir,
         banco: banco,
-        cryptoService: _CryptoSemCertificadoX509(),
+        cryptoService: CryptoServiceFake(retornarCertificadoNulo: true),
       ).executar();
       expect(resSemCert.sucesso, isFalse);
       expect(resSemCert.erros.join('\n'), contains('certificado X.509 ausente'));
@@ -263,22 +236,4 @@ void main() {
       );
     });
   });
-}
-
-class _CryptoSemCertificadoX509 extends CryptoServiceFake {
-  @override
-  Future<String?> obterCertificadoX509Pem() async => null;
-}
-
-class _CryptoFalhaNaGeracaoEpub extends CryptoServiceFake {
-  int _leiturasChavePrivada = 0;
-
-  @override
-  Future<String> getPrivateKeyPem() async {
-    _leiturasChavePrivada++;
-    if (_leiturasChavePrivada >= 1) {
-      throw Exception('Falha simulada ao ler chave privada na assinatura XML-DSig');
-    }
-    return super.getPrivateKeyPem();
-  }
 }

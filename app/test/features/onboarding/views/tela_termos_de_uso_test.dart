@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,37 +9,19 @@ import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/services/registro_logger.dart';
+import '../../../fakes/pacote_assets_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/home/views/home_screen.dart';
 import 'package:fixalog/features/identity/views/identity_setup_screen.dart';
 
-class PacoteAssetsTeste extends Fake implements AssetBundle {
-  final Map<String, String> arquivos;
-  PacoteAssetsTeste(this.arquivos);
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async {
-    if (arquivos.containsKey(key)) {
-      return arquivos[key]!;
-    }
-    throw FlutterError('Asset nao encontrado: $key');
-  }
-
-  @override
-  Future<ByteData> load(String key) async {
-    final str = await loadString(key);
-    return ByteData.sublistView(Uint8List.fromList(str.codeUnits));
-  }
-}
-
 void main() {
-  late PacoteAssetsTeste assetsTeste;
+  late PacoteAssetsFake assetsTeste;
   late BancoDadosLocal banco;
 
   setUp(() async {
     banco = await BancoDadosLocal.abrirEmMemoria();
-    assetsTeste = PacoteAssetsTeste({
+    assetsTeste = PacoteAssetsFake(textos: {
       'legal/repo/public/docs/termos-de-uso-fixalog.md':
           '# Termos Fixalog\n\nTexto dos termos.\n\n[Privacidade Inline](/politica-de-privacidade-fixalog)',
       'legal/repo/public/docs/politica-de-privacidade-fixalog.md':
@@ -139,7 +120,7 @@ void main() {
     RegistroLogger.instancia = loggerFake;
     addTearDown(RegistroLogger.resetarParaTestes);
 
-    final assetsComErro = PacoteAssetsTeste({});
+    final assetsComErro = PacoteAssetsFake();
     await tester.pumpWidget(criarWidgetDeTeste(bundle: assetsComErro));
     await tester.pumpAndSettle();
 
@@ -241,7 +222,7 @@ void main() {
   });
 
   testWidgets('Faz fallback para en ou caminho legado quando o arquivo do idioma selecionado nao existe no bundle', (tester) async {
-    final bundleLegado = PacoteAssetsTeste({
+    final bundleLegado = PacoteAssetsFake(textos: {
       'legal/repo/public/docs/termos-de-uso-fixalog.md': '# Termos Legado Raiz',
       'legal/repo/public/docs/politica-de-privacidade-fixalog.md': '# Politica Legada Raiz',
     });

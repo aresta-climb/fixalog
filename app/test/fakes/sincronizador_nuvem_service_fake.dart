@@ -23,13 +23,19 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
   final List<MetadadosLaudoRemoto> laudosRemotosConta = [];
   final Map<String, Uint8List> epubsPublicosPorSessao = {};
   bool deveLancarErroRede;
+  bool Function()? verificadorRedeAtiva;
   Duration? atrasoEnvioChunk;
 
   ClienteHttpFixalogNuvemFake({
     this.statusEnvioPadrao = 201,
     this.deveLancarErroRede = false,
+    this.verificadorRedeAtiva,
     this.atrasoEnvioChunk,
   });
+
+  bool get _estaSemRede =>
+      deveLancarErroRede ||
+      (verificadorRedeAtiva != null && !verificadorRedeAtiva!());
 
   String _chaveStaging(String idSessao, String sha256) => '$idSessao::$sha256';
 
@@ -40,7 +46,7 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
     required String jwtSupabase,
     required String tokenAppCheck,
   }) async {
-    if (deveLancarErroRede) {
+    if (_estaSemRede) {
       throw const SocketException('Falha simulada de rede ao enviar EPUB.');
     }
     ordemIdsEnviados.add(idSessao);
@@ -71,7 +77,7 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
     required String jwtSupabase,
     required String tokenAppCheck,
   }) async {
-    if (deveLancarErroRede) {
+    if (_estaSemRede) {
       throw const SocketException(
         'Falha simulada de rede ao consultar status do laudo.',
       );
@@ -142,7 +148,7 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
     if (atrasoEnvioChunk != null) {
       await Future<void>.delayed(atrasoEnvioChunk!);
     }
-    if (deveLancarErroRede) {
+    if (_estaSemRede) {
       throw const SocketException(
         'Falha simulada de rede ao enviar chunk de EPUB.',
       );
@@ -212,7 +218,7 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
     required String jwtSupabase,
     required String tokenAppCheck,
   }) async {
-    if (deveLancarErroRede) {
+    if (_estaSemRede) {
       throw const SocketException('Falha simulada de rede ao listar laudos.');
     }
     return List<MetadadosLaudoRemoto>.from(laudosRemotosConta);
@@ -220,7 +226,7 @@ class ClienteHttpFixalogNuvemFake implements ClienteHttpFixalogNuvem {
 
   @override
   Future<Uint8List?> baixarEpubPublico({required String idSessao}) async {
-    if (deveLancarErroRede) {
+    if (_estaSemRede) {
       throw const SocketException('Falha simulada de rede ao baixar EPUB.');
     }
     return epubsPublicosPorSessao[idSessao];

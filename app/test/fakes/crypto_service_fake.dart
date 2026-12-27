@@ -12,6 +12,8 @@ import 'package:fixalog/core/services/crypto_service.dart';
 class CryptoServiceFake extends CryptoService {
   bool deveFalharGeracaoChaves;
   bool biometriaAutorizada;
+  bool retornarCertificadoNulo;
+  bool deveFalharLeituraChavePrivada;
   String? chavePrivadaPem;
   String? chavePublicaPem;
   String? certificadoX509Pem;
@@ -20,6 +22,8 @@ class CryptoServiceFake extends CryptoService {
   CryptoServiceFake({
     this.deveFalharGeracaoChaves = false,
     this.biometriaAutorizada = true,
+    this.retornarCertificadoNulo = false,
+    this.deveFalharLeituraChavePrivada = false,
     this.chavePrivadaPem,
     this.chavePublicaPem,
     this.certificadoX509Pem,
@@ -72,7 +76,8 @@ class CryptoServiceFake extends CryptoService {
   }
 
   @override
-  Future<String?> obterCertificadoX509Pem() async => certificadoX509Pem;
+  Future<String?> obterCertificadoX509Pem() async =>
+      retornarCertificadoNulo ? null : certificadoX509Pem;
 
   @override
   Future<String> calcularRawNonceChavePublica() async {
@@ -116,6 +121,11 @@ class CryptoServiceFake extends CryptoService {
 
   @override
   Future<String> getPrivateKeyPem() async {
+    if (deveFalharLeituraChavePrivada) {
+      throw Exception(
+        'Falha simulada ao ler chave privada na assinatura XML-DSig',
+      );
+    }
     final priv = chavePrivadaPem;
     if (priv == null) {
       throw Exception('Chave privada não encontrada.');

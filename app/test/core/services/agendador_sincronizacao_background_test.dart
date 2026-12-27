@@ -14,12 +14,10 @@ import 'package:fixalog/core/services/sincronizador_nuvem_service.dart';
 import 'package:fixalog/features/feedback/services/servico_fila_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
 import '../../fakes/crypto_service_fake.dart';
-import 'autenticacao_nuvem_service_fake.dart';
-import 'sincronizador_nuvem_service_fake.dart';
+import '../../fakes/sincronizador_nuvem_service_fake.dart';
 
 Uint8List _criarEpubMinimo() {
   final archive = Archive();
@@ -29,15 +27,21 @@ Uint8List _criarEpubMinimo() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory tempDir;
   late BancoDadosLocal banco;
   late AutenticacaoNuvemServiceFake auth;
   late ClienteHttpFixalogNuvemFake clienteNuvem;
   late SincronizadorNuvemService sincronizadorNuvem;
   late ServicoFilaFeedback servicoFeedback;
+  late HttpServer servidorFeedback;
+  HttpOverrides? overridesOriginais;
   int chamadasFeedbackHttp = 0;
 
   setUp(() async {
+    overridesOriginais = HttpOverrides.current;
+    HttpOverrides.global = null;
     tempDir = Directory.systemTemp.createTempSync('fixalog_agendador_bg_test_');
     banco = await BancoDadosLocal.abrirEmMemoria();
     auth = AutenticacaoNuvemServiceFake(crypto: CryptoServiceFake());
@@ -49,19 +53,27 @@ void main() {
       clienteHttp: clienteNuvem,
     );
     chamadasFeedbackHttp = 0;
+    servidorFeedback = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    servidorFeedback.listen((HttpRequest req) async {
+      chamadasFeedbackHttp++;
+      await req.drain<void>();
+      req.response
+        ..statusCode = 200
+        ..headers.contentType = ContentType.json
+        ..write('{"ok":true}');
+      await req.response.close();
+    });
     servicoFeedback = ServicoFilaFeedback(
       banco: banco,
       autenticacaoService: auth,
       obterDiretorioSuporte: () async => tempDir,
-      urlEdgeFunction: 'https://fixalog.app/feedback',
-      clienteHttp: MockClient((req) async {
-        chamadasFeedbackHttp++;
-        return http.Response('{"ok":true}', 200);
-      }),
+      urlEdgeFunction: 'http://127.0.0.1:${servidorFeedback.port}/feedback',
     );
   });
 
   tearDown(() async {
+    HttpOverrides.global = overridesOriginais;
+    await servidorFeedback.close(force: true);
     await banco.fechar();
     if (tempDir.existsSync()) {
       tempDir.deleteSync(recursive: true);
@@ -97,7 +109,6 @@ void main() {
 
       final executou = await agendador.executarCicloSeNecessario();
       expect(executou, isFalse);
-      // Nenhuma requisição HTTP foi disparada em Modo Avião
       expect(clienteNuvem.ordemIdsEnviados, isEmpty);
       expect(chamadasFeedbackHttp, equals(0));
       expect(agendador.timerAtivo, isTrue);
@@ -139,7 +150,6 @@ void main() {
       );
       addTearDown(agendador.cancelarTimer);
 
-      // Se falhar na primeira tentativa HTTP, mantém timer ativo para retry com backoff
       clienteNuvem.deveLancarErroRede = true;
       final execucoesConcorrentes = await Future.wait([
         agendador.iniciarMonitoramento(),
@@ -148,9 +158,8 @@ void main() {
       expect(execucoesConcorrentes, contains(true));
       expect(agendador.timerAtivo, isTrue);
 
-      // Restaura rede e aguarda o timer periódico processar e zerar a fila
       clienteNuvem.deveLancarErroRede = false;
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
 
       expect(clienteNuvem.ordemIdsEnviados, contains('s_sync_bg'));
       expect(chamadasFeedbackHttp, equals(1));
@@ -158,7 +167,6 @@ void main() {
       expect(agendador.timerAtivo, isFalse);
       expect(agendador.indiceBackoffAtual, equals(0));
 
-      // Com fila vazia, aoRetomarAplicativo retorna imediatamente sem ligar timer
       await agendador.aoRetomarAplicativo();
       expect(agendador.timerAtivo, isFalse);
     });
@@ -177,15 +185,22 @@ void main() {
       );
 
       var tentativasRede = 0;
+      final serverFalha = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => serverFalha.close(force: true));
+      serverFalha.listen((HttpRequest req) async {
+        tentativasRede++;
+        await req.drain<void>();
+        req.response
+          ..statusCode = 503
+          ..write('Indisponivel');
+        await req.response.close();
+      });
+
       final servicoFeedbackFalhando = ServicoFilaFeedback(
         banco: banco,
         autenticacaoService: auth,
         obterDiretorioSuporte: () async => tempDir,
-        urlEdgeFunction: 'https://fixalog.app/feedback',
-        clienteHttp: MockClient((req) async {
-          tentativasRede++;
-          throw const SocketException('Sem sinal');
-        }),
+        urlEdgeFunction: 'http://127.0.0.1:${serverFalha.port}/feedback',
       );
 
       final agendador = AgendadorSincronizacaoBackground(
@@ -194,9 +209,9 @@ void main() {
         servicoFilaFeedback: servicoFeedbackFalhando,
         verificadorRedeAtiva: () async => true,
         intervalosBackoff: const [
-          Duration(milliseconds: 15),
           Duration(milliseconds: 20),
           Duration(milliseconds: 25),
+          Duration(milliseconds: 30),
         ],
       );
       addTearDown(agendador.cancelarTimer);
@@ -206,15 +221,12 @@ void main() {
       expect(agendador.timerAtivo, isTrue);
       expect(agendador.indiceBackoffAtual, equals(1));
 
-      // Aguarda esgotar os 3 degraus de backoff (15ms + 20ms + 25ms) e mais uma folga
-      await Future<void>.delayed(const Duration(milliseconds: 140));
+      await Future<void>.delayed(const Duration(milliseconds: 220));
 
-      // Deve ter executado exatamente 1 inicial + 3 retries = 4 tentativas, desligando o timer depois!
       expect(tentativasRede, equals(4));
       expect(agendador.timerAtivo, isFalse);
       expect(agendador.indiceBackoffAtual, equals(3));
 
-      // Ao retomar o aplicativo, reinicia o contador de backoff e concede nova sequência
       await agendador.aoRetomarAplicativo();
       expect(tentativasRede, equals(5));
       expect(agendador.timerAtivo, isTrue);

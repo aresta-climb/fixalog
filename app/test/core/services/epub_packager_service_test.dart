@@ -2,37 +2,11 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:archive/archive.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixalog/core/services/epub_packager_service.dart';
-
-class _AssetBundleFonteFake extends CachingAssetBundle {
-  final Map<String, Uint8List> ativos;
-  final bool lancarErro;
-
-  _AssetBundleFonteFake({
-    this.ativos = const {},
-    this.lancarErro = false,
-  });
-
-  @override
-  Future<ByteData> load(String key) async {
-    if (lancarErro || !ativos.containsKey(key)) {
-      throw StateError('Ativo não encontrado no bundle: $key');
-    }
-    final bytes = ativos[key]!;
-    return ByteData.sublistView(bytes);
-  }
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async {
-    if (lancarErro || !ativos.containsKey(key)) {
-      throw StateError('Ativo não encontrado no bundle: $key');
-    }
-    return utf8.decode(ativos[key]!);
-  }
-}
+import '../../fakes/pacote_assets_fake.dart';
 
 void main() {
   group('EpubPackagerService - Testes Unitários', () {
@@ -444,8 +418,8 @@ void main() {
     test('carregarFontesNotoSansParaIdioma deve carregar fontes via AssetBundle e fazer fallback para arquivo local se o bundle falhar', () async {
       final bytesFakeRegular = Uint8List.fromList([0, 1, 0, 0, 10, 20]);
       final bytesFakeBold = Uint8List.fromList([0, 1, 0, 0, 30, 40]);
-      final bundleSucesso = _AssetBundleFonteFake(
-        ativos: {
+      final bundleSucesso = PacoteAssetsFake(
+        binarios: {
           'assets/fonts/NotoSans-Regular.ttf': bytesFakeRegular,
           'assets/fonts/NotoSans-Bold.ttf': bytesFakeBold,
         },
@@ -463,7 +437,7 @@ void main() {
       );
 
       // Restaura as fontes reais do disco via fallback quando o bundle falha
-      final bundleFalha = _AssetBundleFonteFake(lancarErro: true);
+      final bundleFalha = PacoteAssetsFake(sempreFalhar: true);
       final carregadasFallback = await empacotador.carregarFontesNotoSansParaIdioma(
         'pt-BR',
         bundle: bundleFalha,
@@ -480,8 +454,8 @@ void main() {
     });
 
     test('carregarSchemasProto carrega registro.proto e wizard.proto via AssetBundle e faz fallback para protos/ no disco', () async {
-      final bundleSucesso = _AssetBundleFonteFake(
-        ativos: {
+      final bundleSucesso = PacoteAssetsFake(
+        binarios: {
           'protos/registro.proto': Uint8List.fromList(utf8.encode('syntax = "proto3"; // registro bundle')),
           'protos/wizard.proto': Uint8List.fromList(utf8.encode('syntax = "proto3"; // wizard bundle')),
         },
@@ -490,7 +464,7 @@ void main() {
       expect(doBundle.registroProto, contains('registro bundle'));
       expect(doBundle.wizardProto, contains('wizard bundle'));
 
-      final bundleFalha = _AssetBundleFonteFake(lancarErro: true);
+      final bundleFalha = PacoteAssetsFake(sempreFalhar: true);
       final doDisco = await empacotador.carregarSchemasProto(bundle: bundleFalha);
       expect(doDisco.registroProto, contains('message Registro'));
       expect(doDisco.wizardProto, contains('message DefinicaoProtocolo'));

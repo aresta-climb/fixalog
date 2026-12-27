@@ -104,7 +104,7 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              localeSistemaProvider.overrideWithValue(const Locale('it', 'IT')),
+              localesSistemaProvider.overrideWithValue(const [Locale('it', 'IT')]),
               cryptoServiceProvider.overrideWithValue(crypto),
               autenticacaoNuvemServiceProvider.overrideWithValue(auth),
               sincronizadorNuvemServiceProvider.overrideWithValue(
@@ -250,7 +250,7 @@ void main() {
           ProviderScope(
             overrides: [
               bancoDadosLocalProvider.overrideWithValue(banco),
-              localeSistemaProvider.overrideWithValue(const Locale('ar', 'SA')),
+              localesSistemaProvider.overrideWithValue(const [Locale('ar', 'SA')]),
               cryptoServiceProvider.overrideWithValue(crypto),
               autenticacaoNuvemServiceProvider.overrideWithValue(auth),
               sincronizadorNuvemServiceProvider.overrideWithValue(

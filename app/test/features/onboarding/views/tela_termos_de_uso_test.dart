@@ -72,7 +72,7 @@ void main() {
     return ProviderScope(
       overrides: [
         bancoDadosLocalProvider.overrideWithValue(banco),
-        localeSistemaProvider.overrideWithValue(const Locale('pt', 'BR')),
+        localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
         ...overrides,
       ],
       child: MaterialApp(
@@ -249,7 +249,7 @@ void main() {
     await tester.pumpWidget(criarWidgetDeTeste(
       bundle: bundleLegado,
       overrides: [
-        localeSistemaProvider.overrideWithValue(const Locale('ja', 'JP')),
+        localesSistemaProvider.overrideWithValue(const [Locale('ja', 'JP')]),
       ],
     ));
     await tester.pumpAndSettle();

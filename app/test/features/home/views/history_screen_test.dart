@@ -642,7 +642,7 @@ protocolo:
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               historyProvider.overrideWith((ref) => Stream.value(logs)),
             ],
             child: MaterialApp(
@@ -704,7 +704,7 @@ protocolo:
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('pt')),
+              localesSistemaProvider.overrideWithValue(const [Locale('pt')]),
               historyProvider.overrideWith((ref) => Stream.value(const [])),
             ],
             child: MaterialApp(

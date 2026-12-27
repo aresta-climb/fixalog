@@ -8,8 +8,12 @@ import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 /// Sobrescrita Riverpod explícita para testes de widget que exercitam fluxos em
 /// Português (`pt-BR`) sem depender de desvios artificiais em código de produção.
 Override get overrideLocalePtBr =>
-    localeSistemaProvider.overrideWithValue(const Locale('pt', 'BR'));
+    localesSistemaProvider.overrideWithValue(const <Locale>[Locale('pt', 'BR')]);
 
-/// Cria uma sobrescrita Riverpod para o [locale] do sistema desejado em testes.
+/// Cria uma sobrescrita Riverpod para o [locale] único do sistema desejado em testes.
 Override criarOverrideLocaleSistema(Locale locale) =>
-    localeSistemaProvider.overrideWithValue(locale);
+    localesSistemaProvider.overrideWithValue(<Locale>[locale]);
+
+/// Cria uma sobrescrita Riverpod para a lista ordenada de [locales] do sistema em testes.
+Override criarOverrideLocalesSistema(List<Locale> locales) =>
+    localesSistemaProvider.overrideWithValue(locales);

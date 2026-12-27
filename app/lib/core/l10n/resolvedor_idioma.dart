@@ -40,7 +40,7 @@ class OpcaoIdiomaSuportado {
 ///
 /// Aplica a ordem de prioridade:
 /// 1. Preferência explícita salva pelo usuário no SQLite (`idioma_preferido`);
-/// 2. Idioma do sistema operacional se pertencer ao catálogo suportado;
+/// 2. Primeiro idioma suportado na lista ordenada de idiomas preferidos do SO (`PlatformDispatcher.instance.locales`);
 /// 3. Fallback global para Inglês (`Locale('en')`).
 class ResolvedorIdioma {
   /// Idioma de fallback global quando o idioma do sistema não é suportado.
@@ -167,20 +167,24 @@ class ResolvedorIdioma {
     return _metadadosPorCodigo['en']!;
   }
 
-  /// Resolve o [Locale] ativo considerando a preferência salva e o [localeSistema].
+  /// Resolve o [Locale] ativo considerando a preferência salva e a lista ordenada [localesSistema].
   static Locale resolver({
     String? idiomaPreferidoSalvo,
-    Locale? localeSistema,
+    Iterable<Locale>? localesSistema,
   }) {
     final salvoPrimario = extrairCodigoPrimarioSuportado(idiomaPreferidoSalvo);
     if (salvoPrimario != null) {
       return Locale(salvoPrimario);
     }
-    final sistemaPrimario = extrairCodigoPrimarioSuportado(
-      localeSistema?.languageCode,
-    );
-    if (sistemaPrimario != null) {
-      return Locale(sistemaPrimario);
+    if (localesSistema != null) {
+      for (final locale in localesSistema) {
+        final sistemaPrimario = extrairCodigoPrimarioSuportado(
+          locale.languageCode,
+        );
+        if (sistemaPrimario != null) {
+          return Locale(sistemaPrimario);
+        }
+      }
     }
     return localeFallback;
   }
@@ -227,9 +231,10 @@ class ResolvedorIdioma {
   }
 }
 
-/// Provedor do [Locale] reportado pelo sistema operacional (sobrescrevível em testes).
-final localeSistemaProvider = Provider<Locale>((ref) {
-  return PlatformDispatcher.instance.locale;
+/// Provedor da lista ordenada de [Locale]s preferidos reportados pelo sistema operacional
+/// (sobrescrevível em testes).
+final localesSistemaProvider = Provider<List<Locale>>((ref) {
+  return PlatformDispatcher.instance.locales;
 });
 
 /// Controlador Riverpod que mantém o [Locale] ativo do aplicativo sincronizado com o [BancoDadosLocal].
@@ -243,7 +248,7 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
   Locale build() {
     ResolvedorIdioma.garantirPluralResolverRegistrado();
     final banco = ref.watch(bancoDadosLocalProvider);
-    final localeSistema = ref.watch(localeSistemaProvider);
+    final localesSistema = ref.watch(localesSistemaProvider);
     final config = banco?.obterConfiguracaoSync(1);
     final salvo = config?.idiomaPreferido;
     if (ResolvedorIdioma.extrairCodigoPrimarioSuportado(salvo) != null) {
@@ -251,7 +256,7 @@ class ControladorIdiomaAtivo extends Notifier<Locale> {
     }
     return ResolvedorIdioma.resolver(
       idiomaPreferidoSalvo: salvo,
-      localeSistema: localeSistema,
+      localesSistema: localesSistema,
     );
   }
 

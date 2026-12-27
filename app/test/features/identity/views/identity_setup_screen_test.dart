@@ -51,9 +51,9 @@ void main() {
     return ProviderScope(
       overrides: [
         if (banco != null) bancoDadosLocalProvider.overrideWithValue(banco),
-        localeSistemaProvider.overrideWithValue(
+        localesSistemaProvider.overrideWithValue([
           locale ?? const Locale('pt', 'BR'),
-        ),
+        ]),
         if (cryptoService != null)
           cryptoServiceProvider.overrideWithValue(cryptoService),
         if (autenticacaoService != null)
@@ -404,7 +404,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               cryptoServiceProvider.overrideWithValue(crypto),
               autenticacaoNuvemServiceProvider.overrideWithValue(auth),
             ],

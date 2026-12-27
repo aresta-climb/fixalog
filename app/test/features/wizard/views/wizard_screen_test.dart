@@ -1567,7 +1567,7 @@ blocos:
             ProviderScope(
               key: ValueKey('wizard_i18n_${caso.locale.languageCode}'),
               overrides: [
-                localeSistemaProvider.overrideWithValue(caso.locale),
+                localesSistemaProvider.overrideWithValue([caso.locale]),
               ],
               child: MaterialApp(
                 locale: caso.locale,

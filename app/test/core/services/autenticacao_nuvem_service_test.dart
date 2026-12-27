@@ -2089,7 +2089,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
-          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+          localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
         ],
       );
       addTearDown(container.dispose);
@@ -2136,7 +2136,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
-          localeSistemaProvider.overrideWithValue(const Locale('es', 'ES')),
+          localesSistemaProvider.overrideWithValue(const [Locale('es', 'ES')]),
         ],
       );
       addTearDown(container.dispose);
@@ -2183,7 +2183,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           cryptoServiceProvider.overrideWithValue(CryptoServiceFake()),
-          localeSistemaProvider.overrideWithValue(const Locale('en', 'US')),
+          localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
         ],
       );
       addTearDown(container.dispose);

@@ -178,7 +178,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
                 (ref) => _FakeGenerationNotifier(
                   GenerationState(
@@ -223,7 +223,7 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
                 (ref) => _FakeGenerationNotifier(
                   GenerationState(
@@ -248,7 +248,7 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
                 (ref) => _FakeGenerationNotifier(
                   GenerationState(

@@ -132,10 +132,10 @@ class GenerationNotifier extends StateNotifier<GenerationState> {
     }
     final localeAtivo = _provedorLocaleAtivo?.call();
     if (localeAtivo != null) {
-      return ResolvedorIdioma.resolver(localeSistema: localeAtivo);
+      return ResolvedorIdioma.resolver(localesSistema: <Locale>[localeAtivo]);
     }
     return ResolvedorIdioma.resolver(
-      localeSistema: PlatformDispatcher.instance.locale,
+      localesSistema: PlatformDispatcher.instance.locales,
     );
   }
 

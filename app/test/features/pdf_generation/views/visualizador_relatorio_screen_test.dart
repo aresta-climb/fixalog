@@ -462,7 +462,7 @@ void main() {
         ProviderScope(
           key: UniqueKey(),
           overrides: [
-            localeSistemaProvider.overrideWithValue(const Locale('en')),
+            localesSistemaProvider.overrideWithValue(const [Locale('en')]),
           ],
           child: MaterialApp(
             localizationsDelegates: GlobalMaterialLocalizations.delegates,

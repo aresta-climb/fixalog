@@ -196,7 +196,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              localeSistemaProvider.overrideWithValue(const Locale('en')),
+              localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               currentIdentityProvider.overrideWith(
                 (ref) async => IdentityRecord()..nome = 'Alex',
               ),

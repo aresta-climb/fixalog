@@ -149,4 +149,40 @@ void main() {
       );
     },
   );
+
+  test(
+    'Declara android:supportsRtl="true" na tag <application> de AndroidManifest.xml',
+    () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml');
+      expect(
+        manifest.existsSync(),
+        isTrue,
+        reason:
+            'Arquivo android/app/src/main/AndroidManifest.xml não encontrado.',
+      );
+
+      final semComentarios = manifest.readAsStringSync().replaceAll(
+        RegExp(r'<!--[\s\S]*?-->'),
+        '',
+      );
+      final matchApp = RegExp(
+        r'<application\b[^>]*>',
+        multiLine: true,
+      ).firstMatch(semComentarios);
+
+      expect(
+        matchApp,
+        isNotNull,
+        reason: 'Tag <application> ausente em AndroidManifest.xml.',
+      );
+      expect(
+        RegExp(r'\bandroid:supportsRtl\s*=\s*"true"').hasMatch(
+          matchApp!.group(0)!,
+        ),
+        isTrue,
+        reason:
+            'A tag <application> em AndroidManifest.xml deve declarar android:supportsRtl="true" para espelhamento nativo RTL no Android.',
+      );
+    },
+  );
 }

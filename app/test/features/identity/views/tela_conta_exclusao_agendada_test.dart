@@ -24,7 +24,7 @@ void main() {
     return ProviderScope(
       overrides: [
         autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
-        localeSistemaProvider.overrideWithValue(locale),
+        localesSistemaProvider.overrideWithValue([locale]),
       ],
       child: MaterialApp(
         locale: locale,

@@ -1,26 +1,53 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'dart:io';
+
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
-import '../../../helpers/ambiente_teste_l10n.dart';
-import 'package:fixalog/features/pdf_generation/ui/generation_progress_dialog.dart';
+import 'package:fixalog/core/services/session_bundle_manager.dart';
 import 'package:fixalog/features/pdf_generation/providers/generation_provider.dart';
+import 'package:fixalog/features/pdf_generation/services/generation_recovery_service.dart';
+import 'package:fixalog/features/pdf_generation/ui/generation_progress_dialog.dart';
 import 'package:fixalog/features/pdf_generation/views/visualizador_relatorio_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-class _FakeGenerationNotifier extends StateNotifier<GenerationState>
-    implements GenerationNotifier {
-  _FakeGenerationNotifier(super.state);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../../fakes/crypto_service_fake.dart';
+import '../../../fakes/media_compressor_service_fake.dart';
+import '../../../helpers/ambiente_teste_l10n.dart';
 
 void main() {
-  group('GenerationProgressDialog Widget Tests', () {
+  late Directory tempDir;
+
+  setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('fixalog_progress_dialog_');
+  });
+
+  tearDown(() {
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  GenerationNotifier criarNotifierReal(GenerationState estadoInicial) {
+    return GenerationNotifier(
+      MediaCompressorServiceFake(diretorioSaida: tempDir),
+      GenerationRecoveryService(tempDirGetter: () async => tempDir),
+      SessionBundleManager(baseDirectoryGetter: () async => tempDir),
+      null,
+      null,
+      null,
+      null,
+      CryptoServiceFake(),
+      null,
+      null,
+      estadoInicial,
+    );
+  }
+
+  group('GenerationProgressDialog — Testes de Widget', () {
     testWidgets('exibe indicador de carregamento e status inicial', (
       tester,
     ) async {
@@ -29,7 +56,7 @@ void main() {
           overrides: [
             overrideLocalePtBr,
             generationProvider.overrideWith(
-              (ref) => _FakeGenerationNotifier(
+              (ref) => criarNotifierReal(
                 GenerationState(
                   progress: 0.5,
                   status: 'Comprimindo mídias...',
@@ -57,7 +84,7 @@ void main() {
             overrides: [
               overrideLocalePtBr,
               generationProvider.overrideWith(
-                (ref) => _FakeGenerationNotifier(
+                (ref) => criarNotifierReal(
                   GenerationState(
                     progress: 1.0,
                     status: 'Selo Fixalog aplicado com sucesso!',
@@ -94,13 +121,15 @@ void main() {
       },
     );
 
-    testWidgets('exibe estado de erro e fecha ao tocar em FECHAR', (tester) async {
+    testWidgets('exibe estado de erro e fecha ao tocar em FECHAR', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             overrideLocalePtBr,
             generationProvider.overrideWith(
-              (ref) => _FakeGenerationNotifier(
+              (ref) => criarNotifierReal(
                 GenerationState(
                   progress: 0.0,
                   status: 'Falha',
@@ -131,7 +160,7 @@ void main() {
             overrides: [
               overrideLocalePtBr,
               generationProvider.overrideWith(
-                (ref) => _FakeGenerationNotifier(
+                (ref) => criarNotifierReal(
                   GenerationState(
                     progress: 1.0,
                     status: 'Selo Fixalog aplicado com sucesso!',
@@ -160,7 +189,6 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('VISUALIZAR RELATÓRIO'), findsOneWidget);
 
-        // Exercita fallback do título padrão quando state.title é nulo
         await tester.tap(find.text('VISUALIZAR RELATÓRIO'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -172,7 +200,7 @@ void main() {
     );
 
     testWidgets(
-      'renderiza títulos e botões localizados em Inglês, Árabe e Japonês',
+      'renderiza títulos e botões localizados em Inglês e Japonês',
       (tester) async {
         late WidgetRef refCapturado;
         await tester.pumpWidget(
@@ -180,7 +208,7 @@ void main() {
             overrides: [
               localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
-                (ref) => _FakeGenerationNotifier(
+                (ref) => criarNotifierReal(
                   GenerationState(
                     progress: 1.0,
                     status: 'Done!',
@@ -218,14 +246,13 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('閉じる'), findsOneWidget);
 
-        // Exercita títulos em inglês para estados em andamento e com erro
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
             overrides: [
               localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
-                (ref) => _FakeGenerationNotifier(
+                (ref) => criarNotifierReal(
                   GenerationState(
                     progress: 0.4,
                     status: 'Working...',
@@ -250,7 +277,7 @@ void main() {
             overrides: [
               localesSistemaProvider.overrideWithValue(const [Locale('en')]),
               generationProvider.overrideWith(
-                (ref) => _FakeGenerationNotifier(
+                (ref) => criarNotifierReal(
                   GenerationState(
                     progress: 0.4,
                     status: 'Error',

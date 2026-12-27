@@ -188,6 +188,26 @@ void main() {
         fake.baixarEpubPublico(idSessao: 's1'),
         throwsException,
       );
+
+      var online = false;
+      final fakeOnlineDinamico = ClienteHttpFixalogNuvemFake(
+        verificadorRedeAtiva: () => online,
+      );
+      await expectLater(
+        fakeOnlineDinamico.listarLaudosConta(
+          jwtSupabase: 'jwt',
+          tokenAppCheck: 'appcheck',
+        ),
+        throwsException,
+      );
+      online = true;
+      expect(
+        await fakeOnlineDinamico.listarLaudosConta(
+          jwtSupabase: 'jwt',
+          tokenAppCheck: 'appcheck',
+        ),
+        isEmpty,
+      );
     });
   });
 }

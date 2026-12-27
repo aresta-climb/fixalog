@@ -3,7 +3,6 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:fixalog/core/constantes/versao_legal.g.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
@@ -24,10 +23,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../core/services/autenticacao_nuvem_service_fake.dart';
+import '../fakes/autenticacao_nuvem_service_fake.dart';
 import '../fakes/crypto_service_fake.dart';
 import '../fakes/servico_fila_feedback_fake.dart';
 import '../fakes/servico_galeria_dispositivo_fake.dart';
+import '../fakes/sincronizador_nuvem_service_fake.dart';
 import '../fakes/video_transcoder_service_fake.dart';
 import 'motor_robo_caotico.dart';
 import 'receita_crash_robo.dart';
@@ -305,7 +305,10 @@ class AmbienteAppCaos {
     final sincronizadorService = SincronizadorNuvemService(
       banco: banco,
       autenticacaoService: autenticacaoService,
-      clienteHttp: _ClienteHttpNuvemCaosFake(ambiente: this),
+      clienteHttp: ClienteHttpFixalogNuvemFake(
+        statusEnvioPadrao: 200,
+        verificadorRedeAtiva: () => estaOnline,
+      ),
     );
 
     await tester.pumpWidget(
@@ -360,83 +363,5 @@ class AmbienteAppCaos {
     if (diretorioTemporario.existsSync()) {
       await diretorioTemporario.delete(recursive: true);
     }
-  }
-}
-
-class _ClienteHttpNuvemCaosFake implements ClienteHttpFixalogNuvem {
-  final AmbienteAppCaos ambiente;
-
-  const _ClienteHttpNuvemCaosFake({required this.ambiente});
-
-  @override
-  Future<int> enviarVersaoEpub({
-    required String idSessao,
-    required Uint8List epubBytes,
-    required String jwtSupabase,
-    required String tokenAppCheck,
-  }) async {
-    if (!ambiente.estaOnline) {
-      throw const SocketException('Sem conexão simulada no robô caótico');
-    }
-    return 200;
-  }
-
-  @override
-  Future<StatusLaudoRemoto> consultarStatusLaudo({
-    required String idSessao,
-    String? sha256,
-    required String jwtSupabase,
-    required String tokenAppCheck,
-  }) async {
-    if (!ambiente.estaOnline) {
-      throw const SocketException('Sem conexão simulada no robô caótico');
-    }
-    return StatusLaudoRemoto(
-      idSessao: idSessao,
-      sha256: sha256,
-      jaEnviado: true,
-      versao: 1,
-      statusModeracao: 'ativo',
-      chunksRecebidos: const [0],
-    );
-  }
-
-  @override
-  Future<RespostaChunkLaudoRemoto> enviarChunkEpub({
-    required String idSessao,
-    required String sha256,
-    required int index,
-    required int total,
-    required Uint8List chunkBytes,
-    required String jwtSupabase,
-    required String tokenAppCheck,
-  }) async {
-    if (!ambiente.estaOnline) {
-      throw const SocketException('Sem conexão simulada no robô caótico');
-    }
-    return const RespostaChunkLaudoRemoto(
-      statusHttp: 200,
-      finalizado: true,
-      jaEnviado: true,
-      versao: 1,
-      statusModeracao: 'ativo',
-      chunksRecebidos: [0],
-    );
-  }
-
-  @override
-  Future<List<MetadadosLaudoRemoto>> listarLaudosConta({
-    required String jwtSupabase,
-    required String tokenAppCheck,
-  }) async {
-    if (!ambiente.estaOnline) {
-      throw const SocketException('Sem conexão simulada no robô caótico');
-    }
-    return const [];
-  }
-
-  @override
-  Future<Uint8List?> baixarEpubPublico({required String idSessao}) async {
-    return null;
   }
 }

@@ -12,7 +12,7 @@ import 'package:fixalog/features/identity/repositories/identity_repository.dart'
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
 import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
 

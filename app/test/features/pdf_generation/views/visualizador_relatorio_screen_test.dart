@@ -18,35 +18,9 @@ import 'package:fixalog/features/pdf_generation/views/visualizador_relatorio_scr
 import 'package:path/path.dart' as p;
 import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
-import '../../../core/services/sincronizador_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/sincronizador_nuvem_service_fake.dart';
 import '../../../helpers/ambiente_teste_l10n.dart';
-
-class FakeEpubExtratorService extends EpubExtratorService {
-  final String? caminhoRetorno;
-  bool deveFalhar;
-  final Duration? delay;
-
-  FakeEpubExtratorService({
-    this.caminhoRetorno,
-    this.deveFalhar = false,
-    this.delay,
-  });
-
-  @override
-  Future<String> extrairEpub({
-    required String caminhoEpub,
-    String? diretorioDestino,
-  }) async {
-    if (delay != null) {
-      await Future.delayed(delay!);
-    }
-    if (deveFalhar) {
-      throw Exception('Falha ao descompactar EPUB simulada');
-    }
-    return caminhoRetorno ?? '/cache/relatorio.xhtml';
-  }
-}
 
 Uint8List _criarEpubAssinadoTeste() {
   final archive = Archive();
@@ -57,6 +31,18 @@ Uint8List _criarEpubAssinadoTeste() {
   );
   archive.addFile(ArchiveFile('OEBPS/relatorio.xhtml', xhtml.length, xhtml));
   return Uint8List.fromList(ZipEncoder().encode(archive));
+}
+
+Future<void> _aguardarExtracaoReal(WidgetTester tester) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+      break;
+    }
+  }
 }
 
 void main() {
@@ -136,25 +122,28 @@ void main() {
   testWidgets(
     'Exibe indicador de carregamento, carrega via WebView e não expõe nenhuma opção local de PDF',
     (tester) async {
-      final fakeExtrator = FakeEpubExtratorService(
-        caminhoRetorno: '/tmp/relatorio.xhtml',
+      final epubFile = File(p.join(tempDir.path, 'relatorio_valido.epub'))
+        ..writeAsBytesSync(_criarEpubAssinadoTeste());
+      final extratorReal = EpubExtratorService(
+        obterDiretorioTemporario: () async => tempDir,
       );
 
       await tester.pumpWidget(
         criarTelaParaTeste(
-          caminhoEpub: '/documentos/relatorio.epub',
-          extratorService: fakeExtrator,
+          caminhoEpub: epubFile.path,
+          extratorService: extratorReal,
         ),
       );
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Carregando relatório...'), findsOneWidget);
 
+      await _aguardarExtracaoReal(tester);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('fake_webview')), findsOneWidget);
       expect(
-        find.text('WebView carregando: /tmp/relatorio.xhtml'),
+        find.textContaining('relatorio.xhtml'),
         findsOneWidget,
       );
       expect(find.byKey(const Key('opcao_compartilhar_pdf')), findsNothing);
@@ -380,19 +369,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
 
-      // 2. Falha de extração e tentar novamente
-      final fakeExtrator = FakeEpubExtratorService(deveFalhar: true);
+      // 2. Falha de extração real (EPUB corrompido) e tentar novamente após restaurar o arquivo
+      final epubRecuperavel = File(p.join(tempDir.path, 'corrompido.epub'))
+        ..writeAsBytesSync([0x00, 0x01, 0x02]);
+      final extratorReal = EpubExtratorService(
+        obterDiretorioTemporario: () async => tempDir,
+      );
       await tester.pumpWidget(
         criarTelaParaTeste(
           key: const Key('v_falha_ext'),
-          caminhoEpub: '/doc/corrompido.epub',
-          extratorService: fakeExtrator,
+          caminhoEpub: epubRecuperavel.path,
+          extratorService: extratorReal,
         ),
       );
+      await _aguardarExtracaoReal(tester);
       await tester.pumpAndSettle();
       expect(find.text('Tentar novamente'), findsOneWidget);
-      fakeExtrator.deveFalhar = false;
+      epubRecuperavel.writeAsBytesSync(_criarEpubAssinadoTeste());
       await tester.tap(find.text('Tentar novamente'));
+      await _aguardarExtracaoReal(tester);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('fake_webview')), findsOneWidget);
 

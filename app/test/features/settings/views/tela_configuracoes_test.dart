@@ -19,7 +19,7 @@ import 'package:fixalog/features/feedback/views/construtor_feedback_usuario.dart
 import 'package:fixalog/features/identity/viewmodels/identity_form_view_model.dart';
 import 'package:fixalog/features/settings/views/tela_configuracoes.dart';
 
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
 import '../../../fakes/crypto_service_fake.dart';
 import '../../../fakes/servico_fila_feedback_fake.dart';
 

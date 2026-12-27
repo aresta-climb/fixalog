@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Fixalog Contributors
 
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,21 +24,10 @@ import 'package:fixalog/features/onboarding/views/tela_termos_de_uso.dart';
 import 'package:fixalog/features/pdf_generation/views/visualizador_relatorio_screen.dart';
 import 'package:fixalog/features/settings/views/tela_configuracoes.dart';
 import 'package:fixalog/features/wizard/views/wizard_screen.dart';
-import '../services/autenticacao_nuvem_service_fake.dart';
-import '../services/sincronizador_nuvem_service_fake.dart';
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../fakes/sincronizador_nuvem_service_fake.dart';
 import '../../fakes/crypto_service_fake.dart';
-
-class _PacoteAssetsLegaisOverflow extends Fake implements AssetBundle {
-  @override
-  Future<String> loadString(String key, {bool cache = true}) async =>
-      '# Legal Document\n\nTerms and privacy notice for Fixalog.';
-
-  @override
-  Future<ByteData> load(String key) async {
-    final bytes = Uint8List.fromList((await loadString(key)).codeUnits);
-    return ByteData.sublistView(bytes);
-  }
-}
+import '../../fakes/pacote_assets_fake.dart';
 
 /// Tema escuro idêntico ao `FixalogApp` em produção (`lib/main.dart`).
 ThemeData _temaProducaoFixalog() {
@@ -222,7 +210,12 @@ void main() {
             tester,
             locale: locale,
             nomeTela: 'TelaTermosDeUso',
-            tela: TelaTermosDeUso(assetBundle: _PacoteAssetsLegaisOverflow()),
+            tela: TelaTermosDeUso(
+              assetBundle: PacoteAssetsFake(
+                textoPadraoFallback:
+                    '# Legal Document\n\nTerms and privacy notice for Fixalog.',
+              ),
+            ),
             overrides: [
               autenticacaoNuvemServiceProvider.overrideWithValue(authDeslogado),
             ],

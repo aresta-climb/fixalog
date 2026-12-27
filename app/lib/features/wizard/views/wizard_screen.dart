@@ -13,9 +13,10 @@ import '../../../core/models/proto/protos/wizard.pb.dart';
 import '../../../core/models/proto/protos/registro.pb.dart';
 import '../../../core/utils/protocol_icons.dart';
 import '../../../core/services/protocol_parser.dart';
+import '../../../core/services/servico_localizacao_nativa.dart';
 import '../../../core/services/servico_telemetria.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart' show LocationPermission;
 import '../../../core/services/session_bundle_manager.dart';
 
 import 'package:path/path.dart' as p;
@@ -1829,10 +1830,8 @@ class _CampoSimplesContent extends ConsumerWidget {
         final has = answer != null && answer.isNotEmpty;
         return GestureDetector(
           onTap: () async {
-            bool serviceEnabled;
-            LocationPermission permission;
-
-            serviceEnabled = await Geolocator.isLocationServiceEnabled();
+            final localizacao = ref.read(servicoLocalizacaoNativaProvider);
+            final serviceEnabled = await localizacao.servicoHabilitado();
             if (!serviceEnabled) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1842,9 +1841,9 @@ class _CampoSimplesContent extends ConsumerWidget {
               return;
             }
 
-            permission = await Geolocator.checkPermission();
+            var permission = await localizacao.verificarPermissao();
             if (permission == LocationPermission.denied) {
-              permission = await Geolocator.requestPermission();
+              permission = await localizacao.solicitarPermissao();
               if (permission == LocationPermission.denied) {
                 return;
               }
@@ -1854,11 +1853,7 @@ class _CampoSimplesContent extends ConsumerWidget {
               return;
             }
 
-            final position = await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-              ),
-            );
+            final position = await localizacao.obterPosicaoAtual();
             _saveString(ref, '${position.latitude}, ${position.longitude}');
             unawaited(
               ServicoTelemetria.instancia.registrarAcaoMidiaWizard(

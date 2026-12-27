@@ -7,8 +7,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:fixalog/core/models/local/identity_record.dart';
 import 'package:fixalog/core/services/autenticacao_nuvem_service.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
@@ -18,18 +16,23 @@ import 'package:fixalog/core/services/servico_telemetria.dart';
 import 'package:fixalog/features/feedback/services/servico_fila_feedback.dart';
 import 'package:fixalog/features/feedback/utils/compressor_imagem_feedback.dart';
 
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('ServicoFilaFeedback — Enfileiramento SQLite, Envio Multipart e Limpeza', () {
     late BancoDadosLocal banco;
     late Directory tempDir;
     late RegistroLoggerFake loggerFake;
     late AutenticacaoNuvemServiceFake authFake;
     late CompressorImagemFeedback compressorDeterministico;
+    HttpOverrides? overridesOriginais;
 
     setUp(() async {
+      overridesOriginais = HttpOverrides.current;
+      HttpOverrides.global = null;
       banco = await BancoDadosLocal.abrirEmMemoria();
       tempDir = await Directory.systemTemp.createTemp('fila_feedback_test_');
       loggerFake = RegistroLoggerFake();
@@ -59,6 +62,7 @@ void main() {
     });
 
     tearDown(() async {
+      HttpOverrides.global = overridesOriginais;
       await banco.fechar();
       if (tempDir.existsSync()) {
         tempDir.deleteSync(recursive: true);
@@ -66,7 +70,7 @@ void main() {
     });
 
     test(
-      'enfileirarEDespacharFeedback persiste no SQLite, transmite via HTTP multipart com X-Firebase-AppCheck e remove imagem após HTTP 200',
+      'enfileirarEDespacharFeedback persiste no SQLite, transmite via HTTP multipart real com X-Firebase-AppCheck e remove imagem após HTTP 200',
       () async {
         await banco.salvarIdentidade(
           IdentityRecord()
@@ -81,9 +85,13 @@ void main() {
         Map<String, dynamic>? metadadosRecebidos;
         String? nomeArquivoRecebido;
 
-        final mockClient = MockClient((http.Request request) async {
-          headerAppCheckRecebido = request.headers['X-Firebase-AppCheck'];
-          final bodyTexto = utf8.decode(request.bodyBytes, allowMalformed: true);
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+
+        server.listen((HttpRequest request) async {
+          headerAppCheckRecebido = request.headers.value('x-firebase-appcheck');
+          final corpoBytes = await request.expand((chunk) => chunk).toList();
+          final bodyTexto = utf8.decode(corpoBytes, allowMalformed: true);
           if (bodyTexto.contains('Inconsistência no Bloco 3')) {
             descricaoRecebida = 'Inconsistência no Bloco 3';
           }
@@ -93,12 +101,18 @@ void main() {
           if (bodyTexto.contains('screenshot.webp')) {
             nomeArquivoRecebido = 'screenshot.webp';
           }
-          final matchMeta = RegExp(r'\{"app":"fixalog".*\}').firstMatch(bodyTexto);
+          final matchMeta = RegExp(
+            r'\{"app":"fixalog".*\}',
+          ).firstMatch(bodyTexto);
           if (matchMeta != null) {
             metadadosRecebidos =
                 jsonDecode(matchMeta.group(0)!) as Map<String, dynamic>;
           }
-          return http.Response('{"ok":true}', 200);
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"ok":true}');
+          await request.response.close();
         });
 
         final servico = ServicoFilaFeedback(
@@ -106,10 +120,10 @@ void main() {
           autenticacaoService: authFake,
           compressorImagem: compressorDeterministico,
           logger: loggerFake,
-          clienteHttp: mockClient,
           obterDiretorioSuporte: () async => tempDir,
           geradorIdFeedback: () => 'fb-sucesso-001',
-          urlEdgeFunction: 'https://edge.fixalog.test/functions/v1/app-feedback',
+          urlEdgeFunction:
+              'http://127.0.0.1:${server.port}/functions/v1/app-feedback',
         );
 
         GravadorBreadcrumbs.resetarParaTestes();
@@ -142,7 +156,6 @@ void main() {
           equals('navegar_aba'),
         );
 
-        // Após confirmação HTTP 200, a fila pendente no SQLite deve estar vazia e o arquivo de imagem removido
         expect(await banco.listarFeedbacksPendentes(), isEmpty);
         expect(File(registro.caminhoImagem).existsSync(), isFalse);
       },
@@ -151,24 +164,14 @@ void main() {
     test(
       'mantém registro pendente e arquivo de imagem quando offline (SocketException) ou HTTP 500, rebaixando falha de rede para logAviso',
       () async {
-        var modoFalha = 'offline';
-        final mockClient = MockClient((http.Request request) async {
-          if (modoFalha == 'offline') {
-            throw const SocketException('Sem sinal na parede');
-          }
-          if (modoFalha == 'erro_503') {
-            return http.Response('Gateway indisponivel', 503);
-          }
-          if (modoFalha == 'erro_500') {
-            return http.Response('Erro interno', 500);
-          }
-          if (modoFalha == 'erro_inesperado') {
-            throw StateError('Falha interna de serialização');
-          }
-          return http.Response('{"ok":true}', 201);
-        });
+        // 1. Porta fechada em loopback para produzir SocketException real do SO
+        final serverFechado = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        final portaFechada = serverFechado.port;
+        await serverFechado.close(force: true);
 
-        // Compressor que faz fallback para PNG para testar também o envio de screenshot.png
         final compressorPng = CompressorImagemFeedback(
           logger: loggerFake,
           compressaoNativa: (
@@ -179,23 +182,22 @@ void main() {
           }) async => Uint8List(0),
         );
 
-        final servico = ServicoFilaFeedback(
+        final servicoOffline = ServicoFilaFeedback(
           banco: banco,
           autenticacaoService: authFake,
           compressorImagem: compressorPng,
           logger: loggerFake,
-          clienteHttp: mockClient,
           obterDiretorioSuporte: () async => tempDir,
           geradorIdFeedback: () => 'fb-offline-002',
+          urlEdgeFunction: 'http://127.0.0.1:$portaFechada/feedback',
         );
 
-        final registro = await servico.enfileirarEDespacharFeedback(
+        final registro = await servicoOffline.enfileirarEDespacharFeedback(
           mensagem: 'Relato sem rede na falésia',
           capturaTela: Uint8List.fromList([137, 80, 78, 71]),
           categoria: 'aplicativo',
         );
 
-        // Continua pendente no SQLite e com imagem PNG preservada no disco
         final pendentes = await banco.listarFeedbacksPendentes();
         expect(pendentes, hasLength(1));
         expect(pendentes.single.idFeedback, equals('fb-offline-002'));
@@ -207,26 +209,59 @@ void main() {
           contains(contains('Falha ao despachar feedback (fb-offline-002)')),
         );
 
-        // Tentativa com HTTP 503 (transitório) mantém na fila e registra apenas aviso
-        modoFalha = 'erro_503';
-        expect(await servico.processarFilaPendentes(), equals(0));
+        // 2. Servidor HTTP loopback real para 503, 500 e recuperação 201
+        var modoFalha = 'erro_503';
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+
+        server.listen((HttpRequest request) async {
+          await request.drain<void>();
+          if (modoFalha == 'erro_503') {
+            request.response
+              ..statusCode = 503
+              ..write('Gateway indisponivel');
+          } else if (modoFalha == 'erro_500') {
+            request.response
+              ..statusCode = 500
+              ..write('Erro interno');
+          } else {
+            request.response
+              ..statusCode = 201
+              ..headers.contentType = ContentType.json
+              ..write('{"ok":true}');
+          }
+          await request.response.close();
+        });
+
+        final servicoOnline = ServicoFilaFeedback(
+          banco: banco,
+          autenticacaoService: authFake,
+          compressorImagem: compressorPng,
+          logger: loggerFake,
+          obterDiretorioSuporte: () async => tempDir,
+          urlEdgeFunction: 'http://127.0.0.1:${server.port}/feedback',
+        );
+
+        // HTTP 503 (transitório) mantém na fila e registra apenas aviso
+        expect(await servicoOnline.processarFilaPendentes(), equals(0));
         expect(await banco.listarFeedbacksPendentes(), hasLength(1));
         expect(loggerFake.errosRegistrados, isEmpty);
 
-        // Tentativa com HTTP 500 (erro definitivo do servidor) mantém na fila e registra erro no Sentry
+        // HTTP 500 (erro definitivo) mantém na fila e registra erro no Sentry
         modoFalha = 'erro_500';
-        expect(await servico.processarFilaPendentes(), equals(0));
+        expect(await servicoOnline.processarFilaPendentes(), equals(0));
         expect(await banco.listarFeedbacksPendentes(), hasLength(1));
         expect(loggerFake.errosRegistrados, hasLength(1));
 
-        // Erro não-rede (StateError) também registra erro e mantém na fila
-        modoFalha = 'erro_inesperado';
-        expect(await servico.processarFilaPendentes(), equals(0));
+        // Erro inesperado não-rede (falha no provedor App Check) registra erro e mantém na fila
+        authFake.deveFalharAppCheck = true;
+        expect(await servicoOnline.processarFilaPendentes(), equals(0));
         expect(loggerFake.errosRegistrados, hasLength(2));
+        authFake.deveFalharAppCheck = false;
 
         // Recuperação de sinal envia o item pendente e limpa o arquivo
         modoFalha = 'ok';
-        expect(await servico.processarFilaPendentes(), equals(1));
+        expect(await servicoOnline.processarFilaPendentes(), equals(1));
         expect(await banco.listarFeedbacksPendentes(), isEmpty);
         expect(File(registro.caminhoImagem).existsSync(), isFalse);
       },
@@ -235,14 +270,23 @@ void main() {
     test(
       'trata captura de tela vazia, banco nulo e provider Riverpod com segurança',
       () async {
-        final mockClient = MockClient((_) async => http.Response('OK', 200));
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((HttpRequest request) async {
+          await request.drain<void>();
+          request.response
+            ..statusCode = 200
+            ..write('OK');
+          await request.response.close();
+        });
+
         final servicoSemBanco = ServicoFilaFeedback(
           banco: null,
           autenticacaoService: authFake,
           compressorImagem: compressorDeterministico,
           logger: loggerFake,
-          clienteHttp: mockClient,
           obterDiretorioSuporte: () async => tempDir,
+          urlEdgeFunction: 'http://127.0.0.1:${server.port}/feedback',
         );
 
         final reg = await servicoSemBanco.enfileirarEDespacharFeedback(
@@ -260,7 +304,10 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
-        expect(container.read(servicoFilaFeedbackProvider), isA<ServicoFilaFeedback>());
+        expect(
+          container.read(servicoFilaFeedbackProvider),
+          isA<ServicoFilaFeedback>(),
+        );
       },
     );
 
@@ -269,19 +316,25 @@ void main() {
       () async {
         authFake.tokenAppCheckRetornado = null;
         var chamouHttp = false;
-        final mockClientProibido = MockClient((_) async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((HttpRequest request) async {
           chamouHttp = true;
-          throw const SocketException('Rede não deveria ser chamada sem App Check');
+          await request.drain<void>();
+          request.response.statusCode = 500;
+          await request.response.close();
         });
+
+        final urlLocal = 'http://127.0.0.1:${server.port}/feedback';
 
         final servicoDevMock = ServicoFilaFeedback(
           banco: banco,
           autenticacaoService: authFake,
           compressorImagem: compressorDeterministico,
           logger: loggerFake,
-          clienteHttp: mockClientProibido,
           obterDiretorioSuporte: () async => tempDir,
           geradorIdFeedback: () => 'fb-dev-mock-001',
+          urlEdgeFunction: urlLocal,
           emModoDesenvolvimento: true,
         );
 
@@ -302,16 +355,14 @@ void main() {
           ),
         );
 
-        // Em modo release oficial (emModoDesenvolvimento: false), sem token real do App Check:
-        // NÃO dispara requisição HTTP (evita HTTP 403 Invalid Compact JWS), emite apenas logAviso e mantém na fila SQLite
         final servicoRelease = ServicoFilaFeedback(
           banco: banco,
           autenticacaoService: authFake,
           compressorImagem: compressorDeterministico,
           logger: loggerFake,
-          clienteHttp: mockClientProibido,
           obterDiretorioSuporte: () async => tempDir,
           geradorIdFeedback: () => 'fb-release-002',
+          urlEdgeFunction: urlLocal,
           emModoDesenvolvimento: false,
         );
         final regRelease = await servicoRelease.enfileirarEDespacharFeedback(
@@ -330,7 +381,10 @@ void main() {
         );
         final pendentesRelease = await banco.listarFeedbacksPendentes();
         expect(pendentesRelease, hasLength(1));
-        expect(pendentesRelease.single.idFeedback, equals(regRelease.idFeedback));
+        expect(
+          pendentesRelease.single.idFeedback,
+          equals(regRelease.idFeedback),
+        );
         expect(File(regRelease.caminhoImagem).existsSync(), isTrue);
       },
     );

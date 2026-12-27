@@ -10,12 +10,12 @@
 
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fixalog/core/models/proto/protos/wizard.pb.dart';
 import 'package:fixalog/core/services/protocol_parser.dart';
 import 'package:fixalog/core/services/registro_logger.dart';
+import '../../fakes/pacote_assets_fake.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers para os testes — adaptados para o novo schema (Step.conteudos)
@@ -1246,7 +1246,7 @@ conteudos:
 
         await ProtocolParser.garantirTraducoesCarregadas(
           'it-IT',
-          bundle: _AssetBundleSempreFalha(),
+          bundle: PacoteAssetsFake(sempreFalhar: true),
           diretorioBaseDisco: dirVazio.path,
         );
 
@@ -1259,16 +1259,4 @@ conteudos:
       },
     );
   });
-}
-
-class _AssetBundleSempreFalha extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) {
-    return Future<ByteData>.error(StateError('Asset indisponível: $key'));
-  }
-
-  @override
-  Future<String> loadString(String key, {bool cache = true}) {
-    return Future<String>.error(StateError('Asset indisponível: $key'));
-  }
 }

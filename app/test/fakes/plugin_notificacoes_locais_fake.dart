@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'package:fixalog/core/services/gerenciador_notificacao_upload_laudo.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Registro de uma chamada de exibição ou início de serviço em primeiro plano
@@ -18,10 +19,10 @@ class RegistroNotificacaoExibidaFake {
   /// Payload de navegação associado à notificação.
   final String? payload;
 
-  /// Detalhes gerais da notificação (quando exibida via `show`).
+  /// Detalhes gerais da notificação (quando exibida via `exibir`).
   final NotificationDetails? detalhes;
 
-  /// Detalhes específicos do Android (quando exibida via `startForegroundService`).
+  /// Detalhes específicos do Android (quando exibida via `iniciarServicoPrimeiroPlanoAndroid`).
   final AndroidNotificationDetails? detalhesAndroid;
 
   /// Tipos de serviço em primeiro plano solicitados no Android.
@@ -39,10 +40,8 @@ class RegistroNotificacaoExibidaFake {
   });
 }
 
-/// Implementação Fake em memória do [AndroidFlutterLocalNotificationsPlugin]
-/// para testes determinísticos de notificações e Foreground Service no Android.
-class ImplementacaoAndroidNotificacoesFake
-    implements AndroidFlutterLocalNotificationsPlugin {
+/// Estado Fake em memória das operações específicas de notificações Android.
+class ImplementacaoAndroidNotificacoesFake {
   /// Canais de notificação criados durante o teste.
   final List<AndroidNotificationChannel> canaisCriados = [];
 
@@ -52,10 +51,10 @@ class ImplementacaoAndroidNotificacoesFake
   /// Quantidade de vezes que a permissão de notificações foi solicitada.
   int chamadasSolicitarPermissao = 0;
 
-  /// Quantidade de vezes que `stopForegroundService` foi invocado.
+  /// Quantidade de vezes que `pararServicoPrimeiroPlanoAndroid` foi invocado.
   int chamadasPararServicoPrimeiroPlano = 0;
 
-  /// Resultado configurável para `requestNotificationsPermission`.
+  /// Resultado configurável para `solicitarPermissaoAndroid`.
   bool? resultadoPermissao = true;
 
   /// Erro opcional a ser lançado ao criar canal de notificação.
@@ -70,7 +69,7 @@ class ImplementacaoAndroidNotificacoesFake
   /// Erro opcional a ser lançado ao parar o serviço em primeiro plano.
   Object? erroAoPararServicoPrimeiroPlano;
 
-  @override
+  /// Registra a criação de um canal de notificação Android.
   Future<void> createNotificationChannel(
     AndroidNotificationChannel channel,
   ) async {
@@ -80,7 +79,7 @@ class ImplementacaoAndroidNotificacoesFake
     canaisCriados.add(channel);
   }
 
-  @override
+  /// Registra a solicitação de permissão de notificações Android.
   Future<bool?> requestNotificationsPermission() async {
     if (erroAoSolicitarPermissao != null) {
       throw erroAoSolicitarPermissao!;
@@ -89,14 +88,13 @@ class ImplementacaoAndroidNotificacoesFake
     return resultadoPermissao;
   }
 
-  @override
+  /// Registra a inicialização do Foreground Service Android.
   Future<void> startForegroundService({
     required int id,
     String? title,
     String? body,
     AndroidNotificationDetails? notificationDetails,
     String? payload,
-    AndroidServiceStartType startType = AndroidServiceStartType.startSticky,
     Set<AndroidServiceForegroundType>? foregroundServiceTypes,
   }) async {
     if (erroAoIniciarServicoPrimeiroPlano != null) {
@@ -114,49 +112,40 @@ class ImplementacaoAndroidNotificacoesFake
     );
   }
 
-  @override
+  /// Registra a interrupção do Foreground Service Android.
   Future<void> stopForegroundService() async {
     if (erroAoPararServicoPrimeiroPlano != null) {
       throw erroAoPararServicoPrimeiroPlano!;
     }
     chamadasPararServicoPrimeiroPlano++;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Implementação Fake em memória do [IOSFlutterLocalNotificationsPlugin]
-/// para testes determinísticos de permissões de notificação no iOS.
-class ImplementacaoIOSNotificacoesFake
-    implements IOSFlutterLocalNotificationsPlugin {
-  /// Quantidade de vezes que `requestPermissions` foi chamado.
+/// Estado Fake em memória das operações específicas de notificações iOS.
+class ImplementacaoIOSNotificacoesFake {
+  /// Quantidade de vezes que `solicitarPermissaoIOS` foi chamado.
   int chamadasSolicitarPermissao = 0;
 
-  /// Último valor de `alert` recebido em `requestPermissions`.
+  /// Último valor de `alert` recebido em `solicitarPermissaoIOS`.
   bool? ultimoAlertaSolicitado;
 
-  /// Último valor de `badge` recebido em `requestPermissions`.
+  /// Último valor de `badge` recebido em `solicitarPermissaoIOS`.
   bool? ultimoBadgeSolicitado;
 
-  /// Último valor de `sound` recebido em `requestPermissions`.
+  /// Último valor de `sound` recebido em `solicitarPermissaoIOS`.
   bool? ultimoSomSolicitado;
 
-  /// Resultado configurável para `requestPermissions`.
+  /// Resultado configurável para `solicitarPermissaoIOS`.
   bool? resultadoPermissao = true;
 
   /// Erro opcional a ser lançado ao solicitar permissões no iOS.
   Object? erroAoSolicitarPermissao;
 
-  @override
+  /// Registra a solicitação de permissões no iOS.
   Future<bool?> requestPermissions({
     bool alert = false,
     bool badge = false,
     bool sound = false,
-    bool critical = false,
-    bool provisional = false,
-    bool carPlay = false,
-    bool providesAppNotificationSettings = false,
   }) async {
     if (erroAoSolicitarPermissao != null) {
       throw erroAoSolicitarPermissao!;
@@ -167,41 +156,38 @@ class ImplementacaoIOSNotificacoesFake
     ultimoSomSolicitado = sound;
     return resultadoPermissao;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Implementação Fake determinística em memória de [FlutterLocalNotificationsPlugin].
-class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
+/// Implementação Fake determinística e 100% tipada em memória de [ClienteNotificacoesLocais].
+class PluginNotificacoesLocaisFake implements ClienteNotificacoesLocais {
   /// Implementação Android Fake associada (ou `null` quando simulando ausência).
   ImplementacaoAndroidNotificacoesFake? androidFake;
 
   /// Implementação iOS Fake associada (ou `null` quando simulando ausência).
   ImplementacaoIOSNotificacoesFake? iosFake;
 
-  /// Configurações recebidas na chamada `initialize`.
+  /// Configurações recebidas na chamada `inicializar`.
   InitializationSettings? configuracoesInicializadas;
 
-  /// Callback registrado em `initialize` para cliques em notificações.
+  /// Callback registrado em `inicializar` para cliques em notificações.
   DidReceiveNotificationResponseCallback? callbackRespostaNotificacao;
 
-  /// Lista de todas as notificações exibidas via `show`.
+  /// Lista de todas as notificações exibidas via `exibir`.
   final List<RegistroNotificacaoExibidaFake> notificacoesExibidas = [];
 
-  /// Lista de IDs de notificações canceladas via `cancel`.
+  /// Lista de IDs de notificações canceladas via `cancelar`.
   final List<int> idsCancelados = [];
 
-  /// Resultado configurável de `initialize`.
+  /// Resultado configurável de `inicializar`.
   bool? resultadoInicializacao = true;
 
-  /// Erro opcional a ser lançado em `initialize`.
+  /// Erro opcional a ser lançado em `inicializar`.
   Object? erroAoInicializar;
 
-  /// Erro opcional a ser lançado em `show`.
+  /// Erro opcional a ser lançado em `exibir`.
   Object? erroAoExibir;
 
-  /// Erro opcional a ser lançado em `cancel`.
+  /// Erro opcional a ser lançado em `cancelar`.
   Object? erroAoCancelar;
 
   /// Cria uma instância Fake com implementações Android e iOS habilitadas por padrão.
@@ -220,11 +206,9 @@ class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
            (habilitarIOSPorPadrao ? ImplementacaoIOSNotificacoesFake() : null);
 
   @override
-  Future<bool?> initialize({
+  Future<bool?> inicializar({
     required InitializationSettings settings,
     DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
-    DidReceiveBackgroundNotificationResponseCallback?
-    onDidReceiveBackgroundNotificationResponse,
   }) async {
     if (erroAoInicializar != null) {
       throw erroAoInicializar!;
@@ -253,20 +237,57 @@ class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
   }
 
   @override
-  T? resolvePlatformSpecificImplementation<
-    T extends FlutterLocalNotificationsPlatform
-  >() {
-    if (T == AndroidFlutterLocalNotificationsPlugin) {
-      return androidFake as T?;
-    }
-    if (T == IOSFlutterLocalNotificationsPlugin) {
-      return iosFake as T?;
-    }
-    return null;
+  Future<void> criarCanalAndroid(AndroidNotificationChannel channel) async {
+    await androidFake?.createNotificationChannel(channel);
   }
 
   @override
-  Future<void> show({
+  Future<bool?> solicitarPermissaoAndroid() async {
+    return androidFake?.requestNotificationsPermission();
+  }
+
+  @override
+  Future<bool?> solicitarPermissaoIOS({
+    bool alert = false,
+    bool badge = false,
+    bool sound = false,
+  }) async {
+    return iosFake?.requestPermissions(
+      alert: alert,
+      badge: badge,
+      sound: sound,
+    );
+  }
+
+  @override
+  Future<bool> iniciarServicoPrimeiroPlanoAndroid({
+    required int id,
+    String? title,
+    String? body,
+    AndroidNotificationDetails? notificationDetails,
+    String? payload,
+    Set<AndroidServiceForegroundType>? foregroundServiceTypes,
+  }) async {
+    final android = androidFake;
+    if (android == null) return false;
+    await android.startForegroundService(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: notificationDetails,
+      payload: payload,
+      foregroundServiceTypes: foregroundServiceTypes,
+    );
+    return true;
+  }
+
+  @override
+  Future<void> pararServicoPrimeiroPlanoAndroid() async {
+    await androidFake?.stopForegroundService();
+  }
+
+  @override
+  Future<void> exibir({
     required int id,
     String? title,
     String? body,
@@ -288,13 +309,10 @@ class PluginNotificacoesLocaisFake implements FlutterLocalNotificationsPlugin {
   }
 
   @override
-  Future<void> cancel({required int id, String? tag}) async {
+  Future<void> cancelar({required int id}) async {
     if (erroAoCancelar != null) {
       throw erroAoCancelar!;
     }
     idsCancelados.add(id);
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

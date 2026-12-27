@@ -18,7 +18,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../fakes/crypto_service_fake.dart';
 import '../../fakes/registro_logger_fake.dart';
-import 'autenticacao_nuvem_service_fake.dart';
+import '../../fakes/autenticacao_nuvem_service_fake.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -865,6 +865,11 @@ void main() {
       final urlAnterior = AutenticacaoNuvemService.urlSupabaseAtiva;
       addTearDown(() {
         AutenticacaoNuvemService.urlSupabaseAtiva = urlAnterior;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              AutenticacaoNuvemService.canalAutenticacaoNativa,
+              null,
+            );
       });
       AutenticacaoNuvemService.urlSupabaseAtiva = baseUrl;
 

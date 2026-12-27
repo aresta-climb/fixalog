@@ -5,20 +5,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:fixalog/core/models/proto/protos/registro.pb.dart';
 import 'package:fixalog/core/services/session_bundle_manager.dart';
-
-class FakePathProviderPlatform extends Fake
-    with MockPlatformInterfaceMixin
-    implements PathProviderPlatform {
-  final String path;
-  FakePathProviderPlatform(this.path);
-
-  @override
-  Future<String?> getApplicationDocumentsPath() async => path;
-}
 
 void main() {
   late SessionBundleManager manager;
@@ -26,8 +14,7 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('fixalog_test');
-    PathProviderPlatform.instance = FakePathProviderPlatform(tempDir.path);
-    manager = SessionBundleManager();
+    manager = SessionBundleManager(baseDirectoryGetter: () async => tempDir);
   });
 
   tearDown(() async {

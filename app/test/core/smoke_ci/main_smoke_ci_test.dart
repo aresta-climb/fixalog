@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -20,9 +21,6 @@ import '../../fakes/media_compressor_service_fake.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const canalSecureStorage = MethodChannel(
-    'plugins.it_nomads.com/flutter_secure_storage',
-  );
   const canalPathProvider = MethodChannel('plugins.flutter.io/path_provider');
 
   group('main_smoke_ci', () {
@@ -31,28 +29,15 @@ void main() {
     ServidorSmokeCi? servidor;
     late String urlOriginal;
     HttpOverrides? overridesOriginais;
-    late Map<String, String> cofreMemoria;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
       overridesOriginais = HttpOverrides.current;
       HttpOverrides.global = null;
       urlOriginal = AutenticacaoNuvemService.urlSupabaseAtiva;
-      cofreMemoria = <String, String>{};
       tempDir = await Directory.systemTemp.createTemp('main_smoke_ci_test_');
       banco = await BancoDadosLocal.abrirEmMemoria();
-
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(canalSecureStorage, (call) async {
-        final args = (call.arguments as Map<dynamic, dynamic>?) ?? <dynamic, dynamic>{};
-        final key = args['key'] as String?;
-        if (call.method == 'read') return key != null ? cofreMemoria[key] : null;
-        if (call.method == 'write' && key != null) {
-          cofreMemoria[key] = (args['value'] as String?) ?? '';
-        }
-        if (call.method == 'delete' && key != null) cofreMemoria.remove(key);
-        return null;
-      });
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canalPathProvider, (call) async {
@@ -64,8 +49,6 @@ void main() {
       HttpOverrides.global = overridesOriginais;
       AutenticacaoNuvemService.urlSupabaseAtiva = urlOriginal;
       const canalSmoke = MethodChannel(ConfiguracaoSmokeCi.nomeCanalPadrao);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(canalSecureStorage, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canalPathProvider, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

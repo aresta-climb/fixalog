@@ -9,6 +9,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fixalog/core/l10n/resolvedor_idioma.dart';
 import 'package:fixalog/core/models/local/app_config_record.dart';
 import 'package:fixalog/core/models/local/submission_record.dart';
@@ -25,8 +26,9 @@ import 'package:fixalog/core/services/xml_dsig_signer.dart';
 import 'package:fixalog/features/media/services/media_compressor_service.dart';
 import 'package:fixalog/features/pdf_generation/providers/generation_provider.dart';
 import 'package:fixalog/features/pdf_generation/services/generation_recovery_service.dart';
-import '../../../core/services/autenticacao_nuvem_service_fake.dart';
-import '../../../core/services/sincronizador_nuvem_service_fake.dart';
+import '../../../fakes/autenticacao_nuvem_service_fake.dart';
+import '../../../fakes/media_compressor_service_fake.dart';
+import '../../../fakes/sincronizador_nuvem_service_fake.dart';
 import '../../../fakes/registro_logger_fake.dart';
 
 const String kYamlProtocoloManut = '''
@@ -116,87 +118,14 @@ blocos:
                             tipo: "IMAGE"
 ''';
 
-class _FakeGenerationRecoveryService extends GenerationRecoveryService {
-  final Directory workspaceDir;
-  final bool falharAoIniciar;
-  bool processando = false;
-
-  _FakeGenerationRecoveryService(
-    this.workspaceDir, {
-    this.falharAoIniciar = false,
-  }) : super(tempDirGetter: () async => workspaceDir);
-
-  @override
-  Future<Directory> getWorkspaceDir() async => workspaceDir;
-
-  @override
-  Future<void> markAsProcessing(bool isProcessing) async {
-    if (isProcessing && falharAoIniciar) {
-      throw Exception('Falha catastrófica de inicialização');
-    }
-    processando = isProcessing;
-  }
-
-  @override
-  Future<bool> wasInterrupted() async => processando;
-}
-
-class _FakeMediaCompressorService extends MediaCompressorService {
-  final Map<String, File> imagensComprimidas;
-  final Map<String, ({File? video, File? poster})> videosTranscodificados;
-  final Map<String, List<File>> documentosRasterizados;
-  final List<String> fotosSolicitadas = [];
-  final List<String> videosSolicitados = [];
-  final List<String> documentosSolicitados = [];
-
-  _FakeMediaCompressorService({
-    this.imagensComprimidas = const {},
-    this.videosTranscodificados = const {},
-    this.documentosRasterizados = const {},
-  });
-
-  @override
-  Future<File?> comprimirImagemSessao({
-    required SessionBundleManager sessionManager,
-    required String sessionId,
-    required String mediaUuid,
-  }) async {
-    fotosSolicitadas.add(mediaUuid);
-    return imagensComprimidas[mediaUuid];
-  }
-
-  @override
-  Future<({File? video, File? poster})> transcodificarVideoSessao({
-    required SessionBundleManager sessionManager,
-    required String sessionId,
-    required String mediaUuid,
-    double? inicioSegundos,
-    double? duracaoSegundos,
-  }) async {
-    videosSolicitados.add(mediaUuid);
-    return videosTranscodificados[mediaUuid] ?? (video: null, poster: null);
-  }
-
-  @override
-  Future<List<File>> rasterizarDocumentoPdfSessao({
-    required SessionBundleManager sessionManager,
-    required String sessionId,
-    required String mediaUuid,
-    double dpi = 150,
-  }) async {
-    documentosSolicitados.add(mediaUuid);
-    return documentosRasterizados[mediaUuid] ?? const [];
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
   late BancoDadosLocal banco;
   late SessionBundleManager sessionManager;
-  late _FakeGenerationRecoveryService recoveryService;
-  late _FakeMediaCompressorService mediaService;
+  late GenerationRecoveryService recoveryService;
+  late MediaCompressorServiceFake mediaService;
   late CryptoService cryptoService;
   late EpubDocumentBuilder epubBuilder;
   late EpubPackagerService epubPackager;
@@ -204,14 +133,20 @@ void main() {
   late GenerationNotifier notifier;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     tempDir = Directory.systemTemp.createTempSync('fixalog_gen_provider_test_');
     banco = await BancoDadosLocal.abrirEmMemoria();
     sessionManager = SessionBundleManager(
       baseDirectoryGetter: () async => tempDir,
     );
-    recoveryService = _FakeGenerationRecoveryService(tempDir);
-    mediaService = _FakeMediaCompressorService();
+    recoveryService = GenerationRecoveryService(
+      tempDirGetter: () async => tempDir,
+    );
+    mediaService = MediaCompressorServiceFake(
+      diretorioSaida: tempDir,
+      retornarNuloQuandoNaoMapeado: true,
+    );
     cryptoService = CryptoService();
     epubBuilder = const EpubDocumentBuilder();
     epubPackager = EpubPackagerService();
@@ -329,11 +264,13 @@ void main() {
     final videoFile = File('${tempDir.path}/video.mp4')..writeAsBytesSync([3, 4]);
     final posterFile = File('${tempDir.path}/poster.jpg')..writeAsBytesSync([5, 6]);
 
-    mediaService = _FakeMediaCompressorService(
-      imagensComprimidas: {'uuid-foto': fotoFile},
-      videosTranscodificados: {
+    mediaService = MediaCompressorServiceFake(
+      diretorioSaida: tempDir,
+      imagensPorUuid: {'uuid-foto': fotoFile},
+      videosPorUuid: {
         'uuid-video': (video: videoFile, poster: posterFile),
       },
+      retornarNuloQuandoNaoMapeado: true,
     );
     notifier = GenerationNotifier(
       mediaService,
@@ -405,10 +342,12 @@ void main() {
     final pag1File = File('${tempDir.path}/p1.webp')..writeAsBytesSync([10, 11, 12]);
     final pag2File = File('${tempDir.path}/p2.webp')..writeAsBytesSync([20, 21, 22]);
 
-    mediaService = _FakeMediaCompressorService(
-      documentosRasterizados: {
+    mediaService = MediaCompressorServiceFake(
+      diretorioSaida: tempDir,
+      documentosPorUuid: {
         'uuid-nf-pdf': [pag1File, pag2File],
       },
+      retornarNuloQuandoNaoMapeado: true,
     );
     notifier = GenerationNotifier(
       mediaService,
@@ -686,14 +625,14 @@ void main() {
   });
 
   test('Deve registrar estado de erro quando ocorre falha durante a esteira', () async {
-    final recoveryComFalha = _FakeGenerationRecoveryService(
-      tempDir,
-      falharAoIniciar: true,
+    final sessionManagerComFalha = SessionBundleManager(
+      baseDirectoryGetter: () async =>
+          throw Exception('Falha catastrófica de inicialização'),
     );
     final notifierFalha = GenerationNotifier(
       mediaService,
-      recoveryComFalha,
-      sessionManager,
+      recoveryService,
+      sessionManagerComFalha,
       banco,
       epubBuilder,
       epubPackager,
@@ -817,14 +756,16 @@ void main() {
       bytes: Uint8List.fromList([0x25, 0x50, 0x44, 0x46]),
     );
 
-    mediaService = _FakeMediaCompressorService(
-      imagensComprimidas: {'uuid-foto-multi': fotoFile},
-      videosTranscodificados: {
+    mediaService = MediaCompressorServiceFake(
+      diretorioSaida: tempDir,
+      imagensPorUuid: {'uuid-foto-multi': fotoFile},
+      videosPorUuid: {
         'uuid-video-multi': (video: videoFile, poster: posterFile),
       },
-      documentosRasterizados: {
+      documentosPorUuid: {
         'uuid-doc-multi': [pag1File],
       },
+      retornarNuloQuandoNaoMapeado: true,
     );
     notifier = GenerationNotifier(
       mediaService,

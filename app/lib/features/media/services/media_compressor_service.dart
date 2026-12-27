@@ -21,6 +21,48 @@ typedef RasterizadorPdfEmPngs = Future<List<Uint8List>> Function(
   double dpi,
 });
 
+/// Fronteira fina de acesso ao compressor nativo de arquivos de imagem.
+///
+/// Isola `flutter_image_compress` para que testes utilizem Fakes tipados sem
+/// `extends Fake` nem mutação global de `FlutterImageCompressPlatform.instance`.
+abstract interface class CompressorImagemNativo {
+  /// Comprime [caminhoEntrada] para [caminhoSaida] retornando o caminho gravado ou `null`.
+  Future<String?> comprimirArquivo({
+    required String caminhoEntrada,
+    required String caminhoSaida,
+    required int quality,
+    required int minWidth,
+    required int minHeight,
+    required CompressFormat format,
+  });
+}
+
+/// Implementação de produção de [CompressorImagemNativo] delegando para [FlutterImageCompress].
+class CompressorImagemNativoPlugin implements CompressorImagemNativo {
+  /// Cria o adaptador de produção sobre `flutter_image_compress`.
+  const CompressorImagemNativoPlugin();
+
+  @override
+  Future<String?> comprimirArquivo({
+    required String caminhoEntrada,
+    required String caminhoSaida,
+    required int quality,
+    required int minWidth,
+    required int minHeight,
+    required CompressFormat format,
+  }) async {
+    final resultado = await FlutterImageCompress.compressAndGetFile(
+      caminhoEntrada,
+      caminhoSaida,
+      quality: quality,
+      minWidth: minWidth,
+      minHeight: minHeight,
+      format: format,
+    );
+    return resultado?.path;
+  }
+}
+
 /// Serviço responsável pela compressão e pré-processamento em segundo plano de mídias
 /// para relatórios do Fixalog.
 ///
@@ -36,6 +78,7 @@ class MediaCompressorService {
   final VideoTranscoderService _videoTranscoderService;
   final ExecutadorAudio? _audioExecutador;
   final RasterizadorPdfEmPngs _rasterizadorPdf;
+  final CompressorImagemNativo _compressorImagem;
 
   final Map<String, Future<File?>> _tarefasImagemEmAndamento = {};
   final Map<String, Future<({File? video, File? poster})>> _tarefasVideoEmAndamento = {};
@@ -52,10 +95,13 @@ class MediaCompressorService {
     VideoTranscoderService? videoTranscoderService,
     ExecutadorAudio? audioExecutador,
     RasterizadorPdfEmPngs? rasterizadorPdf,
+    CompressorImagemNativo? compressorImagem,
   })  : _videoTranscoderService =
             videoTranscoderService ?? VideoTranscoderService(),
         _audioExecutador = audioExecutador,
-        _rasterizadorPdf = rasterizadorPdf ?? rasterizarPdfPadrao;
+        _rasterizadorPdf = rasterizadorPdf ?? rasterizarPdfPadrao,
+        _compressorImagem =
+            compressorImagem ?? const CompressorImagemNativoPlugin();
 
   Future<T> _executarNoPoolDeImagens<T>(Future<T> Function() acao) async {
     if (_imagensAtivas >= _limiteImagensSimultaneas) {
@@ -143,21 +189,21 @@ class MediaCompressorService {
     _limparArquivoSeExistir(tmpPath);
 
     try {
-      final result = await FlutterImageCompress.compressAndGetFile(
-        file.absolute.path,
-        tmpPath,
+      final resultPath = await _compressorImagem.comprimirArquivo(
+        caminhoEntrada: file.absolute.path,
+        caminhoSaida: tmpPath,
         quality: quality,
         minWidth: minWidth,
         minHeight: minHeight,
         format: format,
       );
 
-      if (result == null) {
+      if (resultPath == null) {
         _limparArquivoSeExistir(tmpPath);
         return null;
       }
 
-      final tmpFile = File(result.path);
+      final tmpFile = File(resultPath);
       final destino = File(outputPath);
       await destino.parent.create(recursive: true);
       if (destino.existsSync()) {
@@ -181,41 +227,14 @@ class MediaCompressorService {
     int minWidth = 1440,
     int minHeight = 1440,
     CompressFormat format = CompressFormat.jpeg,
-  }) async {
-    if (!file.existsSync()) {
-      return null;
-    }
-
-    final tmpPath = _construirCaminhoTemporario(outputPath);
-    _limparArquivoSeExistir(tmpPath);
-
-    try {
-      final result = await FlutterImageCompress.compressAndGetFile(
-        file.absolute.path,
-        tmpPath,
-        quality: quality,
-        minWidth: minWidth,
-        minHeight: minHeight,
-        format: format,
-      );
-
-      if (result == null) {
-        _limparArquivoSeExistir(tmpPath);
-        return null;
-      }
-
-      final tmpFile = File(result.path);
-      final destino = File(outputPath);
-      await destino.parent.create(recursive: true);
-      if (destino.existsSync()) {
-        destino.deleteSync();
-      }
-      return await tmpFile.rename(outputPath);
-    } catch (_) {
-      _limparArquivoSeExistir(tmpPath);
-      return null;
-    }
-  }
+  }) => compressImage(
+    file,
+    outputPath,
+    quality: quality,
+    minWidth: minWidth,
+    minHeight: minHeight,
+    format: format,
+  );
 
   /// Transcodifica vídeo para H.264 720p CRF 26 delegando para [VideoTranscoderService].
   Future<File?> compressVideo(File file, String outputPath) async {
@@ -236,7 +255,7 @@ class MediaCompressorService {
 
     final sucesso = _audioExecutador != null
         ? await _audioExecutador(command)
-        : await VideoTranscoderService.executarFfmpeg(command);
+        : await _videoTranscoderService.executarComandoDireto(command);
 
     if (sucesso) {
       return File(outputPath);

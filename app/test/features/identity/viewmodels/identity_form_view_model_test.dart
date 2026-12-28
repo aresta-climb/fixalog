@@ -125,7 +125,7 @@ void main() {
       expect(
         auth.perfisAtualizados.last.avatarUrl,
         startsWith(
-          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp?v=',
+          'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp?v=',
         ),
       );
 

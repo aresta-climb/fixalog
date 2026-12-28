@@ -3,19 +3,12 @@
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fixalog/core/contratos/idiomas_oficiais.g.dart';
 
 void main() {
-  const localesIos = <String>[
-    'pt-BR',
-    'en',
-    'es',
-    'fr',
-    'de',
-    'it',
-    'nl',
-    'ja',
-    'ar',
-  ];
+  final localesIos = catalogoIdiomasOficiaisAresta
+      .map((meta) => meta.codigoBcp47)
+      .toList(growable: false);
 
   const chavesPermissao = <String>[
     'NSCameraUsageDescription',

@@ -18,6 +18,10 @@ class PacoteAssetsFake extends CachingAssetBundle {
   /// Texto padrão retornado quando uma chave não está nos mapas (se não nulo).
   final String? textoPadraoFallback;
 
+  /// Futuros determinísticos por chave textual (ex.: `Completer.future`) para testar
+  /// corridas assíncronas sem esperas de relógio real.
+  final Map<String, Future<String>> bloqueiosTexto;
+
   /// Quando `true`, toda tentativa de leitura lança [FlutterError].
   final bool sempreFalhar;
 
@@ -26,6 +30,7 @@ class PacoteAssetsFake extends CachingAssetBundle {
     this.textos = const <String, String>{},
     this.binarios = const <String, Uint8List>{},
     this.textoPadraoFallback,
+    this.bloqueiosTexto = const <String, Future<String>>{},
     this.sempreFalhar = false,
   });
 
@@ -50,6 +55,10 @@ class PacoteAssetsFake extends CachingAssetBundle {
   Future<String> loadString(String key, {bool cache = true}) async {
     if (sempreFalhar) {
       throw FlutterError('Falha simulada ao carregar ativo textual: $key');
+    }
+    final futuroBloqueado = bloqueiosTexto[key];
+    if (futuroBloqueado != null) {
+      return futuroBloqueado;
     }
     if (textos.containsKey(key)) {
       return textos[key]!;

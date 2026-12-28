@@ -2048,5 +2048,65 @@ blocos:
         expect(find.textContaining('Erro ao gerar relatório:'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'relocaliza rótulos do protocolo aberto quando idiomaAtivoProvider muda via didChangeLocales sem perder respostas digitadas',
+      (tester) async {
+        final yamlReal = File('assets/protocols/abertura_vias.yaml').readAsStringSync();
+        await ProtocolParser.garantirTraducoesCarregadas('pt');
+        final protoPt = ProtocolParser.fromYaml(yamlReal, codigoIdioma: 'pt');
+        await ProtocolParser.garantirTraducoesCarregadas('en');
+        final protoEn = ProtocolParser.fromYaml(yamlReal, codigoIdioma: 'en');
+
+        final primeiroCampoPt = protoPt.blocos.first.steps.first.conteudos
+            .firstWhere((c) => c.hasCampoSimples());
+        final primeiroCampoEn = protoEn.blocos.first.steps.first.conteudos
+            .firstWhere((c) => c.id == primeiroCampoPt.id);
+        expect(
+          primeiroCampoEn.campoSimples.label,
+          isNot(equals(primeiroCampoPt.campoSimples.label)),
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: WizardScreen(initialYaml: yamlReal),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(primeiroCampoPt.campoSimples.label), findsOneWidget);
+
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Via da Pedra Grande',
+        );
+        await tester.pumpAndSettle();
+
+        // Troca de idioma via didChangeLocales (sem preferências manuais salvas)
+        container
+            .read(idiomaAtivoProvider.notifier)
+            .sincronizarComLocalesSistema(const [Locale('en', 'US')]);
+        await tester.pumpAndSettle();
+
+        expect(find.text(primeiroCampoEn.campoSimples.label), findsOneWidget);
+        expect(
+          container
+              .read(wizardControllerProvider)
+              .answers[primeiroCampoPt.id]
+              ?.texto,
+          equals('Via da Pedra Grande'),
+        );
+      },
+    );
   });
 }

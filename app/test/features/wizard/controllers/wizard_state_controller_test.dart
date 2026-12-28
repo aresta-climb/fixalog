@@ -1941,5 +1941,111 @@ protocolo:
       expect(aposEdicao.pdfPath, isEmpty);
       expect(pdfCache.existsSync(), isFalse);
     });
+
+    test(
+      'relocalizarProtocoloAtivo atualiza textos do protocolo, fila com ramos injetados e listas preservando sessão, índice, respostas e flags',
+      () async {
+        final container = ProviderContainer(overrides: [overrideLocalePtBr]);
+        addTearDown(container.dispose);
+
+        final notifier = container.read(wizardControllerProvider.notifier);
+
+        // Sem protocolo carregado -> retorna silenciosamente sem erro
+        await notifier.relocalizarProtocoloAtivo('en');
+        expect(container.read(wizardControllerProvider).protocol, isNull);
+
+        // Carrega protocolo real de manutenção em Português
+        final yamlReal = File('assets/protocols/manutencao.yaml').readAsStringSync();
+        await ProtocolParser.garantirTraducoesCarregadas('pt');
+        final protoPt = ProtocolParser.fromYaml(yamlReal, codigoIdioma: 'pt');
+        notifier.loadProtocol(protoPt, rawYaml: yamlReal);
+
+        final sessaoOriginal = container.read(wizardControllerProvider).sessionId;
+        final nomePt = container.read(wizardControllerProvider).protocol!.nome;
+
+        // Adiciona resposta textual, seleciona item em lista real e injeta ramo de topo em protocolo auxiliar
+        notifier.answerConteudoString('route_name', 'Via das Agulhas');
+        final listaStep = container
+            .read(wizardControllerProvider)
+            .queue
+            .expand((fs) => fs.step.conteudos)
+            .firstWhere((c) => c.hasListaAcoes());
+        final primeiroTipo = listaStep.listaAcoes.tiposDisponiveis.first;
+        final labelTipoPt = primeiroTipo.label;
+        notifier.addListItem(
+          listConteudoId: listaStep.id,
+          tipo: primeiroTipo,
+        );
+        final itemId = container
+            .read(wizardControllerProvider)
+            .lists[listaStep.id]!
+            .single
+            .id;
+
+        await notifier.relocalizarProtocoloAtivo('en');
+        final estadoEn = container.read(wizardControllerProvider);
+        expect(estadoEn.sessionId, equals(sessaoOriginal));
+        expect(estadoEn.protocol!.nome, isNot(equals(nomePt)));
+        expect(estadoEn.answers['route_name']?.texto, equals('Via das Agulhas'));
+        expect(estadoEn.lists[listaStep.id]?.single.id, equals(itemId));
+        expect(
+          estadoEn.lists[listaStep.id]?.single.tipoLabel,
+          isNot(equals(labelTipoPt)),
+        );
+        expect(estadoEn.possuiAlteracoesPendentes, isTrue);
+
+        // Valida preservação de steps injetados por SelecaoRamo na fila
+        const yamlComRamo = '''
+id: "visual_inspection"
+nome: "Inspeção"
+versao: "1.0.0"
+blocos:
+  - id: "b1"
+    titulo: "Bloco 1"
+    steps:
+      - id: "s_ramo"
+        conteudos:
+          - id: "sel_r"
+            selecao_ramo:
+              label: "Escolha"
+              obrigatorio: true
+              ramos:
+                - id: "r1"
+                  label: "Ramo 1"
+                  steps:
+                    - id: "s_injetado"
+                      conteudos:
+                        - id: "c_inj"
+                          campo_simples:
+                            label: "Detalhe"
+                            tipo: "TEXT"
+''';
+        final protoRamo = ProtocolParser.fromYaml(yamlComRamo, codigoIdioma: 'pt');
+        notifier.loadProtocol(protoRamo, rawYaml: yamlComRamo);
+        notifier.chooseRamo('sel_r', 'r1');
+        notifier.answerConteudoString('c_inj', 'Fissura');
+        expect(
+          container.read(wizardControllerProvider).queue.map((f) => f.step.id).toList(),
+          equals(['s_ramo', 's_injetado']),
+        );
+
+        await notifier.relocalizarProtocoloAtivo('ar');
+        final estadoAr = container.read(wizardControllerProvider);
+        expect(
+          estadoAr.queue.map((f) => f.step.id).toList(),
+          equals(['s_ramo', 's_injetado']),
+        );
+        expect(estadoAr.answers['c_inj']?.texto, equals('Fissura'));
+        expect(estadoAr.ramoInjectedStepIds['sel_r'], equals(['s_injetado']));
+
+        // Trocas concorrentes de idioma: a solicitação mais recente ('de') prevalece sobre a anterior ('fr')
+        notifier.loadProtocol(protoPt, rawYaml: yamlReal);
+        final esperadoDe = ProtocolParser.fromYaml(yamlReal, codigoIdioma: 'de').nome;
+        final f1 = notifier.relocalizarProtocoloAtivo('fr');
+        final f2 = notifier.relocalizarProtocoloAtivo('de');
+        await Future.wait([f1, f2]);
+        expect(container.read(wizardControllerProvider).protocol!.nome, equals(esperadoDe));
+      },
+    );
   });
 }

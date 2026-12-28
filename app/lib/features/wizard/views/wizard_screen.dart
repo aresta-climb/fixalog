@@ -173,6 +173,15 @@ class _WizardScreenState extends ConsumerState<WizardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(wizardControllerProvider);
+    ref.listen<Locale>(idiomaAtivoProvider, (anterior, proximo) {
+      if (anterior?.languageCode != proximo.languageCode) {
+        unawaited(
+          ref
+              .read(wizardControllerProvider.notifier)
+              .relocalizarProtocoloAtivo(proximo.languageCode),
+        );
+      }
+    });
 
     if (!_protocoloInicializado || state.protocol == null) {
       return const Scaffold(

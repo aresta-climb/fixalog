@@ -256,6 +256,16 @@ void main() {
         expect(caosYaml, contains('MODO_CAMPANHA_CONTINUA_CAOS=true'));
         expect(caosYaml, contains('REPORTAR_SENTRY_CAOS=true'));
 
+        final caosTest = File(
+          'test/caos/robo_caotico_exploratorio_test.dart',
+        ).readAsStringSync();
+        expect(
+          caosTest,
+          contains('timeout: const Timeout(Duration(minutes: 25))'),
+          reason:
+              'testWidgets usa defaultTestTimeout=10m que sobrescreve --timeout da CLI; campanha de 15m exige timeout explícito de 25m.',
+        );
+
         final smokeYaml = lerWorkflow('smoke-pos-build-recorrente.yml');
         expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
         expect(smokeYaml, contains('salvar_artefatos_staging: false'));

@@ -8,11 +8,38 @@ import '../../../core/l10n/resolvedor_idioma.dart';
 import '../../wizard/views/wizard_screen.dart';
 import '../../identity/viewmodels/identity_form_view_model.dart';
 
-class NewProtocolScreen extends ConsumerWidget {
+class NewProtocolScreen extends ConsumerStatefulWidget {
   const NewProtocolScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NewProtocolScreen> createState() => _NewProtocolScreenState();
+}
+
+class _NewProtocolScreenState extends ConsumerState<NewProtocolScreen> {
+  bool _abrindoProtocolo = false;
+
+  Future<void> _abrirProtocolo(String caminhoAsset) async {
+    if (_abrindoProtocolo) return;
+    _abrindoProtocolo = true;
+    try {
+      final yamlContent = await rootBundle.loadString(
+        caminhoAsset,
+        cache: false,
+      );
+      if (mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => WizardScreen(initialYaml: yamlContent),
+          ),
+        );
+      }
+    } finally {
+      _abrindoProtocolo = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final identityAsync = ref.watch(currentIdentityProvider);
     final tProto = ResolvedorIdioma.obterTraducoesContexto(
       context,
@@ -173,20 +200,8 @@ class NewProtocolScreen extends ConsumerWidget {
                   title: tProto.cardInspecaoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.remove_red_eye,
-                  onTap: () async {
-                    final yamlContent = await rootBundle.loadString(
-                      'assets/protocols/inspecao_visual.yaml',
-                      cache: false,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              WizardScreen(initialYaml: yamlContent),
-                        ),
-                      );
-                    }
-                  },
+                  onTap: () =>
+                      _abrirProtocolo('assets/protocols/inspecao_visual.yaml'),
                 ),
                 const SizedBox(height: 16),
                 _buildProtocolCard(
@@ -196,20 +211,8 @@ class NewProtocolScreen extends ConsumerWidget {
                   title: tProto.cardManutencaoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.handyman,
-                  onTap: () async {
-                    final yamlContent = await rootBundle.loadString(
-                      'assets/protocols/manutencao.yaml',
-                      cache: false,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              WizardScreen(initialYaml: yamlContent),
-                        ),
-                      );
-                    }
-                  },
+                  onTap: () =>
+                      _abrirProtocolo('assets/protocols/manutencao.yaml'),
                 ),
                 const SizedBox(height: 16),
                 _buildProtocolCard(
@@ -219,20 +222,8 @@ class NewProtocolScreen extends ConsumerWidget {
                   title: tProto.cardAberturaTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.terrain,
-                  onTap: () async {
-                    final yamlContent = await rootBundle.loadString(
-                      'assets/protocols/abertura_vias.yaml',
-                      cache: false,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              WizardScreen(initialYaml: yamlContent),
-                        ),
-                      );
-                    }
-                  },
+                  onTap: () =>
+                      _abrirProtocolo('assets/protocols/abertura_vias.yaml'),
                 ),
                 const SizedBox(height: 16),
                 _buildProtocolCard(
@@ -242,20 +233,9 @@ class NewProtocolScreen extends ConsumerWidget {
                   title: tProto.cardExpressoTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.bolt,
-                  onTap: () async {
-                    final yamlContent = await rootBundle.loadString(
-                      'assets/protocols/registro_expresso.yaml',
-                      cache: false,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              WizardScreen(initialYaml: yamlContent),
-                        ),
-                      );
-                    }
-                  },
+                  onTap: () => _abrirProtocolo(
+                    'assets/protocols/registro_expresso.yaml',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _buildProtocolCard(
@@ -265,20 +245,9 @@ class NewProtocolScreen extends ConsumerWidget {
                   title: tProto.cardMaterialTitulo,
                   buttonLabel: rotuloBotaoIniciar,
                   iconData: Icons.inventory_2_outlined,
-                  onTap: () async {
-                    final yamlContent = await rootBundle.loadString(
-                      'assets/protocols/cadastro_material.yaml',
-                      cache: false,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              WizardScreen(initialYaml: yamlContent),
-                        ),
-                      );
-                    }
-                  },
+                  onTap: () => _abrirProtocolo(
+                    'assets/protocols/cadastro_material.yaml',
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],

@@ -229,7 +229,9 @@ class _FixalogAppState extends ConsumerState<FixalogApp> {
             data: mediaQueryData.copyWith(
               textScaler: TextScaler.linear(mediaQueryData.textScaler.scale(1) * 1.25),
             ),
-            child: child!,
+            child: HeroControllerScope.none(
+              child: child!,
+            ),
           );
         },
         darkTheme: ThemeData(

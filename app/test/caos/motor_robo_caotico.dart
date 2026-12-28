@@ -86,6 +86,13 @@ class RelatorioCampanhaRobo {
     required this.contagemPorAssinatura,
   });
 
+  /// Indica se o job de CI deve falhar ao término da campanha.
+  ///
+  /// No modo de campanha contínua diária (`modoCampanhaContinua: true`), crashes
+  /// reportados ao Sentry não falham o CI; o modo de release bloqueia o corte.
+  bool deveFalharCi({required bool modoCampanhaContinua}) =>
+      modoCampanhaContinua ? false : falhasUnicas.isNotEmpty;
+
   /// Formata um resumo legível de todas as falhas únicas encontradas na campanha.
   String formatarResumoConsolidado() {
     final buffer = StringBuffer()
@@ -325,6 +332,9 @@ class MotorRoboCaotico {
     }
 
     cronometro.stop();
+    if (reportarAoSentry) {
+      await _finalizarSentryCampanha();
+    }
     return RelatorioCampanhaRobo(
       totalSessoesExecutadas: sessoesExecutadas,
       duracaoTotal: cronometro.elapsed,
@@ -429,6 +439,11 @@ class MotorRoboCaotico {
     return receita;
   }
 
+  static const String _kGitShaCaos = String.fromEnvironment('GIT_SHA');
+  static const String _kGitCommitDataCaos = String.fromEnvironment(
+    'GIT_COMMIT_DATA',
+  );
+
   /// Garante que o Sentry permaneça inicializado e liberado em tempo real durante toda a campanha.
   Future<void> _garantirSentryInicializadoParaCampanha() async {
     final logger = RegistroLogger.instancia;
@@ -442,6 +457,36 @@ class MotorRoboCaotico {
             options.dsn = kSentryDsn;
             options.environment = 'robo_caotico';
           });
+          if (!Sentry.isEnabled) {
+            throw StateError(
+              'Falha Fail-Fast: Sentry não foi inicializado durante campanha do Robô Caótico.',
+            );
+          }
+          await Sentry.configureScope((scope) {
+            scope.setTag('origem_crash', 'robo_caotico');
+            if (_kGitShaCaos.isNotEmpty) {
+              scope.setTag('git_sha', _kGitShaCaos);
+            }
+            if (_kGitCommitDataCaos.isNotEmpty) {
+              scope.setTag('git_commit_data', _kGitCommitDataCaos);
+            }
+          });
+        }
+      }, _HttpOverridesRedeRealCaos());
+    });
+  }
+
+  /// Drena deterministicamente todos os envelopes Sentry pendentes ao encerrar a campanha.
+  Future<void> _finalizarSentryCampanha() async {
+    final logger = RegistroLogger.instancia;
+    if (logger.runtimeType != RegistroLogger) {
+      return;
+    }
+    await tester.runAsync(() async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        await logger.aguardarEnviosSentryPendentes();
+        if (Sentry.isEnabled) {
+          await Sentry.close();
         }
       }, _HttpOverridesRedeRealCaos());
     });
@@ -473,10 +518,7 @@ class MotorRoboCaotico {
     await tester.runAsync(() async {
       await HttpOverrides.runWithHttpOverrides(() async {
         if (!Sentry.isEnabled) {
-          await Sentry.init((options) {
-            options.dsn = kSentryDsn;
-            options.environment = 'robo_caotico';
-          });
+          await _garantirSentryInicializadoParaCampanha();
         }
         logger.logCrash(
           mensagem,
@@ -484,7 +526,7 @@ class MotorRoboCaotico {
           stackTrace: stackTrace,
           contextosExtras: contextos,
         );
-        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await logger.aguardarEnviosSentryPendentes();
       }, _HttpOverridesRedeRealCaos());
     });
   }

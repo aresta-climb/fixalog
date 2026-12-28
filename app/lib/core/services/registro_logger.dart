@@ -75,6 +75,14 @@ class RegistroLogger {
   final EnviarErroCrashlyticsCallback _enviarErroCrashlytics;
   final EnviarBreadcrumbSentryCallback _enviarBreadcrumbSentry;
   final EnviarExcecaoSentryCallback _enviarExcecaoSentry;
+  final Set<Future<void>> _enviosSentryPendentes = <Future<void>>{};
+
+  /// Aguarda a conclusão de todas as capturas assíncronas pendentes ao Sentry.
+  Future<void> aguardarEnviosSentryPendentes() async {
+    while (_enviosSentryPendentes.isNotEmpty) {
+      await Future.wait(List<Future<void>>.of(_enviosSentryPendentes));
+    }
+  }
 
   /// Cria uma instância do [RegistroLogger] permitindo injeção determinística de delegates.
   RegistroLogger({
@@ -177,18 +185,26 @@ class RegistroLogger {
 
   void _executarComProtecao(
     FutureOr<void> Function() acao,
-    String contextoFalha,
-  ) {
+    String contextoFalha, {
+    bool rastrearSentry = false,
+  }) {
     try {
       final resultado = acao();
       if (resultado is Future<void>) {
-        unawaited(
-          resultado.catchError((Object e) {
-            if (!e.toString().contains('no-app')) {
-              _impressorConsole('⚠️ [RegistroLogger] $contextoFalha: $e');
-            }
-          }),
-        );
+        late final Future<void> tarefa;
+        tarefa = resultado.catchError((Object e) {
+          if (!e.toString().contains('no-app')) {
+            _impressorConsole('⚠️ [RegistroLogger] $contextoFalha: $e');
+          }
+        }).whenComplete(() {
+          if (rastrearSentry) {
+            _enviosSentryPendentes.remove(tarefa);
+          }
+        });
+        if (rastrearSentry) {
+          _enviosSentryPendentes.add(tarefa);
+        }
+        unawaited(tarefa);
       }
     } catch (e) {
       if (!e.toString().contains('no-app')) {
@@ -379,6 +395,7 @@ class RegistroLogger {
         contextosExtras: contextosExtras,
       ),
       'Erro ao enviar exceção para Sentry',
+      rastrearSentry: true,
     );
 
     _executarComProtecao(

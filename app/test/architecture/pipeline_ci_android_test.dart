@@ -236,6 +236,36 @@ void main() {
         expect(submitIosFile.existsSync(), isTrue);
         final submitIosContent = submitIosFile.readAsStringSync();
         expect(submitIosContent, contains('bundle exec fastlane submeter_revisao'));
+        expect(workflowContent, contains('salvar_artefatos_staging:'));
+        expect(iosContent, contains('salvar_artefatos_staging:'));
+      },
+    );
+
+    test(
+      'workflows recorrentes de caos (15 min contínuo), smoke pós-build condicional e mutation testing incremental estão configurados',
+      () {
+        String lerWorkflow(String nome) {
+          var f = File('../.github/workflows/$nome');
+          if (!f.existsSync()) f = File('.github/workflows/$nome');
+          expect(f.existsSync(), isTrue, reason: 'Workflow $nome deve existir');
+          return f.readAsStringSync();
+        }
+
+        final caosYaml = lerWorkflow('robo-caotico-diario.yml');
+        expect(caosYaml, contains('DURACAO_CAMPANHA_CAOS_SEGUNDOS=900'));
+        expect(caosYaml, contains('MODO_CAMPANHA_CONTINUA_CAOS=true'));
+        expect(caosYaml, contains('REPORTAR_SENTRY_CAOS=true'));
+
+        final smokeYaml = lerWorkflow('smoke-pos-build-recorrente.yml');
+        expect(smokeYaml, contains('LIMITE_7_DIAS=604800'));
+        expect(smokeYaml, contains('salvar_artefatos_staging: false'));
+        expect(smokeYaml, contains('./.github/workflows/build_android.yml'));
+        expect(smokeYaml, contains('./.github/workflows/build_ios.yml'));
+
+        final mutacaoYaml = lerWorkflow('auditoria-mutacao-recorrente.yml');
+        expect(mutacaoYaml, contains('LIMITE_7_DIAS=604800'));
+        expect(mutacaoYaml, contains('tool/auditor_mutacao.dart'));
+        expect(mutacaoYaml, contains('--base-sha'));
       },
     );
   });

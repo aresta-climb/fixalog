@@ -28,6 +28,12 @@ const bool kReportarSentryCaos = bool.fromEnvironment(
   defaultValue: true,
 );
 
+/// Define se a campanha roda em modo contínuo diário (`--dart-define=MODO_CAMPANHA_CONTINUA_CAOS=true`).
+const bool kModoCampanhaContinuaCaos = bool.fromEnvironment(
+  'MODO_CAMPANHA_CONTINUA_CAOS',
+  defaultValue: false,
+);
+
 /// Semente inicial opcional (`--dart-define=SEED_INICIAL_CAOS=...`).
 ///
 /// Quando não informada (`0`), gera uma semente aleatória via `Random.secure()` (`/dev/urandom` / CSPRNG do SO)
@@ -68,15 +74,24 @@ void main() {
           '🎲 [Robô Caótico Fixalog] Iniciando campanha exploratória com seedInicial=$seedInicialEfetiva...',
         );
 
+        if (kModoCampanhaContinuaCaos && !kReportarSentryCaos) {
+          fail(
+            'MODO_CAMPANHA_CONTINUA_CAOS exige REPORTAR_SENTRY_CAOS=true para não descartar crashes.',
+          );
+        }
+
         final relatorio = await motor.executarCampanhaPorTempo(
           duracaoMaxima: const Duration(seconds: kDuracaoCampanhaCaosSegundos),
           maxPassosPorSessao: 20,
           seedInicial: seedInicialEfetiva,
         );
 
+        debugPrint(relatorio.formatarResumoConsolidado());
         expect(relatorio.totalSessoesExecutadas, greaterThanOrEqualTo(2));
 
-        if (relatorio.falhasUnicas.isNotEmpty) {
+        if (relatorio.deveFalharCi(
+          modoCampanhaContinua: kModoCampanhaContinuaCaos,
+        )) {
           fail(relatorio.formatarResumoConsolidado());
         }
       },

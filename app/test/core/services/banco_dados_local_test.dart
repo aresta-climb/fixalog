@@ -49,10 +49,20 @@ void main() {
         ..dataRegistro = DateTime(2026, 11, 2, 10, 0);
       await banco.salvarIdentidade(idRecord);
       expect(await banco.possuiIdentidade(), isTrue);
-      // Atualiza a mesma identidade
+      // Atualiza a mesma identidade e salva uma segunda preservando o histórico em cache
       idRecord.nome = 'Ana Silva';
       await banco.salvarIdentidade(idRecord);
       expect((await banco.obterIdentidadeAtual())!.nome, equals('Ana Silva'));
+      final segundaIdentidade = IdentityRecord()
+        ..nome = 'Carlos Montanha'
+        ..clubeAssociacao = 'CEP'
+        ..dataRegistro = DateTime(2026, 11, 2, 11, 0);
+      await banco.salvarIdentidade(segundaIdentidade);
+      expect(segundaIdentidade.id, greaterThan(idRecord.id));
+      expect(
+        (await banco.obterIdentidadeAtual())!.nome,
+        equals('Ana Silva'),
+      );
 
       // Submissões e stream reativo
       final emissoes = <List<SubmissionRecord>>[];
@@ -69,6 +79,7 @@ void main() {
         ..dataInclusao = DateTime(2026, 11, 1)
         ..protobufPath = '/tmp/sess-1/registro.binarypb';
       await banco.salvarSubmissao(s1);
+      expect(s1.id, greaterThan(0));
       // Atualiza s1 sem passar id explícito (reaproveita id pelo idSessao)
       final s1Atualizado = SubmissionRecord()
         ..idSessao = 'sess-1'
@@ -80,6 +91,7 @@ void main() {
         ..protobufPath = '/tmp/sess-1/registro.binarypb'
         ..status = SubmissionStatus.gerado;
       await banco.salvarSubmissao(s1Atualizado);
+      expect(s1Atualizado.id, equals(s1.id));
 
       expect(
         banco.obterSubmissaoPorIdSessaoSync('sess-1')?.tituloExibicao,
@@ -123,9 +135,16 @@ void main() {
       final todosSync = banco.listarSubmissoesSync();
       expect(todosSync.length, equals(2));
       expect(todosSync.first.idSessao, equals('sess-2'));
+      expect(s2.id, greaterThan(s1.id));
+      expect(emissoes.last.length, equals(2));
 
       await banco.deletarSubmissao(s1Atualizado.id);
       expect(await banco.obterSubmissaoPorIdSessao('sess-1'), isNull);
+      expect(
+        await banco.obterSubmissaoPorIdSessao('sess-2'),
+        isNotNull,
+      );
+      expect(banco.listarSubmissoesSync().length, equals(1));
 
       await banco.deletarSubmissaoPorIdSessao('sess-2');
       expect(await banco.listarSubmissoes(), isEmpty);

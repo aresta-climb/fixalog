@@ -166,6 +166,35 @@ void main() {
     });
 
     testWidgets(
+      'Ignora duplo toque rápido em INICIAR para não empilhar duas telas e permite reabrir após voltar',
+      (tester) async {
+        await tester.pumpWidget(_buildScreen(banco: banco));
+        await tester.pumpAndSettle();
+
+        final botao = find.text('INICIAR').at(0);
+        await tester.tap(botao);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(botao, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WizardScreen), findsOneWidget);
+
+        // Um único pop deve retornar diretamente ao catálogo (prova de que apenas 1 rota foi empilhada)
+        final nav = tester.state<NavigatorState>(find.byType(Navigator));
+        nav.pop();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WizardScreen), findsNothing);
+        expect(find.text('NOVO REGISTRO DE MANUTENÇÃO'), findsOneWidget);
+
+        // Após voltar, tocar novamente deve abrir normalmente
+        await tester.tap(find.text('INICIAR').at(0));
+        await tester.pumpAndSettle();
+        expect(find.byType(WizardScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'Navega para Manutenção de Proteções Fixas (manutencao.yaml) ao tocar no 2º card',
       (tester) async {
         await tester.pumpWidget(_buildScreen(banco: banco));

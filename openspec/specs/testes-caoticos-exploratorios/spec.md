@@ -44,3 +44,14 @@ O workflow `.github/workflows/release_new_app_version.yml` DEVE (MUST) expor um 
 #### Scenario: Pulo opcional da campanha de 5 minutos em release emergencial
 - **WHEN** o workflow `release_new_app_version.yml` é disparado com `executar_robo_caotico: false`
 - **THEN** o job `prepare_release` executa normalmente `flutter analyze` e `flutter test` (incluindo `regressao_caminhos_test.dart`), mas pula o step da campanha exploratória de 5 minutos
+
+### Requirement: Flush Determinístico do Sentry e Modo de Campanha Contínua Diária
+O `RegistroLogger` SHALL rastrear envios assíncronos pendentes ao Sentry via `aguardarEnviosSentryPendentes()`, o motor do Robô Caótico SHALL aguardar esse flush em modo Fail-Fast durante campanhas com report habilitado, e `.github/workflows/robo-caotico-diario.yml` SHALL executar diariamente por 15 minutos (`900s`) em modo contínuo, falhando o CI apenas em erro de infraestrutura, falha no envio ao Sentry ou número insuficiente de sessões.
+
+#### Scenario: Crash encontrado no modo contínuo diário é enviado ao Sentry com flush sem falhar o CI
+- **WHEN** a campanha diária de 15 minutos executa com `MODO_CAMPANHA_CONTINUA_CAOS=true` e `REPORTAR_SENTRY_CAOS=true` e encontra um crash inédito
+- **THEN** o motor aguarda o flush determinístico em `RegistroLogger.aguardarEnviosSentryPendentes()`, persiste a receita `.json` e encerra sem falhar o job de CI (enquanto o modo de release de 5 minutos continua bloqueando o corte)
+
+#### Scenario: Modo contínuo acionado sem Sentry falha imediatamente em Fail-Fast
+- **WHEN** a campanha é executada com `MODO_CAMPANHA_CONTINUA_CAOS=true` e `REPORTAR_SENTRY_CAOS=false`
+- **THEN** o teste falha imediatamente (`exit != 0`) para evitar descarte silencioso de crashes

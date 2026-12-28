@@ -328,5 +328,28 @@ void main() {
         expect(resultado.passosExecutados.length, equals(8));
       },
     );
+
+    test(
+      'RelatorioCampanhaRobo distingue falha no modo contínuo diário do bloqueio estrito de release',
+      () {
+        final receita = ReceitaCrashRobo.criar(
+          seed: 7,
+          dataset: TipoDatasetCaos.normal,
+          oraculo: 'excecao_nao_tratada',
+          excecao: StateError('erro simulado'),
+          passosMinimos: const <PassoRobo>[],
+          passosOriginais: const <PassoRobo>[],
+        );
+        final relatorio = RelatorioCampanhaRobo(
+          totalSessoesExecutadas: 5,
+          duracaoTotal: const Duration(seconds: 900),
+          falhasUnicas: <ReceitaCrashRobo>[receita],
+          contagemPorAssinatura: <String, int>{receita.assinaturaFalha: 1},
+        );
+
+        expect(relatorio.deveFalharCi(modoCampanhaContinua: false), isTrue);
+        expect(relatorio.deveFalharCi(modoCampanhaContinua: true), isFalse);
+      },
+    );
   });
 }

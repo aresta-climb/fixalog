@@ -300,6 +300,43 @@ void main() {
         );
       },
     );
+
+    test(
+      'aguardarEnviosSentryPendentes drena capturas assíncronas pendentes ao Sentry antes de encerrar',
+      () async {
+        final completador = Completer<void>();
+        var envioConcluido = false;
+        final logger = RegistroLogger(
+          emModoDesenvolvimento: false,
+          impressorConsole: (_) {},
+          enviarLogCrashlytics: (_) {},
+          enviarErroCrashlytics: (
+            _,
+            _, {
+            required String motivo,
+            required bool fatal,
+          }) {},
+          enviarBreadcrumbSentry: (_) {},
+          enviarExcecaoSentry: (
+            _, {
+            required StackTrace stackTrace,
+            required String motivo,
+            required bool fatal,
+            Map<String, Map<String, Object?>>? contextosExtras,
+          }) async {
+            await completador.future;
+            envioConcluido = true;
+          },
+        );
+
+        logger.logCrash('Falha pendente', stackTrace: StackTrace.current);
+        final espera = logger.aguardarEnviosSentryPendentes();
+        expect(envioConcluido, isFalse);
+        completador.complete();
+        await espera;
+        expect(envioConcluido, isTrue);
+      },
+    );
   });
 
   group('RegistroLogger — Filtro de Desconexão em Montanha', () {

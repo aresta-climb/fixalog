@@ -16,6 +16,10 @@ if (keystorePropertiesFile.exists()) {
 val habilitarSmokeCi =
     project.findProperty("arestaSmokeCi")?.toString()?.toBoolean() == true
 
+val permitirAssinaturaDebugSmoke =
+    habilitarSmokeCi &&
+        project.findProperty("allowDebugSignForCiSmoke")?.toString()?.toBoolean() == true
+
 android {
     namespace = "com.arestaclimb.fixalog"
     compileSdk = flutter.compileSdkVersion
@@ -57,7 +61,18 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            val configAssinaturaRelease = signingConfigs.getByName("release")
+            val possuiChaveReleaseCompleta =
+                configAssinaturaRelease.storeFile != null &&
+                configAssinaturaRelease.storeFile!!.exists() &&
+                !configAssinaturaRelease.keyAlias.isNullOrBlank() &&
+                !configAssinaturaRelease.keyPassword.isNullOrBlank() &&
+                !configAssinaturaRelease.storePassword.isNullOrBlank()
+            signingConfig = if (!possuiChaveReleaseCompleta && permitirAssinaturaDebugSmoke) {
+                signingConfigs.getByName("debug")
+            } else {
+                configAssinaturaRelease
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

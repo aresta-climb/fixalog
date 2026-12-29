@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fastlane_core/build_watcher'
+require 'json'
 require 'timeout'
 
 opt_out_usage
@@ -8,14 +9,20 @@ opt_out_usage
 default_platform(:ios)
 
 platform :ios do
-  desc "Aguardar processamento e submeter versão para revisão na App Store"
+  desc "Aguardar processamento e submeter versão para revisão na App Store (9 idiomas)"
   lane :submeter_revisao do |options|
     versao = options[:versao]
     build_num = options[:build_number]
-    notas = options[:notas]
+    notas_json_path = options[:notas_json_path]
 
     UI.user_error!("O parâmetro :versao é obrigatório.") if versao.nil? || versao.empty?
-    UI.user_error!("O parâmetro :notas é obrigatório.") if notas.nil? || notas.empty?
+    UI.user_error!("O parâmetro :notas_json_path é obrigatório.") if notas_json_path.nil? || notas_json_path.empty?
+    UI.user_error!("Arquivo de notas não encontrado: #{notas_json_path}") unless File.exist?(notas_json_path)
+
+    mapa_notas = JSON.parse(File.read(notas_json_path, encoding: 'UTF-8'))
+    unless mapa_notas.is_a?(Hash) && !mapa_notas['default'].to_s.strip.empty? && !mapa_notas['pt-BR'].to_s.strip.empty?
+      UI.user_error!("Mapa JSON de notas iOS inválido: chaves 'default' e 'pt-BR' são obrigatórias.")
+    end
 
     api_key = app_store_connect_api_key(
       key_id: ENV['APPSTORE_KEY_ID'],
@@ -25,15 +32,14 @@ platform :ios do
       in_house: false
     )
 
-    UI.message("🚀 Iniciando submissão na App Store Connect")
-    UI.message("📦 Versão alvo: #{versao} (Build: #{build_num})")
-    UI.message("📝 Notas de lançamento: #{notas}")
+    UI.message("Iniciando submissão na App Store Connect")
+    UI.message("Versão alvo: #{versao} (Build: #{build_num}) | Idiomas: #{mapa_notas.keys.join(', ')}")
 
     app = Spaceship::ConnectAPI::App.find("com.arestaclimb.fixalog")
     app_id = app ? app.id : "6818883254"
 
     if build_num && !build_num.to_s.empty?
-      UI.message("⏳ Aguardando a Apple concluir o processamento da build #{build_num} (versão #{versao})...")
+      UI.message("Aguardando a Apple concluir o processamento da build #{build_num} (versão #{versao})...")
       begin
         # return_spaceship_testflight_build: false evita que o Fastlane tente converter o retorno para
         # a classe legada Spaceship::TestFlight::Build, a qual exige login interativo de usuário/senha (Tunes.login).
@@ -48,17 +54,16 @@ platform :ios do
           )
         end
       rescue Timeout::Error
-        UI.important("⚠️ O processamento assíncrono do TestFlight para a build #{build_num} (versão #{versao}) na Apple excedeu a janela rápida de 5 minutos (pacotes com FFmpeg levam até ~40 min na fila da Apple). Prosseguindo para preparar a versão #{versao} no App Store Connect...")
+        UI.important("O processamento assíncrono do TestFlight para a build #{build_num} (versão #{versao}) excedeu a janela de 5 minutos. Prosseguindo para preparar a versão #{versao} no App Store Connect...")
       end
     end
 
     # Na primeira versão do app (quando ainda não existe versão publicada na App Store),
-    # a Apple não possui campo "Novidades desta versão" (release_notes) e o upload_metadata
-    # falha com "No data" em fetch_app_store_review_detail caso os dados de revisão ainda não existam.
+    # a Apple não possui campo "Novidades desta versão" (whatsNew/release_notes) e rejeita com HTTP 409.
     versao_ao_vivo = app&.get_live_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
     primeira_versao = versao_ao_vivo.nil?
     if primeira_versao
-      UI.message("ℹ️ Primeira versão do app na App Store detectada: ignorando upload de release_notes (skip_metadata: true).")
+      UI.message("Primeira versão do app na App Store detectada: ignorando upload de release_notes (skip_metadata: true).")
     end
 
     begin
@@ -71,10 +76,7 @@ platform :ios do
         skip_screenshots: true,
         skip_metadata: primeira_versao,
         skip_app_version_update: false,
-        release_notes: {
-          'default' => notas,
-          'pt-BR' => notas
-        },
+        release_notes: primeira_versao ? nil : mapa_notas,
         reject_if_possible: true,
         submit_for_review: true,
         automatic_release: true,
@@ -83,15 +85,66 @@ platform :ios do
         run_precheck_before_submit: false
       )
 
-      UI.success("🎉 Versão #{versao} submetida com sucesso para revisão da Apple!")
+      UI.success("Versão #{versao} submetida com sucesso para revisão da Apple nos 9 idiomas!")
     rescue => e
       if e.message.include?("This resource cannot be reviewed") ||
          e.message.include?("is not in valid state") ||
          e.message.include?("does not exist")
-        UI.important("⚠️ Versão #{versao} preparada com sucesso no App Store Connect! A seleção final da build #{build_num} ou submissão para revisão aguarda a conclusão da fila assíncrona do TestFlight ou preenchimento inicial dos metadados da loja: #{e.message}")
+        UI.important("Versão #{versao} preparada com sucesso no App Store Connect! A seleção final da build #{build_num} ou submissão aguarda fila assíncrona do TestFlight ou metadados iniciais: #{e.message}")
       else
         raise e
       end
     end
+  end
+
+  desc "Sincronizar fichas de loja e screenshots nos 9 idiomas sem submeter para revisão"
+  lane :sincronizar_fichas do |options|
+    metadata_path = options[:metadata_path]
+    screenshots_path = options[:screenshots_path]
+    versao = options[:versao].to_s.strip
+
+    UI.user_error!("O parâmetro :metadata_path é obrigatório.") if metadata_path.nil? || metadata_path.empty?
+    UI.user_error!("O parâmetro :screenshots_path é obrigatório.") if screenshots_path.nil? || screenshots_path.empty?
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV['APPSTORE_KEY_ID'],
+      issuer_id: ENV['APPSTORE_ISSUER_ID'],
+      key_content: ENV['APPSTORE_PRIVATE_KEY'],
+      is_key_content_base64: true,
+      in_house: false
+    )
+
+    app = Spaceship::ConnectAPI::App.find("com.arestaclimb.fixalog")
+    UI.user_error!("Aplicativo 'com.arestaclimb.fixalog' não encontrado na App Store Connect.") if app.nil?
+
+    if versao.empty?
+      versao_editavel = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+      if versao_editavel.nil?
+        UI.user_error!(
+          "Nenhuma versão editável (PREPARE_FOR_SUBMISSION) encontrada na App Store Connect. " \
+          "Informe o input versao_app_store explicitamente ou crie uma versão editável."
+        )
+      end
+      versao = versao_editavel.version_string
+      UI.message("Versão editável detectada automaticamente: #{versao}")
+    end
+
+    deliver(
+      api_key: api_key,
+      app_identifier: "com.arestaclimb.fixalog",
+      app_version: versao,
+      metadata_path: metadata_path,
+      screenshots_path: screenshots_path,
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      skip_metadata: false,
+      skip_screenshots: false,
+      skip_app_version_update: false,
+      submit_for_review: false,
+      force: true,
+      run_precheck_before_submit: false
+    )
+
+    UI.success("Fichas e screenshots do Fixalog sincronizados para a versão #{versao} (sem submissão para revisão).")
   end
 end

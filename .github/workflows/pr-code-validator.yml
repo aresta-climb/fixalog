@@ -35,6 +35,10 @@ jobs:
           flutter pub get
           flutter analyze --fatal-infos --fatal-warnings
 
+      - name: Validar Fichas de Loja (9 Idiomas)
+        working-directory: ./app
+        run: dart run tool/release_tools/validador_lojas_e_release_notes.dart validar-fichas --dir-metadados ../lojas/metadados
+
       - name: Executar Suíte de Testes com Cobertura (TDD)
         working-directory: ./app
         run: flutter test --coverage
@@ -51,16 +55,20 @@ jobs:
     steps:
       - name: Checkout do Repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
 
       - name: Configurar Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            scripts/requirements-lojas.txt
 
       - name: Instalar Dependências Python
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt -r scripts/requirements-lojas.txt
 
       - name: Executar Suíte de Testes de Verificação Criptográfica
         run: python -m unittest discover -s tests -v

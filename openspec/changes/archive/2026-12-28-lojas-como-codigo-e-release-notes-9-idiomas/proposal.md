@@ -1,0 +1,22 @@
+# Proposta: Fichas de Loja como Código (9 Idiomas), `release_notes` JSON Estrito e Sincronização de Lojas (`PMA-0055` — PR 6b)
+
+## Governança PMA
+- **PMA aprovada**: `PMA-0055` (`aresta_api/pmas/PMA-0055-internacionalizacao-web-emails-lojas-ecossistema.md` + `aresta_api/pmas/anexos/PMA-0055-anexo-tecnico.md`, seções 4.1, 4.2, 4.3 e 6 — Fatia PR 6b).
+- **Dependências de contrato/merge**: `aresta-climb/aresta_api#66` (`catalogoIdiomasOficiaisAresta` com `localeGooglePlay`, `localeAppStore` e `prefixoWeb`), `aresta-climb/arestaclimb.com#51` (URLs localizadas `/politica-de-privacidade-fixalog` e `/contato`) e `aresta-climb/fixalog#45` (PR 6a empilhado).
+
+## Por quê
+1. **Paridade global nas lojas do Fixalog**: o Fixalog já opera em 9 idiomas (UI `slang`, protocolos YAML, laudos EPUB 3, `InfoPlist.strings`, `android:localeConfig`), mas ainda publicava fichas e `release_notes` apenas em `pt-BR` (`whatsnew-pt-BR`, fallback `androidpublisher v3` com 1 idioma e `deliver` só em `'pt-BR'`/`'default'`).
+2. **Store Listings as Code validados em CI (sem binários no Git)**: versionar as 9 fichas em texto puro (`lojas/metadados/fichas/*.yaml`) e o roteiro de 5 telas (`lojas/metadados/screenshots/roteiro.yaml`) bloqueia regressões de limite de caracteres, idioma faltante, URLs de privacidade incorretas ou PNGs binários no Git em todo PR.
+3. **Publicação segura e padronizada**: exigir `release_notes` JSON estrito nos 9 idiomas (≤ 500 chars/idioma), trafegar via variável de ambiente segura no `submit_ios_review.yml` + `Fastfile`, atualizar o fallback `androidpublisher v3` em `build_android.yml` para os 9 `locale_google_play` e adicionar `.github/workflows/sincronizar_fichas_lojas.yml` (`dry_run: true` padrão, Actions em SHA-40).
+
+## O que muda
+1. Criar `lojas/metadados/fichas/{pt-BR,en,es,fr,de,it,nl,ja,ar}.yaml` (SPDX MPL-2.0, texto puro, URLs de privacidade `https://arestaclimb.com<prefixoWeb>/politica-de-privacidade-fixalog`) e `lojas/metadados/screenshots/roteiro.yaml` (5 telas periciais canônicas nos 9 idiomas, zero PNGs binários no Git).
+2. Criar `app/tool/release_tools/validador_lojas_e_release_notes.dart` (+ espelho obrigatório `app/test/tool/release_tools/validador_lojas_e_release_notes_test.dart`) consumindo `catalogoIdiomasOficiaisAresta` de `app/lib/core/contratos/idiomas_oficiais.g.dart` com os subcomandos `validar-fichas`, `validar-notas`, `gerar-whatsnew` (com `--saida-androidpublisher-json`), `gerar-notas-ios` e `gerar-metadados-lojas`.
+3. Criar o orquestrador de captura em emulador KVM `app/tool/release_tools/orquestrador_captura_screenshots.dart` (+ espelho `app/test/tool/release_tools/orquestrador_captura_screenshots_test.dart`), o entrypoint descartável `app/integration_test/captura_screenshots_lojas_main.dart` (confinado fora de `app/lib/`, com sincronização de carregamento do `WebViewWidget` na tela de laudo EPUB) e a flag restrita `allowDebugSignForCiSmoke` em `app/android/app/build.gradle.kts`, o compositor `dart:ui` `app/tool/release_tools/compositor_screenshots_loja.dart` (+ espelho `app/test/tool/release_tools/compositor_screenshots_loja_test.dart` e runner `app/integration_test/executar_compositor_screenshots_test.dart`), e o publicador Python testado `scripts/publicar_fichas_google_play.py` (+ `scripts/requirements-lojas.txt` e `tests/test_publicar_fichas_google_play.py`).
+4. Atualizar `.github/workflows/pr-code-validator.yml` (`validar-fichas`, `submodules: recursive` e `scripts/requirements-lojas.txt` em `testes-python-verificador`), `.github/workflows/release_new_app_version.yml`, `.github/workflows/build_android.yml` (9 `whatsnew-<locale_google_play>` no job `publicar` + fallback `androidpublisher v3` nos 9 idiomas), `.github/workflows/submit_ios_review.yml` (`subosito/flutter-action`, `flutter pub get`, passagem via `env: NOTAS_LANCAMENTO_JSON`), `app/ios/Gemfile` (`fastlane >= 2.230.0`), `app/ios/fastlane/Fastfile` (corte limpo removendo `:notas` string, preservando guard `primeira_versao` + lane `:sincronizar_fichas`) e criar `.github/workflows/sincronizar_fichas_lojas.yml` (`dry_run: true` padrão, Actions em SHA-40).
+5. Atualizar `app/test/architecture/pipeline_ci_android_test.dart` e `app/test/architecture/license_headers_test.dart` (cobrindo `tool/` e novos arquivos em `integration_test/`).
+
+## Fora de escopo
+- Versionamento de PNGs binários de screenshots no Git.
+- Alteração de laudos EPUB 3 já assinados ou documentos legais `.md` já existentes.
+- Execução real de publicação (`dry_run: false`) — registrada como passo operacional pós-merge.

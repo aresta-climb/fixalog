@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "es"
+google_play:
+  titulo: "Fixalog — Inspección Anclajes"
+  descricao_curta: "Inspección técnica de anclajes de escalada offline con informes EPUB 3."
+  descricao_completa: |
+    Fixalog es la aplicación abierta para inventario, inspección y mantenimiento de seguros fijos en vías de escalada en roca.
+
+    Funciones principales:
+    • Protocolos técnicos guiados paso a paso para chapas, químicos, reuniones y anclajes, 100% sin conexión en la pared.
+    • Registro de fotos y vídeos con fecha, coordenadas GPS precisas e integridad verificable mediante SHA-256.
+    • Generación local de informes digitales EPUB 3 firmados criptográficamente (XML-DSig) directamente en el dispositivo.
+    • Verificación pública y auditable mediante código QR en fixalog.app.
+    • Software libre, gratuito y disponible en 9 idiomas para equipadores, clubes y asociaciones de escalada.
+
+    Documenta cada equipamiento y mantenimiento con rigor técnico mediante Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Inspección de anclajes offline"
+  palavras_chave: "escalada,anclajes,equipamiento,inspeccion,seguridad,informe,epub,offline"
+  texto_promocional: "Inspecciona seguros fijos de escalada 100% sin conexión y genera informes técnicos EPUB 3 firmados digitalmente."
+  descricao: |
+    Fixalog es la aplicación abierta para inventario, inspección y mantenimiento de seguros fijos en vías de escalada en roca.
+
+    Funciones principales:
+    • Protocolos técnicos guiados paso a paso para chapas, químicos, reuniones y anclajes, 100% sin conexión en la pared.
+    • Registro de fotos y vídeos con fecha, coordenadas GPS precisas e integridad verificable mediante SHA-256.
+    • Generación local de informes digitales EPUB 3 firmados criptográficamente (XML-DSig) directamente en el dispositivo.
+    • Verificación pública y auditable mediante código QR en fixalog.app.
+    • Software libre, gratuito y disponible en 9 idiomas para equipadores, clubes y asociaciones de escalada.
+
+    Documenta cada equipamiento y mantenimiento con rigor técnico mediante Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/es/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/es/contato"
+  marketing: "https://fixalog.app"

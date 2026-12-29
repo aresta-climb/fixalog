@@ -20,9 +20,19 @@ void main() {
       return lines[0] == expectedLine1 && lines[1] == expectedLine2;
     }
 
-    test('todos os arquivos Dart autorais em lib/ e test/ devem conter o cabeçalho SPDX/MPL-2.0', () {
-      final directories = [Directory('lib'), Directory('test')];
+    test('todos os arquivos Dart autorais em lib/, test/, tool/ e scripts de captura em integration_test/ devem conter o cabeçalho SPDX/MPL-2.0', () {
+      final directories = [Directory('lib'), Directory('test'), Directory('tool')];
+      final arquivosExtras = [
+        File('integration_test/captura_screenshots_lojas_main.dart'),
+        File('integration_test/executar_compositor_screenshots_test.dart'),
+      ];
       final invalidFiles = <String>[];
+
+      for (final file in arquivosExtras) {
+        if (file.existsSync() && !hasValidHeader(file)) {
+          invalidFiles.add(file.path.replaceAll(r'\', '/'));
+        }
+      }
 
       for (final dir in directories) {
         if (!dir.existsSync()) continue;

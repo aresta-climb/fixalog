@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "it"
+google_play:
+  titulo: "Fixalog — Ispezione Ancoraggi"
+  descricao_curta: "Ispezione tecnica di protezioni fisse offline con report EPUB 3 firmati."
+  descricao_completa: |
+    Fixalog è l'app open-source per il censimento, l'ispezione e la manutenzione delle protezioni fisse nelle vie di arrampicata.
+
+    Funzionalità principali:
+    • Protocolli tecnici guidati per spit, fittoni resinati, soste e catene — operativi al 100% offline in falesia.
+    • Acquisizione di foto e video con data, coordinate GPS precise e verifica di integrità SHA-256.
+    • Generazione locale di report tecnici EPUB 3 firmati crittograficamente (XML-DSig) sul dispositivo.
+    • Verifica pubblica e trasparente dei report tramite codice QR su fixalog.app.
+    • Gratuito, open-source e disponibile in 9 lingue per chiodatori, associazioni e club alpini.
+
+    Documenta la chiodatura e la sicurezza delle falesie con rigore tecnico grazie a Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Ispezione ancoraggi offline"
+  palavras_chave: "arrampicata,ancoraggi,spit,chiodatura,ispezione,sicurezza,epub,offline"
+  texto_promocional: "Ispeziona protezioni fisse in falesia 100% offline ed emetti report tecnici EPUB 3 firmati digitalmente."
+  descricao: |
+    Fixalog è l'app open-source per il censimento, l'ispezione e la manutenzione delle protezioni fisse nelle vie di arrampicata.
+
+    Funzionalità principali:
+    • Protocolli tecnici guidati per spit, fittoni resinati, soste e catene — operativi al 100% offline in falesia.
+    • Acquisizione di foto e video con data, coordinate GPS precise e verifica di integrità SHA-256.
+    • Generazione locale di report tecnici EPUB 3 firmati crittograficamente (XML-DSig) sul dispositivo.
+    • Verifica pubblica e trasparente dei report tramite codice QR su fixalog.app.
+    • Gratuito, open-source e disponibile in 9 lingue per chiodatori, associazioni e club alpini.
+
+    Documenta la chiodatura e la sicurezza delle falesie con rigore tecnico grazie a Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/it/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/it/contato"
+  marketing: "https://fixalog.app"

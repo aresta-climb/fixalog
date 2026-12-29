@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "de"
+google_play:
+  titulo: "Fixalog — Hakenprüfung Fels"
+  descricao_curta: "Offline-Prüfung fester Kletterhaken mit signierten EPUB-3-Berichten."
+  descricao_completa: |
+    Fixalog ist die Open-Source-App für Inventar, Inspektion und Sanierung fixer Sicherungspunkte an Kletterrouten.
+
+    Funktionen im Überblick:
+    • Geführte Schritt-für-Schritt-Protokolle für Bohrhaken, Klebehaken, Umlenker und Stände — 100 % offline am Fels.
+    • Foto- und Videodokumentation mit Zeitstempel, präzisen GPS-Koordinaten und SHA-256-Prüfsumme.
+    • Lokale Erstellung kryptografisch signierter EPUB-3-Prüfberichte (XML-DSig) direkt auf dem Gerät.
+    • Öffentliche, nachvollziehbare Echtheitsprüfung per QR-Code auf fixalog.app.
+    • Kostenlos, Open Source und in 9 Sprachen für Sanierer, Vereine und Kletterverbände.
+
+    Dokumentiere Hakensanierungen transparent und fachgerecht mit Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Kletterhaken-Prüfung offline"
+  palavras_chave: "klettern,bohrhaken,sanierung,pruefung,sicherheit,bericht,epub,offline"
+  texto_promocional: "Prüfe Bohrhaken und Umlenker 100 % offline am Fels und erstelle digital signierte EPUB-3-Prüfberichte."
+  descricao: |
+    Fixalog ist die Open-Source-App für Inventar, Inspektion und Sanierung fixer Sicherungspunkte an Kletterrouten.
+
+    Funktionen im Überblick:
+    • Geführte Schritt-für-Schritt-Protokolle für Bohrhaken, Klebehaken, Umlenker und Stände — 100 % offline am Fels.
+    • Foto- und Videodokumentation mit Zeitstempel, präzisen GPS-Koordinaten und SHA-256-Prüfsumme.
+    • Lokale Erstellung kryptografisch signierter EPUB-3-Prüfberichte (XML-DSig) direkt auf dem Gerät.
+    • Öffentliche, nachvollziehbare Echtheitsprüfung per QR-Code auf fixalog.app.
+    • Kostenlos, Open Source und in 9 Sprachen für Sanierer, Vereine und Kletterverbände.
+
+    Dokumentiere Hakensanierungen transparent und fachgerecht mit Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/de/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/de/contato"
+  marketing: "https://fixalog.app"

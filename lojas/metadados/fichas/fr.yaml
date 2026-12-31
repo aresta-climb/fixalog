@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "fr"
+google_play:
+  titulo: "Fixalog — Contrôle Ancrages"
+  descricao_curta: "Contrôle technique d'ancrages d'escalade hors ligne avec rapports EPUB 3."
+  descricao_completa: |
+    Fixalog est l'application open-source dédiée à l'inventaire, au contrôle et à l'entretien des amarrages fixes en escalade.
+
+    Fonctionnalités clés :
+    • Protocoles guidés étape par étape pour plaquettes, scellements, relais et ancrages, 100 % hors ligne en falaise.
+    • Capture photo et vidéo horodatée avec coordonnées GPS et empreinte cryptographique SHA-256.
+    • Génération locale de rapports techniques EPUB 3 signés numériquement (XML-DSig) sur votre appareil.
+    • Vérification publique et transparente des rapports par QR code sur fixalog.app.
+    • Gratuit, libre et disponible en 9 langues pour équipeurs, clubs et fédérations d'escalade.
+
+    Documentez le rééquipement et l'inspection des falaises avec rigueur grâce à Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Contrôle d'ancrages hors ligne"
+  palavras_chave: "escalade,ancrages,amarrages,controle,securite,rapport,epub,horsligne"
+  texto_promocional: "Contrôlez les amarrages d'escalade 100 % hors ligne et générez des rapports techniques EPUB 3 signés."
+  descricao: |
+    Fixalog est l'application open-source dédiée à l'inventaire, au contrôle et à l'entretien des amarrages fixes en escalade.
+
+    Fonctionnalités clés :
+    • Protocoles guidés étape par étape pour plaquettes, scellements, relais et ancrages, 100 % hors ligne en falaise.
+    • Capture photo et vidéo horodatée avec coordonnées GPS et empreinte cryptographique SHA-256.
+    • Génération locale de rapports techniques EPUB 3 signés numériquement (XML-DSig) sur votre appareil.
+    • Vérification publique et transparente des rapports par QR code sur fixalog.app.
+    • Gratuit, libre et disponible en 9 langues pour équipeurs, clubs et fédérations d'escalade.
+
+    Documentez le rééquipement et l'inspection des falaises avec rigueur grâce à Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/fr/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/fr/contato"
+  marketing: "https://fixalog.app"

@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "pt-BR"
+google_play:
+  titulo: "Fixalog — Vistoria Escalada"
+  descricao_curta: "Inventário e vistoria técnica de proteções em escalada com laudo EPUB 3."
+  descricao_completa: |
+    O Fixalog é o aplicativo pericial aberto para inventário, inspeção e manutenção de proteções fixas em vias de escalada em rocha.
+
+    Principais recursos:
+    • Protocolos técnicos guiados passo a passo para chapeletas, grampos, paradas e ancoragens, funcionando 100% offline na parede.
+    • Captura de fotos e vídeos com marca d'água de data, coordenadas GPS precisas e integridade verificável por hash SHA-256.
+    • Geração local de laudos digitais em formato EPUB 3 assinados criptograficamente (XML-DSig) diretamente no dispositivo.
+    • Verificação pública e auditável de laudos via QR Code em fixalog.app.
+    • Software livre, gratuito e disponível em 9 idiomas para equipadores, clubes e associações de escalada.
+
+    Documente manutenções com rigor técnico e transparência usando o Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Vistoria técnica em escalada"
+  palavras_chave: "escalada,vistoria,protecao,chapeleta,grampo,laudo,epub,seguranca,offline"
+  texto_promocional: "Realize vistorias técnicas de proteções em vias de escalada 100% offline e emita laudos EPUB 3 assinados digitalmente."
+  descricao: |
+    O Fixalog é o aplicativo pericial aberto para inventário, inspeção e manutenção de proteções fixas em vias de escalada em rocha.
+
+    Principais recursos:
+    • Protocolos técnicos guiados passo a passo para chapeletas, grampos, paradas e ancoragens, funcionando 100% offline na parede.
+    • Captura de fotos e vídeos com marca d'água de data, coordenadas GPS precisas e integridade verificável por hash SHA-256.
+    • Geração local de laudos digitais em formato EPUB 3 assinados criptograficamente (XML-DSig) diretamente no dispositivo.
+    • Verificação pública e auditável de laudos via QR Code em fixalog.app.
+    • Software livre, gratuito e disponível em 9 idiomas para equipadores, clubes e associações de escalada.
+
+    Documente manutenções com rigor técnico e transparência usando o Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/contato"
+  marketing: "https://fixalog.app"

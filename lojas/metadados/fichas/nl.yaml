@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "nl"
+google_play:
+  titulo: "Fixalog — Haakinspectie Rots"
+  descricao_curta: "Offline technische inspectie van klimhaken met ondertekende EPUB 3-rapporten."
+  descricao_completa: |
+    Fixalog is de open-source app voor inventarisatie, inspectie en onderhoud van vaste zekeringspunten in klimroutes.
+
+    Belangrijkste functies:
+    • Stapsgewijze inspectieprotocollen voor boorhaken, lijmhaken en relais — 100% offline bij de wand.
+    • Foto- en videoregistratie met tijdstempel, nauwkeurige GPS-coördinaten en SHA-256 integriteitshash.
+    • Lokale aanmaak van cryptografisch ondertekende EPUB 3-rapporten (XML-DSig) op je toestel.
+    • Publieke en controleerbare verificatie via QR-code op fixalog.app.
+    • Gratis, open-source en beschikbaar in 9 talen voor behakers, klimverenigingen en clubs.
+
+    Leg rotsonderhoud en haakinspecties betrouwbaar en transparant vast met Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Offline inspectie klimhaken"
+  palavras_chave: "klimmen,boorhaken,inspectie,veiligheid,behaking,rapport,epub,offline"
+  texto_promocional: "Inspecteer vaste klimhaken 100% offline bij de rots en genereer digitaal ondertekende EPUB 3-rapporten."
+  descricao: |
+    Fixalog is de open-source app voor inventarisatie, inspectie en onderhoud van vaste zekeringspunten in klimroutes.
+
+    Belangrijkste functies:
+    • Stapsgewijze inspectieprotocollen voor boorhaken, lijmhaken en relais — 100% offline bij de wand.
+    • Foto- en videoregistratie met tijdstempel, nauwkeurige GPS-coördinaten en SHA-256 integriteitshash.
+    • Lokale aanmaak van cryptografisch ondertekende EPUB 3-rapporten (XML-DSig) op je toestel.
+    • Publieke en controleerbare verificatie via QR-code op fixalog.app.
+    • Gratis, open-source en beschikbaar in 9 talen voor behakers, klimverenigingen en clubs.
+
+    Leg rotsonderhoud en haakinspecties betrouwbaar en transparant vast met Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/nl/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/nl/contato"
+  marketing: "https://fixalog.app"

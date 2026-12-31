@@ -1,0 +1,175 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+resolucoes:
+  google_play:
+    largura: 1080
+    altura: 1920
+  app_store_iphone_69:
+    largura: 1320
+    altura: 2868
+telas:
+  - id: "selecao_protocolo"
+    rota_chave: "/protocolos"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Protocolos técnicos prontos"
+        subtitulo: "Escolha o protocolo oficial de inspeção e trabalhe 100% offline."
+      en:
+        titulo: "Structured inspection protocols"
+        subtitulo: "Choose the right anchor protocol and work 100% offline at the wall."
+      es:
+        titulo: "Protocolos técnicos guiados"
+        subtitulo: "Elige el protocolo de inspección y trabaja 100% sin conexión."
+      fr:
+        titulo: "Protocoles techniques guidés"
+        subtitulo: "Sélectionnez votre protocole de contrôle 100 % hors ligne."
+      de:
+        titulo: "Geführte Prüfprotokolle"
+        subtitulo: "Wähle das passende Protokoll und prüfe 100 % offline am Fels."
+      it:
+        titulo: "Protocolli tecnici guidati"
+        subtitulo: "Scegli il protocollo di ispezione e lavora 100% offline."
+      nl:
+        titulo: "Gestructureerde protocollen"
+        subtitulo: "Kies het juiste inspectieprotocol en werk 100% offline."
+      ja:
+        titulo: "体系的な支点点検プロトコル"
+        subtitulo: "目的に合うプロトコルを選び、圏外の岩場でも記録。"
+      ar:
+        titulo: "بروتوكولات فحص معتمدة"
+        subtitulo: "اختر بروتوكول الفحص المناسب واعمل بالكامل دون إنترنت."
+
+  - id: "wizard_vistoria"
+    rota_chave: "/wizard"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Vistoria guiada passo a passo"
+        subtitulo: "Campos validados para corrosão, rocha, liga e conformidade técnica."
+      en:
+        titulo: "Step-by-step field wizard"
+        subtitulo: "Validated fields for corrosion, rock quality, alloy and placement."
+      es:
+        titulo: "Inspección guiada paso a paso"
+        subtitulo: "Campos validados para corrosión, roca, aleación y estado."
+      fr:
+        titulo: "Contrôle guidé étape par étape"
+        subtitulo: "Champs validés pour corrosion, rocher, alliage et état."
+      de:
+        titulo: "Schritt-für-Schritt-Prüfung"
+        subtitulo: "Validierte Felder für Korrosion, Felsqualität und Material."
+      it:
+        titulo: "Ispezione guidata passo passo"
+        subtitulo: "Campi validati per corrosione, roccia, lega e stato."
+      nl:
+        titulo: "Stapsgewijze veldinspectie"
+        subtitulo: "Gevalideerde velden voor corrosie, rots en materiaalkwaliteit."
+      ja:
+        titulo: "ステップ別の現場点検入力"
+        subtitulo: "腐食・岩質・材質・施工状態を抜け漏れなく記録。"
+      ar:
+        titulo: "فحص ميداني خطوة بخطوة"
+        subtitulo: "حقول مدققة للتآكل وجودة الصخر والمعدن وحالة التثبيت."
+
+  - id: "registro_midia_gps"
+    rota_chave: "/wizard/midia"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Evidências com GPS e hash"
+        subtitulo: "Fotos e vídeos com coordenadas e selo SHA-256 contra adulteração."
+      en:
+        titulo: "GPS & SHA-256 photo evidence"
+        subtitulo: "Capture photos and videos with coordinates and tamper-evident hashes."
+      es:
+        titulo: "Evidencias con GPS y SHA-256"
+        subtitulo: "Fotos y vídeos con coordenadas y sello de integridad criptográfica."
+      fr:
+        titulo: "Preuves photo GPS et SHA-256"
+        subtitulo: "Photos et vidéos géolocalisées avec empreinte d'intégrité."
+      de:
+        titulo: "Beweisfotos mit GPS & SHA-256"
+        subtitulo: "Fotos und Videos mit Koordinaten und Manipulationsschutz."
+      it:
+        titulo: "Prove con GPS e hash SHA-256"
+        subtitulo: "Foto e video georeferenziati con impronta crittografica."
+      nl:
+        titulo: "Bewijsfoto's met GPS & SHA-256"
+        subtitulo: "Foto's en video's met coördinaten en integriteitshash."
+      ja:
+        titulo: "GPSとSHA-256付き写真記録"
+        subtitulo: "位置情報と改ざん検知ハッシュ付きで現場証拠を保存。"
+      ar:
+        titulo: "توثيق بالصور مع GPS وSHA-256"
+        subtitulo: "صور وفيديو بالإحداثيات وبصمة تحقق تحمي من التعديل."
+
+  - id: "laudo_epub_assinado"
+    rota_chave: "/laudo"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Laudo EPUB 3 assinado"
+        subtitulo: "Documento técnico com assinatura XML-DSig verificável via QR Code."
+      en:
+        titulo: "Cryptographically signed EPUB 3"
+        subtitulo: "Tamper-evident technical report verifiable via QR code."
+      es:
+        titulo: "Informe EPUB 3 firmado"
+        subtitulo: "Documento técnico con firma XML-DSig verificable por código QR."
+      fr:
+        titulo: "Rapport EPUB 3 signé"
+        subtitulo: "Document technique signé XML-DSig vérifiable par QR code."
+      de:
+        titulo: "Signierter EPUB-3-Prüfbericht"
+        subtitulo: "Technischer Bericht mit XML-DSig-Signatur und QR-Prüfung."
+      it:
+        titulo: "Report EPUB 3 firmato"
+        subtitulo: "Documento tecnico con firma XML-DSig verificabile via QR."
+      nl:
+        titulo: "Ondertekend EPUB 3-rapport"
+        subtitulo: "Technisch document met XML-DSig-handtekening en QR-verificatie."
+      ja:
+        titulo: "電子署名付きEPUB 3レポート"
+        subtitulo: "QRコードで真贋検証できるXML-DSig署名済み技術報告書。"
+      ar:
+        titulo: "تقرير EPUB 3 موقع رقمياً"
+        subtitulo: "وثيقة فنية بتوقيع XML-DSig قابلة للتحقق عبر رمز QR."
+
+  - id: "historico_offline"
+    rota_chave: "/historico"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Histórico completo no bolso"
+        subtitulo: "Acesse, compartilhe e audite vistorias anteriores mesmo sem sinal."
+      en:
+        titulo: "Full offline inspection archive"
+        subtitulo: "Browse, share and audit past anchor reports without cell service."
+      es:
+        titulo: "Historial completo sin conexión"
+        subtitulo: "Consulta, comparte y audita informes anteriores sin cobertura."
+      fr:
+        titulo: "Historique complet hors ligne"
+        subtitulo: "Consultez, partagez et auditez vos rapports sans réseau."
+      de:
+        titulo: "Komplettes Offline-Archiv"
+        subtitulo: "Prüfberichte jederzeit ohne Empfang ansehen und teilen."
+      it:
+        titulo: "Archivio completo offline"
+        subtitulo: "Consulta, condividi e verifica i report anche senza segnale."
+      nl:
+        titulo: "Volledig offline archief"
+        subtitulo: "Bekijk, deel en controleer eerdere rapporten zonder bereik."
+      ja:
+        titulo: "オフライン点検履歴アーカイブ"
+        subtitulo: "圏外でも過去の点検レポートを閲覧・共有・確認。"
+      ar:
+        titulo: "أرشيف كامل دون إنترنت"
+        subtitulo: "استعرض وشارك ودقق تقارير الفحص السابقة في أي وقت."

@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "ja"
+google_play:
+  titulo: "Fixalog — 支点・ボルト点検"
+  descricao_curta: "圏外対応のクライミング支点点検と電子署名付きEPUB 3レポート生成。"
+  descricao_completa: |
+    Fixalog は、外岩クライミングルートの固定支点（ボルト・アンカー・終了点）の台帳管理、点検、整備記録のためのオープンソースアプリです。
+
+    主な機能：
+    • ハンガーボルト、ケミカルアンカー、終了点向けのステップバイステップ点検プロトコル。岩場でも100%オフラインで動作します。
+    • 撮影日時・GPS座標・SHA-256ハッシュで完全性を保った写真・動画エビデンス記録。
+    • 端末内で暗号署名（XML-DSig）を付与した EPUB 3 技術レポートを直接生成。
+    • fixalog.app でのQRコードによる公開検証に対応。
+    • 無料・オープンソースで9言語に対応。リボルトチームや山岳団体の安全整備を支えます。
+
+    Fixalog で岩場の安全整備を正確かつ透明に記録しましょう。
+app_store:
+  nome: "Fixalog"
+  subtitulo: "クライミング支点点検・電子署名"
+  palavras_chave: "クライミング,ボルト,アンカー,支点点検,リボルト,安全,レポート,EPUB,オフライン"
+  texto_promocional: "岩場で100%オフライン点検。暗号署名付きEPUB 3技術レポートで支点整備を正確に記録します。"
+  descricao: |
+    Fixalog は、外岩クライミングルートの固定支点（ボルト・アンカー・終了点）の台帳管理、点検、整備記録のためのオープンソースアプリです。
+
+    主な機能：
+    • ハンガーボルト、ケミカルアンカー、終了点向けのステップバイステップ点検プロトコル。岩場でも100%オフラインで動作します。
+    • 撮影日時・GPS座標・SHA-256ハッシュで完全性を保った写真・動画エビデンス記録。
+    • 端末内で暗号署名（XML-DSig）を付与した EPUB 3 技術レポートを直接生成。
+    • fixalog.app でのQRコードによる公開検証に対応。
+    • 無料・オープンソースで9言語に対応。リボルトチームや山岳団体の安全整備を支えます。
+
+    Fixalog で岩場の安全整備を正確かつ透明に記録しましょう。
+urls:
+  privacidade: "https://arestaclimb.com/ja/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/ja/contato"
+  marketing: "https://fixalog.app"

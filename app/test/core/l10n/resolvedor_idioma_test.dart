@@ -20,12 +20,20 @@ void main() {
       () {
         expect(
           ResolvedorIdioma.idiomasSuportados,
-          hasLength(idiomasOficiaisAresta.length),
+          hasLength(catalogoIdiomasOficiaisAresta.length),
         );
         expect(
           ResolvedorIdioma.localesSuportados.map((l) => l.languageCode).toList(),
           equals(idiomasOficiaisAresta),
         );
+        for (var i = 0; i < catalogoIdiomasOficiaisAresta.length; i++) {
+          final opcao = ResolvedorIdioma.idiomasSuportados[i];
+          final canonico = catalogoIdiomasOficiaisAresta[i];
+          expect(opcao.codigo, equals(canonico.codigoBase));
+          expect(opcao.codigoBcp47, equals(canonico.codigoBcp47));
+          expect(opcao.nomeNativo, equals(canonico.nomeAutonimo));
+          expect(opcao.ehRtl, equals(canonico.ehRtl));
+        }
 
         final arabe = ResolvedorIdioma.obterOpcaoPorCodigo('ar');
         expect(arabe.codigo, equals('ar'));
@@ -408,6 +416,54 @@ void main() {
               localesSistema: PlatformDispatcher.instance.locales,
             ),
           ),
+        );
+      },
+    );
+
+    test(
+      'sincronizarComLocalesSistema atualiza o idioma em O(1), sobrevive a rebuilds do provider, preserva escolha explícita e reseta _selecionadoManualmente quando salvo vira nulo',
+      () async {
+        final banco = await BancoDadosLocal.abrirEmMemoria();
+        addTearDown(() async => await banco.fechar());
+
+        final container = ProviderContainer(
+          overrides: [
+            bancoDadosLocalProvider.overrideWithValue(banco),
+            localesSistemaProvider.overrideWithValue(const [Locale('en', 'US')]),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('en')));
+
+        final notifier = container.read(idiomaAtivoProvider.notifier);
+        notifier.sincronizarComLocalesSistema(const [Locale('ar', 'SA')]);
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('ar')));
+        expect(notifier.possuiPreferenciaExplicita, isFalse);
+
+        // Rebuild/invalidação do provider preserva o último locale recebido em runtime (não volta ao cold start 'en')
+        container.invalidate(idiomaAtivoProvider);
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('ar')));
+
+        // Escolha manual explícita prevalece sobre mudanças posteriores do SO
+        await container
+            .read(idiomaAtivoProvider.notifier)
+            .selecionarIdioma('ja');
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('ja')));
+        container
+            .read(idiomaAtivoProvider.notifier)
+            .sincronizarComLocalesSistema(const [Locale('it', 'IT')]);
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('ja')));
+
+        // Se o registro no banco voltar a ficar sem idiomaPreferido, rebuild reseta possuiPreferenciaExplicita para false e adota o último locale do SO ('it')
+        await banco.salvarConfiguracao(
+          AppConfigRecord(id: 1, idiomaPreferido: null),
+        );
+        container.invalidate(idiomaAtivoProvider);
+        expect(container.read(idiomaAtivoProvider), equals(const Locale('it')));
+        expect(
+          container.read(idiomaAtivoProvider.notifier).possuiPreferenciaExplicita,
+          isFalse,
         );
       },
     );

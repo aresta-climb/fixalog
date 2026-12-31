@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -270,4 +271,56 @@ void main() {
     expect(find.textContaining('Voorwaarden Fixalog NL'), findsOneWidget);
     expect(banco.obterConfiguracaoSync()?.idiomaPreferido, equals('nl'));
   });
+
+  testWidgets(
+    'Recarrega Termos e Política Markdown quando idiomaAtivoProvider muda externamente (didChangeLocales) com guarda contra corrida assíncrona',
+    (tester) async {
+      final bloqueioEn = Completer<String>();
+      final bundleCorrida = PacoteAssetsFake(
+        textos: assetsTeste.textos,
+        bloqueiosTexto: {
+          'legal/repo/public/docs/en/termos-de-uso-fixalog.md': bloqueioEn.future,
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          bancoDadosLocalProvider.overrideWithValue(banco),
+          autenticacaoNuvemServiceProvider.overrideWithValue(authFake),
+          localesSistemaProvider.overrideWithValue(const [Locale('pt', 'BR')]),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: TelaTermosDeUso(assetBundle: bundleCorrida),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Termos Fixalog'), findsOneWidget);
+
+      // Troca rápida 1: pt -> en (lento, aguardando bloqueioEn)
+      container
+          .read(idiomaAtivoProvider.notifier)
+          .sincronizarComLocalesSistema(const [Locale('en', 'US')]);
+      await tester.pump();
+
+      // Troca rápida 2: en -> it (rápido, resolve imediatamente)
+      container
+          .read(idiomaAtivoProvider.notifier)
+          .sincronizarComLocalesSistema(const [Locale('it', 'IT')]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Termini Fixalog IT'), findsOneWidget);
+
+      // Resposta atrasada de 'en' chega depois -> guarda de geração impede sobrescrever 'it'
+      bloqueioEn.complete('# Fixalog Terms EN ATRASADO');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Termini Fixalog IT'), findsOneWidget);
+      expect(find.textContaining('Fixalog Terms EN ATRASADO'), findsNothing);
+    },
+  );
 }

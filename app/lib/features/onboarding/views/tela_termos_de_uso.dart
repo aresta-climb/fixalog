@@ -35,6 +35,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
   bool _estaCarregando = false;
   bool _concordou = false;
   bool _inicializado = false;
+  int _geracaoCarregamento = 0;
   String? _termosMarkdown;
   String? _politicaMarkdown;
   bool _teveErroCarregamento = false;
@@ -86,6 +87,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
   }
 
   Future<void> _carregarDocumentos([String? codigoIdioma]) async {
+    final geracao = ++_geracaoCarregamento;
     try {
       final pacote = widget.assetBundle ?? DefaultAssetBundle.of(context);
       final codigo =
@@ -102,7 +104,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
         'politica-de-privacidade-fixalog.md',
       );
 
-      if (mounted) {
+      if (mounted && geracao == _geracaoCarregamento) {
         setState(() {
           _termosMarkdown = termos;
           _politicaMarkdown = politica;
@@ -115,7 +117,7 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
         error: e,
         stackTrace: stackTrace,
       );
-      if (mounted) {
+      if (mounted && geracao == _geracaoCarregamento) {
         setState(() {
           _teveErroCarregamento = true;
         });
@@ -248,6 +250,11 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
   @override
   Widget build(BuildContext context) {
     final localeAtivo = ref.watch(idiomaAtivoProvider);
+    ref.listen<Locale>(idiomaAtivoProvider, (anterior, proximo) {
+      if (anterior?.languageCode != proximo.languageCode) {
+        unawaited(_carregarDocumentos(proximo.languageCode));
+      }
+    });
     final traducoes = ResolvedorIdioma.obterTraducoes(localeAtivo);
 
     return Scaffold(
@@ -268,7 +275,6 @@ class _TelaTermosDeUsoState extends ConsumerState<TelaTermosDeUso> {
               await ref
                   .read(idiomaAtivoProvider.notifier)
                   .selecionarIdioma(codigo);
-              await _carregarDocumentos(codigo);
             },
             itemBuilder: (_) => ResolvedorIdioma.idiomasSuportados
                 .map(

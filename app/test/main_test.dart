@@ -456,5 +456,61 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'FixalogApp reage a didChangeLocales via platformDispatcher.localesTestValue aplicando RTL em ar e preservando seleção manual explícita',
+      (tester) async {
+        tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+
+        final container = ProviderContainer(
+          overrides: [
+            bancoDadosLocalProvider.overrideWithValue(null),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const FixalogApp(),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).locale,
+          equals(const Locale('en')),
+        );
+
+        // Troca de idioma por aplicativo no SO (Android 13+) -> muda para Árabe com RTL imediato
+        tester.platformDispatcher.localesTestValue = const [Locale('ar', 'SA')];
+        await tester.pump();
+
+        final appAr = tester.widget<MaterialApp>(find.byType(MaterialApp));
+        final fbAr = tester.widget<BetterFeedback>(find.byType(BetterFeedback));
+        expect(appAr.locale, equals(const Locale('ar')));
+        expect(fbAr.localeOverride, equals(const Locale('ar')));
+        expect(
+          Directionality.of(
+            tester.element(find.byType(Scaffold).first),
+          ),
+          equals(TextDirection.rtl),
+        );
+
+        // Após seleção manual explícita no app, novo didChangeLocales do SO não sobrescreve
+        await container
+            .read(idiomaAtivoProvider.notifier)
+            .selecionarIdioma('it');
+        await tester.pump();
+        tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
+        await tester.pump();
+
+        expect(
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).locale,
+          equals(const Locale('it')),
+        );
+      },
+    );
   });
 }

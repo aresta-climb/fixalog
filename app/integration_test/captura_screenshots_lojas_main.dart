@@ -121,6 +121,20 @@ Future<File> _prepararXhtmlRealLocalizado(
   return arquivo;
 }
 
+const Set<String> _idsSessoesDemoFixalog = <String>{
+  'demo-sessao-manutencao-01',
+  'demo-sessao-inspecao-02',
+};
+
+Future<void> _limparRascunhosCaptura(BancoDadosLocal banco) async {
+  final submissoes = await banco.listarSubmissoes();
+  for (final item in submissoes) {
+    if (!_idsSessoesDemoFixalog.contains(item.idSessao)) {
+      await banco.deletarSubmissaoPorIdSessao(item.idSessao);
+    }
+  }
+}
+
 Future<void> _semearHistoricoDemonstracao(
   BancoDadosLocal banco,
   String caminhoXhtmlPadrao,
@@ -329,6 +343,7 @@ Future<void> executarCapturaScreenshotsLojasFixalog({
               },
             );
           case 'historico_offline':
+            await executarRede(() => _limparRascunhosCaptura(banco));
             telaAtualNotifier.value = Scaffold(
               key: ValueKey<String>('$bcp47-$telaId'),
               body: const HistoryScreen(),

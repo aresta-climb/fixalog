@@ -29,7 +29,7 @@ telas:
       nl:
         titulo: "Gestructureerde protocollen"
       ja:
-        titulo: "体系的な支点点検プロトコル"
+        titulo: "体系的な\n支点点検プロトコル"
       ar:
         titulo: "بروتوكولات فحص معتمدة"
 
@@ -53,7 +53,7 @@ telas:
       nl:
         titulo: "Stapsgewijze veldinspectie"
       ja:
-        titulo: "ステップ別の現場点検入力"
+        titulo: "ステップ別の\n現場点検入力"
       ar:
         titulo: "فحص ميداني خطوة بخطوة"
 
@@ -77,7 +77,7 @@ telas:
       nl:
         titulo: "Foto's met GPS & SHA-256"
       ja:
-        titulo: "GPSとSHA-256付き写真記録"
+        titulo: "GPS・SHA-256\n付き写真記録"
       ar:
         titulo: "توثيق بالصور مع GPS وSHA-256"
 
@@ -101,7 +101,7 @@ telas:
       nl:
         titulo: "Ondertekend EPUB 3-rapport"
       ja:
-        titulo: "電子署名付きEPUB 3レポート"
+        titulo: "電子署名付き\nEPUB 3レポート"
       ar:
         titulo: "تقرير EPUB 3 موقّع رقمياً"
 
@@ -125,6 +125,6 @@ telas:
       nl:
         titulo: "100% offline archief"
       ja:
-        titulo: "完全オフライン点検履歴"
+        titulo: "完全オフライン\n点検履歴"
       ar:
         titulo: "أرشيف فحوصات دون إنترنت"

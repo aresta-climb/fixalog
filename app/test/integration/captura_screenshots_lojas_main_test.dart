@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fixalog/core/models/local/submission_record.dart';
 import 'package:fixalog/core/services/banco_dados_local.dart';
 import 'package:fixalog/core/smoke_ci/configuracao_smoke_ci.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ void main() {
         await tester.runAsync(() => banco!.fechar());
       });
 
+      final totalSubmissoesNoHistorico = <String, int>{};
       final capturasRecebidas = <String>[];
       final textosObservadosPorCaptura = <String, List<String>>{};
       final direcoesObservadas = <String, TextDirection>{};
@@ -53,6 +55,7 @@ void main() {
                 'idiomas': const <String>['pt-BR', 'ar'],
                 'telas': const <String>[
                   'selecao_protocolo',
+                  'wizard_vistoria',
                   'laudo_epub_assinado',
                   'historico_offline',
                 ],
@@ -67,6 +70,27 @@ void main() {
             final tela = req.uri.queryParameters['tela']!;
             final chave = '$locale/$tela';
             capturasRecebidas.add(chave);
+            if (tela == 'wizard_vistoria') {
+              await banco!.salvarSubmissao(
+                SubmissionRecord()
+                  ..idSessao = 'rascunho-wizard-$locale'
+                  ..idProtocolo = 'manutencao'
+                  ..nomeProtocolo = 'Rascunho $locale'
+                  ..tituloExibicao = 'Rascunho $locale'
+                  ..tipoRegistro = SubmissionTipoRegistro.manutencao
+                  ..dataInclusao = DateTime.utc(2027, 1, 1)
+                  ..hashAssinatura = ''
+                  ..pdfPath = ''
+                  ..epubPath = ''
+                  ..protobufPath = ''
+                  ..enviadoNuvem = false
+                  ..status = SubmissionStatus.emProgresso,
+              );
+            }
+            if (tela == 'historico_offline') {
+              totalSubmissoesNoHistorico[locale] =
+                  (await banco!.listarSubmissoes()).length;
+            }
 
             final textos = find
                 .byType(Text)
@@ -142,7 +166,17 @@ void main() {
       );
 
       expect(concluidoComSucesso, isTrue);
-      expect(capturasRecebidas.length, equals(6));
+      expect(capturasRecebidas.length, equals(8));
+
+      // Garante que rascunhos criados ao abrir WizardScreen são descartados antes do histórico,
+      // impedindo vazamento de sessões de idiomas anteriores (mantendo apenas os 2 laudos demo).
+      expect(totalSubmissoesNoHistorico['pt-BR'], equals(2));
+      expect(totalSubmissoesNoHistorico['ar'], equals(2));
+      final restantes = await tester.runAsync(() => banco!.listarSubmissoes());
+      expect(
+        restantes!.every((s) => s.status == SubmissionStatus.gerado),
+        isTrue,
+      );
 
       // Verifica histórico populado (não vazio) em pt-BR e ar.
       expect(

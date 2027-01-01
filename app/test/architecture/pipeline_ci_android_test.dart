@@ -350,8 +350,9 @@ void main() {
         expect(syncLojasYaml, contains('preview-fichas-lojas'));
         expect(
           syncLojasYaml,
-          contains('flutter test integration_test/executar_compositor_screenshots_test.dart'),
+          contains('flutter test tool/release_tools/executar_compositor_screenshots_runner.dart'),
         );
+        expect(syncLojasYaml, contains('sysui_demo_allowed'));
         expect(syncLojasYaml, contains('scripts/publicar_fichas_google_play.py'));
         expect(syncLojasYaml, contains('bundle exec fastlane sincronizar_fichas'));
 

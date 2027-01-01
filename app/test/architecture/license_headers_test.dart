@@ -24,7 +24,6 @@ void main() {
       final directories = [Directory('lib'), Directory('test'), Directory('tool')];
       final arquivosExtras = [
         File('integration_test/captura_screenshots_lojas_main.dart'),
-        File('integration_test/executar_compositor_screenshots_test.dart'),
       ];
       final invalidFiles = <String>[];
 

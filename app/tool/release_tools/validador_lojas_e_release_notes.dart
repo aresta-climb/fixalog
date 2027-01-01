@@ -35,8 +35,7 @@ const int limiteDescricaoAppStore = 4000;
 const int limiteNotasLancamento = 500;
 
 /// Limite máximo de caracteres das legendas no roteiro de screenshots.
-const int limiteTituloLegendaScreenshot = 60;
-const int limiteSubtituloLegendaScreenshot = 110;
+const int limiteTituloLegendaScreenshot = 45;
 
 /// Quantidade canônica de telas no roteiro de screenshots das lojas.
 const int totalTelasObrigatoriasRoteiro = 5;
@@ -116,12 +115,8 @@ class FichaLojaIdioma {
 /// Legenda localizada de uma tela do roteiro de screenshots.
 class LegendaScreenshotIdioma {
   final String titulo;
-  final String subtitulo;
 
-  const LegendaScreenshotIdioma({
-    required this.titulo,
-    required this.subtitulo,
-  });
+  const LegendaScreenshotIdioma({required this.titulo});
 }
 
 /// Definição canônica de uma tela no roteiro de screenshots das lojas.
@@ -569,15 +564,8 @@ RoteiroScreenshotsLojas? _validarRoteiroScreenshots(
         limiteTituloLegendaScreenshot,
         erros,
       );
-      final sub = _exigirTextoLimitado(
-        entrada,
-        'subtitulo',
-        'roteiro.yaml[$id].legendas[$bcp]',
-        limiteSubtituloLegendaScreenshot,
-        erros,
-      );
-      if (tit != null && sub != null) {
-        legendas[bcp] = LegendaScreenshotIdioma(titulo: tit, subtitulo: sub);
+      if (tit != null) {
+        legendas[bcp] = LegendaScreenshotIdioma(titulo: tit);
       }
     }
 

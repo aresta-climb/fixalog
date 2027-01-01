@@ -69,8 +69,118 @@ Future<List<String>> carregarFontesCompositor({
   return const <String>['NotoSans', 'NotoSansArabic', 'NotoSansJP'];
 }
 
-/// Compõe um screenshot final de loja do Fixalog em resolução oficial (`1080x1920` ou `1320x2868`)
-/// com suporte nativo a RTL em árabe e zero espaçamento extra entre caracteres.
+ui.Paragraph _construirParagrafoTitulo({
+  required String texto,
+  required String familia,
+  required ui.TextDirection direcao,
+  required double tamanhoFonte,
+  required double larguraMaxima,
+}) {
+  final builder = ui.ParagraphBuilder(
+    ui.ParagraphStyle(
+      textAlign: ui.TextAlign.center,
+      textDirection: direcao,
+      maxLines: 2,
+      fontFamily: familia,
+      fontSize: tamanhoFonte,
+      fontWeight: ui.FontWeight.w400,
+    ),
+  )
+    ..pushStyle(
+      ui.TextStyle(
+        color: const ui.Color(0xFF111315),
+        fontFamily: familia,
+        fontFamilyFallback: const <String>[
+          'NotoSans',
+          'NotoSansArabic',
+          'NotoSansJP',
+        ],
+        fontSize: tamanhoFonte,
+        fontWeight: ui.FontWeight.w400,
+        height: direcao == ui.TextDirection.rtl ? 1.32 : 1.16,
+      ),
+    )
+    ..addText(texto);
+  return builder.build()..layout(ui.ParagraphConstraints(width: larguraMaxima));
+}
+
+void _desenharBotaoLateral({
+  required ui.Canvas canvas,
+  required ui.Rect retangulo,
+  required double raio,
+}) {
+  final rrect = ui.RRect.fromRectAndCorners(
+    retangulo,
+    topRight: ui.Radius.circular(raio),
+    bottomRight: ui.Radius.circular(raio),
+  );
+  final paint = ui.Paint()
+    ..shader = ui.Gradient.linear(
+      retangulo.topCenter,
+      retangulo.bottomCenter,
+      const <ui.Color>[
+        ui.Color(0xFF62666C),
+        ui.Color(0xFF2A2D32),
+        ui.Color(0xFF4C5056),
+        ui.Color(0xFF1F2226),
+      ],
+      const <double>[0.0, 0.35, 0.72, 1.0],
+    );
+  canvas.drawRRect(rrect, paint);
+  canvas.drawRRect(
+    rrect,
+    ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = const ui.Color(0x44000000),
+  );
+}
+
+void _desenharCameraFrontal({
+  required ui.Canvas canvas,
+  required ui.Offset centro,
+  required double raio,
+}) {
+  canvas.drawCircle(centro, raio, ui.Paint()..color = const ui.Color(0xFF0A0C0F));
+  canvas.drawCircle(
+    centro,
+    raio * 0.78,
+    ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = raio * 0.14
+      ..color = const ui.Color(0xFF20252C),
+  );
+  canvas.drawCircle(
+    centro,
+    raio * 0.56,
+    ui.Paint()..color = const ui.Color(0xFF06090D),
+  );
+  canvas.drawCircle(
+    centro,
+    raio * 0.52,
+    ui.Paint()
+      ..shader = ui.Gradient.radial(
+        centro.translate(-raio * 0.16, -raio * 0.16),
+        raio * 0.55,
+        const <ui.Color>[
+          ui.Color(0x66498BB3),
+          ui.Color(0x22234C6B),
+          ui.Color(0x00000000),
+        ],
+        const <double>[0.0, 0.55, 1.0],
+      ),
+  );
+  canvas.drawCircle(
+    centro.translate(-raio * 0.18, -raio * 0.18),
+    raio * 0.13,
+    ui.Paint()..color = const ui.Color(0x77CBE7FF),
+  );
+}
+
+/// Compõe um screenshot final de loja do Fixalog no estilo estúdio limpo de referência:
+/// fundo branco puro (`#FFFFFF`), título centralizado grande e nítido em 1–2 linhas
+/// (com suporte nativo a RTL em árabe e zero espaçamento extra entre glifos) e
+/// mockup realista de smartphone escuro metálico sangrando suavemente na borda inferior.
 Future<Uint8List> comporScreenshotLoja({
   required Uint8List bytesCapturaBruta,
   required LegendaScreenshotIdioma legenda,
@@ -90,135 +200,193 @@ Future<Uint8List> comporScreenshotLoja({
   final w = larguraAlvo.toDouble();
   final h = alturaAlvo.toDouble();
 
-  final fundoPaint = ui.Paint()
-    ..shader = ui.Gradient.linear(
-      ui.Offset.zero,
-      ui.Offset(0, h),
-      const <ui.Color>[
-        ui.Color(0xFF121416),
-        ui.Color(0xFF1B232B),
-        ui.Color(0xFF0E1012),
-      ],
-      const <double>[0.0, 0.55, 1.0],
-    );
-  canvas.drawRect(ui.Rect.fromLTWH(0, 0, w, h), fundoPaint);
-
-  canvas.drawRRect(
-    ui.RRect.fromRectAndRadius(
-      ui.Rect.fromCenter(
-        center: ui.Offset(w / 2, h * 0.045),
-        width: w * 0.14,
-        height: h * 0.005,
-      ),
-      const ui.Radius.circular(8),
-    ),
-    ui.Paint()..color = const ui.Color(0xFF2EA043),
+  // 1. Fundo branco puro de estúdio.
+  canvas.drawRect(
+    ui.Rect.fromLTWH(0, 0, w, h),
+    ui.Paint()..color = const ui.Color(0xFFFFFFFF),
   );
 
+  // 2. Proporção vertical da faixa do título adaptada à razão de aspecto da loja.
+  final proporcaoTelaAlta = (h / w) > 2.0;
+  final topoMoldura = h * (proporcaoTelaAlta ? 0.195 : 0.215);
+
+  // 3. Título centralizado em até 2 linhas, com ajuste automático para idiomas longos.
   final familia = selecionarFamiliaFontePorIdioma(idioma);
   final direcao = idioma.ehRtl ? ui.TextDirection.rtl : ui.TextDirection.ltr;
-  final margemX = w * 0.08;
+  final margemX = w * 0.085;
   final larguraTexto = w - (margemX * 2);
 
-  final pTitulo = (ui.ParagraphBuilder(
-    ui.ParagraphStyle(
-      textAlign: ui.TextAlign.center,
-      textDirection: direcao,
-      maxLines: 2,
-      fontFamily: familia,
-      fontSize: w * 0.056,
-      fontWeight: ui.FontWeight.w700,
-    ),
-  )
-        ..pushStyle(
-          ui.TextStyle(
-            color: const ui.Color(0xFFF6F8FA),
-            fontFamily: familia,
-            fontFamilyFallback: const <String>[
-              'NotoSans',
-              'NotoSansArabic',
-              'NotoSansJP',
-            ],
-            fontSize: w * 0.056,
-            fontWeight: ui.FontWeight.w700,
-            height: 1.2,
-          ),
-        )
-        ..addText(legenda.titulo))
-      .build()
-    ..layout(ui.ParagraphConstraints(width: larguraTexto));
+  var tamanhoFonte = w * 0.092;
+  final tamanhoMinimo = w * 0.052;
+  var pTitulo = _construirParagrafoTitulo(
+    texto: legenda.titulo,
+    familia: familia,
+    direcao: direcao,
+    tamanhoFonte: tamanhoFonte,
+    larguraMaxima: larguraTexto,
+  );
+  while (pTitulo.didExceedMaxLines && tamanhoFonte > tamanhoMinimo) {
+    tamanhoFonte = (tamanhoFonte - w * 0.005).clamp(tamanhoMinimo, w * 0.092);
+    pTitulo = _construirParagrafoTitulo(
+      texto: legenda.titulo,
+      familia: familia,
+      direcao: direcao,
+      tamanhoFonte: tamanhoFonte,
+      larguraMaxima: larguraTexto,
+    );
+  }
 
-  final topoTitulo = h * 0.075;
+  final topoTitulo = ((topoMoldura - pTitulo.height) / 2)
+      .clamp(h * 0.025, topoMoldura - pTitulo.height);
   canvas.drawParagraph(pTitulo, ui.Offset(margemX, topoTitulo));
 
-  final pSub = (ui.ParagraphBuilder(
-    ui.ParagraphStyle(
-      textAlign: ui.TextAlign.center,
-      textDirection: direcao,
-      maxLines: 3,
-      fontFamily: familia,
-      fontSize: w * 0.033,
-      fontWeight: ui.FontWeight.w400,
-    ),
-  )
-        ..pushStyle(
-          ui.TextStyle(
-            color: const ui.Color(0xFFB8C4D0),
-            fontFamily: familia,
-            fontFamilyFallback: const <String>[
-              'NotoSans',
-              'NotoSansArabic',
-              'NotoSansJP',
-            ],
-            fontSize: w * 0.033,
-            fontWeight: ui.FontWeight.w400,
-            height: 1.35,
-          ),
-        )
-        ..addText(legenda.subtitulo))
-      .build()
-    ..layout(ui.ParagraphConstraints(width: larguraTexto));
-
-  final topoSub = topoTitulo + pTitulo.height + (h * 0.015);
-  canvas.drawParagraph(pSub, ui.Offset(margemX, topoSub));
-
-  final topoMoldura = topoSub + pSub.height + (h * 0.035);
-  final alturaDisponivel = (h - topoMoldura - (h * 0.045)).clamp(100.0, h);
-  final larguraMoldura = w * 0.80;
+  // 4. Geometria do smartphone realista sangrando além da borda inferior do canvas.
+  final larguraMoldura = w * 0.885;
+  final esquerdaMoldura = (w - larguraMoldura) / 2;
+  final sangriaInferior = w * 0.15;
   final retExterno = ui.Rect.fromLTWH(
-    (w - larguraMoldura) / 2,
+    esquerdaMoldura,
     topoMoldura,
     larguraMoldura,
-    alturaDisponivel,
+    (h - topoMoldura) + sangriaInferior,
   );
+  final raioExterno = w * 0.084;
   final rrectExterno = ui.RRect.fromRectAndRadius(
     retExterno,
-    ui.Radius.circular(w * 0.055),
-  );
-  canvas.drawRRect(rrectExterno, ui.Paint()..color = const ui.Color(0xFF05080B));
-  canvas.drawRRect(
-    rrectExterno,
-    ui.Paint()
-      ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = w * 0.008
-      ..color = const ui.Color(0xFF334150),
+    ui.Radius.circular(raioExterno),
   );
 
-  final retTela = retExterno.deflate(w * 0.014);
-  canvas.save();
-  canvas.clipRRect(
-    ui.RRect.fromRectAndRadius(retTela, ui.Radius.circular(w * 0.042)),
+  // Sombra ambiente suave sob o chassi do aparelho.
+  canvas.drawRRect(
+    rrectExterno.shift(ui.Offset(0, w * 0.012)),
+    ui.Paint()
+      ..color = const ui.Color(0x24000000)
+      ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, w * 0.022),
   );
+
+  // Botões físicos laterais direitos (volume e liga/desliga).
+  final larguraBotao = w * 0.010;
+  final xBotao = retExterno.right - w * 0.002;
+  _desenharBotaoLateral(
+    canvas: canvas,
+    retangulo: ui.Rect.fromLTWH(
+      xBotao,
+      topoMoldura + h * 0.135,
+      larguraBotao,
+      h * 0.095,
+    ),
+    raio: w * 0.004,
+  );
+  _desenharBotaoLateral(
+    canvas: canvas,
+    retangulo: ui.Rect.fromLTWH(
+      xBotao,
+      topoMoldura + h * 0.258,
+      larguraBotao,
+      h * 0.052,
+    ),
+    raio: w * 0.004,
+  );
+
+  // Chassi metálico escuro + anel titânio + chanfro interno + vidro preto.
+  canvas.drawRRect(
+    rrectExterno,
+    ui.Paint()..color = const ui.Color(0xFF1A1C20),
+  );
+
+  final rrectMetal = ui.RRect.fromRectAndRadius(
+    retExterno.deflate(w * 0.003),
+    ui.Radius.circular(raioExterno - w * 0.003),
+  );
+  canvas.drawRRect(
+    rrectMetal,
+    ui.Paint()
+      ..shader = ui.Gradient.linear(
+        retExterno.topLeft,
+        retExterno.topRight,
+        const <ui.Color>[
+          ui.Color(0xFF3E4248),
+          ui.Color(0xFF6B7077),
+          ui.Color(0xFF2B2E33),
+          ui.Color(0xFF1F2227),
+          ui.Color(0xFF5D6269),
+          ui.Color(0xFF2E3137),
+        ],
+        const <double>[0.0, 0.14, 0.32, 0.68, 0.86, 1.0],
+      ),
+  );
+
+  final rrectChanfro = ui.RRect.fromRectAndRadius(
+    retExterno.deflate(w * 0.011),
+    ui.Radius.circular(raioExterno - w * 0.011),
+  );
+  canvas.drawRRect(
+    rrectChanfro,
+    ui.Paint()..color = const ui.Color(0xFF0E1013),
+  );
+  canvas.drawRRect(
+    rrectChanfro,
+    ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = w * 0.0022
+      ..color = const ui.Color(0x38FFFFFF),
+  );
+
+  final retVidro = retExterno.deflate(w * 0.015);
+  canvas.drawRRect(
+    ui.RRect.fromRectAndRadius(
+      retVidro,
+      ui.Radius.circular(raioExterno - w * 0.015),
+    ),
+    ui.Paint()..color = const ui.Color(0xFF08090B),
+  );
+
+  // Área útil da tela com recorte arredondado e escala proporcional sem distorção.
+  final retTela = retExterno.deflate(w * 0.026);
+  final rrectTela = ui.RRect.fromRectAndRadius(
+    retTela,
+    ui.Radius.circular(w * 0.056),
+  );
+
+  canvas.save();
+  canvas.clipRRect(rrectTela);
+  canvas.drawRect(retTela, ui.Paint()..color = const ui.Color(0xFF121416));
+
+  final imgW = imagemBruta.width.toDouble();
+  final imgH = imagemBruta.height.toDouble();
+  final srcRect = ui.Rect.fromLTWH(0, 0, imgW, imgH);
+  final alturaVisivelTela = h - retTela.top;
+  final alturaAjustadaLargura = imgH * (retTela.width / imgW);
+
+  final ui.Rect dstRect;
+  if (alturaAjustadaLargura >= alturaVisivelTela) {
+    dstRect = ui.Rect.fromLTWH(
+      retTela.left,
+      retTela.top,
+      retTela.width,
+      alturaAjustadaLargura,
+    );
+  } else {
+    final larguraAjustadaAltura = imgW * (alturaVisivelTela / imgH);
+    dstRect = ui.Rect.fromLTWH(
+      retTela.left + (retTela.width - larguraAjustadaAltura) / 2,
+      retTela.top,
+      larguraAjustadaAltura,
+      alturaVisivelTela,
+    );
+  }
+
   canvas.drawImageRect(
     imagemBruta,
-    ui.Rect.fromLTWH(
-      0,
-      0,
-      imagemBruta.width.toDouble(),
-      imagemBruta.height.toDouble(),
-    ),
-    retTela,
+    srcRect,
+    dstRect,
     ui.Paint()..filterQuality = ui.FilterQuality.high,
+  );
+
+  _desenharCameraFrontal(
+    canvas: canvas,
+    centro: ui.Offset(w / 2, retTela.top + w * 0.036),
+    raio: w * 0.019,
   );
   canvas.restore();
 

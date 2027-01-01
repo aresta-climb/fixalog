@@ -46,6 +46,7 @@ urls:
 String _gerarRoteiroFixalogValido({
   Set<String> omitirIdiomas = const <String>{},
   int larguraPlay = 1080,
+  String? tituloOverridePt,
 }) {
   final b = StringBuffer()
     ..writeln('# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors')
@@ -75,9 +76,11 @@ String _gerarRoteiroFixalogValido({
     b.writeln('    legendas:');
     for (final idioma in catalogoIdiomasOficiaisAresta) {
       if (omitirIdiomas.contains(idioma.codigoBcp47)) continue;
+      final titulo = (idioma.codigoBcp47 == 'pt-BR' && tituloOverridePt != null)
+          ? tituloOverridePt
+          : 'Titulo $tela (${idioma.codigoBcp47})';
       b.writeln('      ${idioma.codigoBcp47}:');
-      b.writeln('        titulo: "Titulo $tela (${idioma.codigoBcp47})"');
-      b.writeln('        subtitulo: "Subtitulo $tela (${idioma.codigoBcp47})"');
+      b.writeln('        titulo: "$titulo"');
     }
   }
   return b.toString();
@@ -185,7 +188,11 @@ void main() {
       File('${dirMetadados.path}/fichas/ja.yaml').deleteSync();
       File('${dirMetadados.path}/fichas/ru.yaml').writeAsStringSync('idioma: ru\n');
       File('${dirMetadados.path}/screenshots/roteiro.yaml').writeAsStringSync(
-        _gerarRoteiroFixalogValido(omitirIdiomas: const <String>{'ar'}, larguraPlay: 720),
+        _gerarRoteiroFixalogValido(
+          omitirIdiomas: const <String>{'ar'},
+          larguraPlay: 720,
+          tituloOverridePt: 'A' * 46,
+        ),
       );
 
       final resErros = validarFichasLojas(dirMetadados);
@@ -198,6 +205,7 @@ void main() {
       expect(msg, contains('urls.privacidade'));
       expect(msg, contains('1080'));
       expect(msg, contains('ar'));
+      expect(msg, contains('45'));
     });
 
     test('gerar-metadados-lojas gera listings.json e árvore deliver SEM release_notes.txt (proteção 1ª versão HTTP 409)', () async {
@@ -440,7 +448,7 @@ void main() {
         'telas:\n'
         '  - "nao_mapa"\n'
         '  - id: ""\n    rota_chave: ""\n    dispositivo_alvo: ""\n    tema: "sepia"\n'
-        '  - id: "dup"\n    rota_chave: "/a"\n    dispositivo_alvo: "p"\n    tema: "dark"\n    legendas:\n      zz:\n        titulo: "x"\n        subtitulo: "y"\n'
+        '  - id: "dup"\n    rota_chave: "/a"\n    dispositivo_alvo: "p"\n    tema: "dark"\n    legendas:\n      zz:\n        titulo: "x"\n'
         '  - id: "dup"\n    rota_chave: "/b"\n    dispositivo_alvo: "p"\n    tema: "light"\n    legendas: {}\n'
         '  - id: "t5"\n    rota_chave: "/c"\n    dispositivo_alvo: "p"\n    tema: "dark"\n    legendas: {}\n',
       );

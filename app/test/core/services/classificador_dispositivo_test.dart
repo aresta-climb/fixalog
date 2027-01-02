@@ -53,6 +53,26 @@ void main() {
         expect(alto.tierDispositivo, equals('alto'));
         expect(alto.ramGb, equals('8'));
         expect(alto.limiteCacheImagensBytes, equals(150 * 1024 * 1024));
+
+        // Fronteiras exatas (0 MB -> desconhecido; 3584 MB -> baixo; 6656 MB -> medio)
+        expect(
+          ClassificadorDispositivo.instancia
+              .classificar(ramTotalMb: 0)
+              .tierDispositivo,
+          equals('desconhecido'),
+        );
+        expect(
+          ClassificadorDispositivo.instancia
+              .classificar(ramTotalMb: 3584)
+              .tierDispositivo,
+          equals('baixo'),
+        );
+        expect(
+          ClassificadorDispositivo.instancia
+              .classificar(ramTotalMb: 6656)
+              .tierDispositivo,
+          equals('medio'),
+        );
       },
     );
 

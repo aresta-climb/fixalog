@@ -1,0 +1,248 @@
+{
+  "seed": 1541705968,
+  "dataset": "normal",
+  "oraculo": "flutter_error",
+  "assinatura_falha": "_AssertionError|errors_patch.dart:67",
+  "resumo_erro": "'package:flutter/src/widgets/heroes.dart': Failed assertion: line 741 pos 14: 'manifest.toHero == newManifest.fromHero': is not true.",
+  "instrucoes_regressao": "1. Salve este JSON em app/test/caos/caminhos_regressao/crash_normal_seed_1541705968.json\n2. Reproduza localmente com: flutter test test/caos/regressao_caminhos_test.dart\n3. Corrija a causa raiz e mantenha o arquivo JSON commitado para evitar regressão.",
+  "passos_minimos": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextField",
+        "texto": "Digite aqui...",
+        "ocorrencia": 3
+      },
+      "textoDigitado": "Via Paredão Sul P2",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PASSO 1",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": -398.0,
+      "pumpAndSettle": false,
+      "pumpMs": 60
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "ADICIONAR ITEM",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 312
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 62
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 279
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": false,
+      "pumpMs": 232
+    }
+  ],
+  "passos_originais": [
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "INICIAR",
+        "ocorrencia": 2
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "INICIAR",
+        "ocorrencia": 4
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "SEGUINTE",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoEIndice",
+        "tipoWidget": "Scrollable",
+        "ocorrencia": 3
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": 141.0,
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextField",
+        "texto": "Digite aqui...",
+        "ocorrencia": 2
+      },
+      "textoDigitado": "",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextField",
+        "texto": "Digite aqui...",
+        "ocorrencia": 3
+      },
+      "textoDigitado": "12",
+      "pumpAndSettle": false,
+      "pumpMs": 73
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "SEGUINTE",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "ADICIONAR ITEM",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "digitarTexto",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "TextField",
+        "texto": "Digite aqui...",
+        "ocorrencia": 3
+      },
+      "textoDigitado": "Via Paredão Sul P2",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "scroll",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "Scrollable",
+        "texto": "PASSO 1",
+        "ocorrencia": 0
+      },
+      "deslocamentoDx": 0.0,
+      "deslocamentoDy": -398.0,
+      "pumpAndSettle": false,
+      "pumpMs": 60
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "InkWell",
+        "texto": "ADICIONAR ITEM",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 312
+    },
+    {
+      "acao": "voltarSistema",
+      "pumpAndSettle": true
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 62
+    },
+    {
+      "acao": "tap",
+      "alvo": {
+        "tipo": "porTipoETexto",
+        "tipoWidget": "ElevatedButton",
+        "texto": "INICIAR",
+        "ocorrencia": 0
+      },
+      "pumpAndSettle": false,
+      "pumpMs": 279
+    },
+    {
+      "acao": "voltarAppNav",
+      "pumpAndSettle": false,
+      "pumpMs": 232
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+resolucoes:
+  google_play:
+    largura: 1080
+    altura: 1920
+  app_store_iphone_69:
+    largura: 1320
+    altura: 2868
+telas:
+  - id: "selecao_protocolo"
+    rota_chave: "/protocolos"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Protocolos técnicos prontos"
+      en:
+        titulo: "Ready-made anchor protocols"
+      es:
+        titulo: "Protocolos técnicos guiados"
+      fr:
+        titulo: "Protocoles techniques guidés"
+      de:
+        titulo: "Geführte Prüfprotokolle"
+      it:
+        titulo: "Protocolli tecnici guidati"
+      nl:
+        titulo: "Gestructureerde protocollen"
+      ja:
+        titulo: "体系的な\n支点点検プロトコル"
+      ar:
+        titulo: "بروتوكولات فحص معتمدة"
+
+  - id: "wizard_vistoria"
+    rota_chave: "/wizard"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Vistoria guiada passo a passo"
+      en:
+        titulo: "Step-by-step field wizard"
+      es:
+        titulo: "Inspección paso a paso"
+      fr:
+        titulo: "Contrôle étape par étape"
+      de:
+        titulo: "Schritt-für-Schritt-Prüfung"
+      it:
+        titulo: "Ispezione passo passo"
+      nl:
+        titulo: "Stapsgewijze veldinspectie"
+      ja:
+        titulo: "ステップ別の\n現場点検入力"
+      ar:
+        titulo: "فحص ميداني خطوة بخطوة"
+
+  - id: "registro_midia_gps"
+    rota_chave: "/wizard/midia"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Evidências com GPS e hash"
+      en:
+        titulo: "GPS & SHA-256 photo evidence"
+      es:
+        titulo: "Evidencias con GPS y SHA-256"
+      fr:
+        titulo: "Preuves photo GPS et SHA-256"
+      de:
+        titulo: "Fotos mit GPS & SHA-256"
+      it:
+        titulo: "Prove con GPS e SHA-256"
+      nl:
+        titulo: "Foto's met GPS & SHA-256"
+      ja:
+        titulo: "GPS・SHA-256\n付き写真記録"
+      ar:
+        titulo: "توثيق بالصور مع GPS وSHA-256"
+
+  - id: "laudo_epub_assinado"
+    rota_chave: "/laudo"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Laudo EPUB 3 assinado"
+      en:
+        titulo: "Signed EPUB 3 field reports"
+      es:
+        titulo: "Informe EPUB 3 firmado"
+      fr:
+        titulo: "Rapport EPUB 3 signé"
+      de:
+        titulo: "Signierter EPUB-3-Bericht"
+      it:
+        titulo: "Report EPUB 3 firmato"
+      nl:
+        titulo: "Ondertekend EPUB 3-rapport"
+      ja:
+        titulo: "電子署名付き\nEPUB 3レポート"
+      ar:
+        titulo: "تقرير EPUB 3 موقّع رقمياً"
+
+  - id: "historico_offline"
+    rota_chave: "/historico"
+    dispositivo_alvo: "pixel_6"
+    tema: "dark"
+    legendas:
+      pt-BR:
+        titulo: "Histórico 100% offline"
+      en:
+        titulo: "100% offline inspection archive"
+      es:
+        titulo: "Historial 100% sin conexión"
+      fr:
+        titulo: "Historique 100 % hors ligne"
+      de:
+        titulo: "100 % Offline-Prüfarchiv"
+      it:
+        titulo: "Archivio 100% offline"
+      nl:
+        titulo: "100% offline archief"
+      ja:
+        titulo: "完全オフライン\n点検履歴"
+      ar:
+        titulo: "أرشيف فحوصات دون إنترنت"

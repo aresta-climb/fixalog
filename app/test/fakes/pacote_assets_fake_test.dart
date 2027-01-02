@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (c) 2026 Fixalog Contributors
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,25 @@ void main() {
       );
       await expectLater(falhando.loadString('a'), throwsFlutterError);
       await expectLater(falhando.load('a'), throwsFlutterError);
+    });
+
+    test('suporta bloqueiosTexto determinísticos para testar corridas assíncronas', () async {
+      final bloqueio = Completer<String>();
+      final fake = PacoteAssetsFake(
+        textos: const {'rapido.md': 'ok'},
+        bloqueiosTexto: {'lento.md': bloqueio.future},
+      );
+
+      var concluiu = false;
+      final futuroLento = fake.loadString('lento.md').then((valor) {
+        concluiu = true;
+        return valor;
+      });
+      expect(await fake.loadString('rapido.md'), equals('ok'));
+      expect(concluiu, isFalse);
+
+      bloqueio.complete('conteudo-lento');
+      expect(await futuroLento, equals('conteudo-lento'));
     });
   });
 }

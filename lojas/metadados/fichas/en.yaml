@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Fixalog Contributors
+# SPDX-License-Identifier: MPL-2.0
+
+idioma: "en"
+google_play:
+  titulo: "Fixalog — Anchor Inspection"
+  descricao_curta: "Fixed climbing hardware inspection offline with signed EPUB 3 reports."
+  descricao_completa: |
+    Fixalog is an open-source field inspection app for inventorying, inspecting and maintaining fixed protection on rock climbing routes.
+
+    Key features:
+    • Guided step-by-step protocols for bolts, glue-ins, chains and anchors, working 100% offline at the crag.
+    • Photo and video evidence capture with timestamps, GPS coordinates and SHA-256 integrity hashes.
+    • Local generation of cryptographically signed EPUB 3 technical reports (XML-DSig) right on your device.
+    • Public QR-code report verification at fixalog.app.
+    • Free, open-source and available in 9 languages for route setters, bolting funds and climbing clubs.
+
+    Document hardware maintenance with technical rigor and transparency using Fixalog.
+app_store:
+  nome: "Fixalog"
+  subtitulo: "Climbing anchor inspection"
+  palavras_chave: "climbing,bolts,anchors,inspection,rebolting,safety,epub,report,offline,crag"
+  texto_promocional: "Inspect climbing bolts and anchors 100% offline and generate cryptographically signed EPUB 3 technical reports."
+  descricao: |
+    Fixalog is an open-source field inspection app for inventorying, inspecting and maintaining fixed protection on rock climbing routes.
+
+    Key features:
+    • Guided step-by-step protocols for bolts, glue-ins, chains and anchors, working 100% offline at the crag.
+    • Photo and video evidence capture with timestamps, GPS coordinates and SHA-256 integrity hashes.
+    • Local generation of cryptographically signed EPUB 3 technical reports (XML-DSig) right on your device.
+    • Public QR-code report verification at fixalog.app.
+    • Free, open-source and available in 9 languages for route setters, bolting funds and climbing clubs.
+
+    Document hardware maintenance with technical rigor and transparency using Fixalog.
+urls:
+  privacidade: "https://arestaclimb.com/en/politica-de-privacidade-fixalog"
+  suporte: "https://arestaclimb.com/en/contato"
+  marketing: "https://fixalog.app"

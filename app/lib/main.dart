@@ -185,13 +185,29 @@ class FixalogApp extends ConsumerStatefulWidget {
   ConsumerState<FixalogApp> createState() => _FixalogAppState();
 }
 
-class _FixalogAppState extends ConsumerState<FixalogApp> {
+class _FixalogAppState extends ConsumerState<FixalogApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ResolvedorIdioma.sincronizarLocaleSlang(ref.read(idiomaAtivoProvider));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    super.didChangeLocales(locales);
+    ref
+        .read(idiomaAtivoProvider.notifier)
+        .sincronizarComLocalesSistema(locales);
   }
 
   @override
@@ -229,7 +245,9 @@ class _FixalogAppState extends ConsumerState<FixalogApp> {
             data: mediaQueryData.copyWith(
               textScaler: TextScaler.linear(mediaQueryData.textScaler.scale(1) * 1.25),
             ),
-            child: child!,
+            child: HeroControllerScope.none(
+              child: child!,
+            ),
           );
         },
         darkTheme: ThemeData(

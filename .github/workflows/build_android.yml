@@ -333,13 +333,15 @@ jobs:
             --app="1:1025411452942:android:3161d968aec1b093d92c5f" \
             build/symbols
 
-      - name: Preparar Notas de Versão para Google Play
+      - name: Preparar Notas de Versão para Google Play (9 Idiomas)
+        working-directory: ./app
         env:
           NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
         run: |
-          mkdir -p app/build/whatsnew
-          echo "$NOTAS_LANCAMENTO" > app/build/whatsnew/whatsnew-pt-BR
-          echo "Arquivo whatsnew-pt-BR criado com sucesso em app/build/whatsnew/whatsnew-pt-BR"
+          dart run tool/release_tools/validador_lojas_e_release_notes.dart gerar-whatsnew \
+            --json-env NOTAS_LANCAMENTO \
+            --saida-dir build/whatsnew \
+            --saida-androidpublisher-json build/whatsnew/release_notes_androidpublisher.json
 
       - name: Preparar e Validar Credencial da Google Play Service Account
         env:
@@ -393,12 +395,12 @@ jobs:
           AAB_PATH: app/build/app/outputs/bundle/release/app-release.aab
           MAPPING_PATH: app/build/app/outputs/mapping/release/mapping.txt
           SYMBOLS_PATH: app/build/native-debug-symbols/native-debug-symbols.zip
-          NOTAS_LANCAMENTO: ${{ inputs.release_notes }}
+          NOTAS_ANDROIDPUBLISHER_JSON: app/build/whatsnew/release_notes_androidpublisher.json
           ENVIAR_PRODUCAO: ${{ inputs.enviar_para_producao }}
         run: |
-          pip install --quiet google-api-python-client google-auth google-auth-httplib2 httplib2
+          pip install --quiet -r scripts/requirements-lojas.txt
           python3 - << 'PY'
-          import os, sys, socket
+          import json, os, sys, socket
           import httplib2
           import google_auth_httplib2
           from google.oauth2 import service_account
@@ -413,8 +415,17 @@ jobs:
           aab_path = os.environ["AAB_PATH"]
           mapping_path = os.environ["MAPPING_PATH"]
           symbols_path = os.environ["SYMBOLS_PATH"]
-          notas = os.environ.get("NOTAS_LANCAMENTO", "").strip()
+          notas_json_path = os.environ["NOTAS_ANDROIDPUBLISHER_JSON"]
           enviar_prod = os.environ.get("ENVIAR_PRODUCAO", "false").lower() == "true"
+
+          if not os.path.exists(notas_json_path):
+              print(f"::error::Arquivo de notas multilíngues ausente: {notas_json_path}")
+              sys.exit(1)
+          with open(notas_json_path, "r", encoding="utf-8") as fh:
+              release_notes = json.load(fh)
+          if not isinstance(release_notes, list) or len(release_notes) != 9:
+              print(f"::error::release_notes_androidpublisher.json inválido: esperadas 9 entradas.")
+              sys.exit(1)
 
           creds = service_account.Credentials.from_service_account_file(
               sa_path, scopes=["https://www.googleapis.com/auth/androidpublisher"]
@@ -423,7 +434,6 @@ jobs:
           http_client.redirect_codes = set(http_client.redirect_codes) - {308}
           authed_http = google_auth_httplib2.AuthorizedHttp(creds, http=http_client)
           service = build("androidpublisher", "v3", http=authed_http)
-          release_notes = [{"language": "pt-BR", "text": notas}] if notas else []
 
           def garantir_bundle_e_simbolos(edit_id):
               try:

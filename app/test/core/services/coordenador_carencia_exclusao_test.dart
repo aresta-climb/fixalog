@@ -137,6 +137,10 @@ void main() {
         equals('invalid_grant'),
       );
       expect(
+        CoordenadorCarenciaExclusao.extrairCodigoErroJson('{"error":"   "}'),
+        isNull,
+      );
+      expect(
         CoordenadorCarenciaExclusao.extrairCodigoErroJson('Bad Gateway'),
         isNull,
       );
@@ -532,6 +536,69 @@ void main() {
               .having((e) => e.contaEmCarencia, 'contaEmCarencia', isTrue),
         ),
       );
+    });
+
+    test('fronteira HTTP 300 falha em consultarPerfil, agendarExclusao e upsert e HTTP 200 conclui logout sem erro', () async {
+      manipulador = (req) async {
+        await req.drain<void>();
+        req.response.statusCode = 300;
+        await req.response.close();
+      };
+
+      await expectLater(
+        coordenador.consultarPerfilFailClosed(
+          baseSupabase: urlBase,
+          chaveAnonSupabase: 'anon',
+          jwtSupabase: 'jwt',
+          userId: 'usr-1',
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>()
+              .having((e) => e.statusCode, 'statusCode', 300),
+        ),
+      );
+
+      await expectLater(
+        coordenador.renovarTokenComRefreshToken(
+          baseSupabase: urlBase,
+          chaveAnonSupabase: 'anon',
+          refreshToken: 'ref-1',
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>()
+              .having((e) => e.statusCode, 'statusCode', 300),
+        ),
+      );
+
+      await expectLater(
+        coordenador.upsertLinhaPerfisFailFast(
+          baseSupabase: urlBase,
+          chaveAnonSupabase: 'anon',
+          jwtSupabase: 'jwt',
+          linha: const LinhaPerfilPublico(
+            userId: 'usr-1',
+            autorIdPublico: 'aB12cD34eF56gH',
+            autorNomePublico: 'Renato',
+          ),
+        ),
+        throwsA(
+          isA<ExcecaoAutenticacaoOidc>()
+              .having((e) => e.statusCode, 'statusCode', 300),
+        ),
+      );
+
+      manipulador = (req) async {
+        await req.drain<void>();
+        req.response.statusCode = 200;
+        await req.response.close();
+      };
+      await coordenador.encerrarSessaoRemotaLocal(
+        baseSupabase: urlBase,
+        chaveAnonSupabase: 'anon',
+        jwtSupabase: 'jwt',
+      );
+      expect(logger.errosRegistrados, isEmpty);
+      expect(logger.avisosRegistrados, isEmpty);
     });
   });
 }

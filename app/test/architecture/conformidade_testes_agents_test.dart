@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Remove comentários de linha simples para evitar falsos positivos na análise estática.
 String _removerComentariosLinha(String conteudo) {
   return conteudo
+      .replaceAll('\r\n', '\n')
       .split('\n')
       .map((linha) => linha.replaceFirst(RegExp(r'//.*$'), ''))
       .join('\n');

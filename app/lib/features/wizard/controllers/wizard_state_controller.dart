@@ -157,6 +157,7 @@ class WizardState {
 
 class WizardStateController extends Notifier<WizardState> {
   Timer? _autoSaveTimer;
+  int _geracaoRelocalizacao = 0;
 
   @override
   WizardState build() {
@@ -293,6 +294,83 @@ class WizardStateController extends Notifier<WizardState> {
       ),
     );
     _scheduleAutoSave(immediate: true);
+  }
+
+  void _indexarStepsRecursivamente(
+    Iterable<Step> steps,
+    Map<String, Step> destino,
+  ) {
+    for (final step in steps) {
+      destino[step.id] = step;
+      for (final conteudo in step.conteudos) {
+        if (conteudo.hasSelecaoRamo()) {
+          for (final ramo in conteudo.selecaoRamo.ramos) {
+            _indexarStepsRecursivamente(ramo.steps, destino);
+          }
+        }
+      }
+    }
+  }
+
+  /// Relocaliza o protocolo ativo para [codigoIdioma] (ex.: após `didChangeLocales` no
+  /// Android 13+) atualizando `protocol`, `queue` (preservando ordem e ramos injetados) e
+  /// `lists` (por `tipoId`), mantendo intactos sessão, índice, respostas e flags em campo.
+  Future<void> relocalizarProtocoloAtivo(String codigoIdioma) async {
+    if (state.protocol == null || state.protocolRawYaml.isEmpty) {
+      return;
+    }
+    final geracao = ++_geracaoRelocalizacao;
+    final sessaoAlvo = state.sessionId;
+    final yamlAlvo = state.protocolRawYaml;
+
+    await ProtocolParser.garantirTraducoesCarregadas(codigoIdioma);
+    if (geracao != _geracaoRelocalizacao ||
+        state.sessionId != sessaoAlvo ||
+        state.protocolRawYaml != yamlAlvo ||
+        state.protocol == null) {
+      return;
+    }
+
+    final novoProtocolo = ProtocolParser.fromYaml(
+      yamlAlvo,
+      codigoIdioma: codigoIdioma,
+    );
+    final mapaSteps = <String, Step>{};
+    _indexarStepsRecursivamente(
+      novoProtocolo.blocos.expand((b) => b.steps),
+      mapaSteps,
+    );
+
+    final novaFila = state.queue
+        .map((fs) => FlowStep(step: mapaSteps[fs.step.id] ?? fs.step))
+        .toList(growable: false);
+
+    final novasListas = <String, List<ListItemRecord>>{};
+    for (final entry in state.lists.entries) {
+      final pureListId = entry.key.split('__').first;
+      final stepLista = _encontrarStepListaAcoes(novoProtocolo, pureListId);
+      novasListas[entry.key] = entry.value.map((item) {
+        final tipoAtualizado = stepLista?.tiposDisponiveis
+            .cast<TipoAcao?>()
+            .firstWhere((t) => t?.id == item.tipoId, orElse: () => null);
+        if (tipoAtualizado == null) {
+          return item;
+        }
+        return ListItemRecord(
+          id: item.id,
+          tipoId: item.tipoId,
+          tipoLabel: tipoAtualizado.label,
+          tipoIconName: tipoAtualizado.iconName,
+          tipo: tipoAtualizado,
+        );
+      }).toList(growable: false);
+    }
+
+    state = state.copyWith(
+      protocol: novoProtocolo,
+      queue: novaFila,
+      lists: novasListas,
+    );
   }
 
   Future<void> loadSession(String sessionId) async {

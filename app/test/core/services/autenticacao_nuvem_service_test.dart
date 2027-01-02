@@ -499,12 +499,13 @@ void main() {
           'autor_nome_publico': 'Renato Perfil Aresta',
           'clube_associacao': 'FEMERJ',
           'avatar_url':
-              'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp',
+              'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp',
         },
       ];
       Map<String, dynamic> ultimoCorpoRecebido = {};
       Map<String, dynamic> ultimoUserUpdate = {};
       Map<String, dynamic>? ultimoPerfilUpsert;
+      final historicoPerfilUpserts = <Map<String, dynamic>>[];
       int chamadasPutMidiaR2 = 0;
       int chamadasDeleteMidiaR2 = 0;
       const hashValido =
@@ -523,7 +524,7 @@ void main() {
             jsonEncode({
               'autor_id_publico': 'r9siJek3FiG3aZ',
               'avatar_url':
-                  'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+                  'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
               'sha256': hashValido,
               'tamanho_bytes': 16,
             }),
@@ -565,6 +566,7 @@ void main() {
 
         if (caminho.endsWith('/rest/v1/perfis') && req.method == 'POST') {
           ultimoPerfilUpsert = jsonDecode(texto) as Map<String, dynamic>;
+          historicoPerfilUpserts.add(ultimoPerfilUpsert!);
           req.response.statusCode = 201;
           req.response.write('[]');
           await req.response.close();
@@ -651,7 +653,7 @@ void main() {
           'autor_nome_publico': 'Renato Perfil Aresta',
           'clube_associacao': 'FEMERJ',
           'avatar_url':
-              'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp',
+              'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp',
         },
       ];
       final sessaoGoogle = await service.entrarComProvedorOidc(
@@ -692,8 +694,41 @@ void main() {
       expect(chamadasPutMidiaR2, equals(1));
       expect(
         sessaoComAvatar?.avatarUrl,
-        contains('/perfil/r9siJek3FiG3aZ/avatar.webp?v='),
+        equals(
+          'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+        ),
       );
+      expect(
+        sessaoComAvatar?.avatarUrl,
+        isNot(contains('/perfil/')),
+      );
+
+      // Edição de nome/clube preservando avatar já hospedado na origem loopback ativa (0 downloads/PUTs extras)
+      final urlAvatarLoopback =
+          'http://127.0.0.1:${server.port}/r9siJek3FiG3aZ/avatar.webp?v=$hashValido';
+      perfisRetornados = [
+        {
+          'autor_id_publico': 'r9siJek3FiG3aZ',
+          'autor_nome_publico': 'Renato Unificado',
+          'clube_associacao': 'CEC',
+          'avatar_url': urlAvatarLoopback,
+        },
+      ];
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final sessaoPreservada = await service.atualizarPerfilConta(
+        nomeCompleto: 'Renato Preservado',
+        clubeAssociacao: 'CEC',
+      );
+      expect(chamadasPutMidiaR2, equals(1));
+      expect(sessaoPreservada?.avatarUrl, equals(urlAvatarLoopback));
+      expect(ultimoPerfilUpsert?['avatar_url'], equals(urlAvatarLoopback));
+
+      // Restaura nome/clube para validações seguintes
+      final sessaoRestaurada = await service.atualizarPerfilConta(
+        nomeCompleto: 'Renato Unificado',
+        clubeAssociacao: 'CEC',
+      );
+      expect(sessaoRestaurada?.avatarUrl, equals(urlAvatarLoopback));
       expect(
         (ultimoUserUpdate['data'] as Map<String, dynamic>)['autor_nome_publico'],
         equals('Renato Unificado'),
@@ -704,6 +739,39 @@ void main() {
       );
       expect(ultimoPerfilUpsert?['autor_nome_publico'], equals('Renato Unificado'));
       expect(ultimoPerfilUpsert?['clube_associacao'], equals('CEC'));
+
+      // URL legada de serving.arestaclimb.com/perfil/ não é aceita como canônica: primeiro upsert zera avatar_url antes do upload
+      perfisRetornados = [
+        {
+          'autor_id_publico': 'r9siJek3FiG3aZ',
+          'autor_nome_publico': 'Renato Perfil Aresta',
+          'clube_associacao': 'FEMERJ',
+          'avatar_url':
+              'https://serving.arestaclimb.com/perfil/r9siJek3FiG3aZ/avatar.webp',
+        },
+      ];
+      await service.entrarComProvedorOidc(ProvedorOidc.google);
+      final qtdUpsertsAntesLegado = historicoPerfilUpserts.length;
+      await service.atualizarPerfilConta(
+        nomeCompleto: 'Renato Unificado',
+        clubeAssociacao: 'CEC',
+        bytesAvatarWebp: bytesWebp,
+      );
+      expect(
+        historicoPerfilUpserts.length,
+        equals(qtdUpsertsAntesLegado + 2),
+      );
+      expect(
+        historicoPerfilUpserts[qtdUpsertsAntesLegado]['avatar_url'],
+        isNull,
+      );
+      expect(chamadasPutMidiaR2, equals(2));
+      expect(
+        ultimoPerfilUpsert?['avatar_url'],
+        equals(
+          'https://perfil.arestaclimb.com/r9siJek3FiG3aZ/avatar.webp?v=$hashValido',
+        ),
+      );
 
       final sessaoSemAvatar = await service.atualizarPerfilConta(
         nomeCompleto: 'Renato Unificado',
@@ -846,7 +914,7 @@ void main() {
               jsonEncode(<String, dynamic>{
                 'autor_id_publico': 'TonicoNanoId14',
                 'avatar_url':
-                    'https://serving.arestaclimb.com/perfil/TonicoNanoId14/avatar.webp?v=${'b' * 64}',
+                    'https://perfil.arestaclimb.com/TonicoNanoId14/avatar.webp?v=${'b' * 64}',
                 'sha256': 'b' * 64,
                 'tamanho_bytes': cabecalhoWebp.length,
               }),
@@ -911,7 +979,7 @@ void main() {
       expect(uploadsR2, equals(1));
       expect(
         resImportado?.avatarUrl,
-        startsWith('https://serving.arestaclimb.com/perfil/'),
+        startsWith('https://perfil.arestaclimb.com/'),
       );
 
       // Quando o download externo retorna 404, drena resposta sem quebrar o salvamento do perfil

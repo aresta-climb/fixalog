@@ -39,7 +39,7 @@ void main() {
       expect(
         sessaoAtualizada?.avatarUrl,
         startsWith(
-          'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp?v=',
+          'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp?v=',
         ),
       );
       expect(

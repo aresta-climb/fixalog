@@ -1277,18 +1277,22 @@ class AutenticacaoNuvemService {
     final coordenador = CoordenadorCarenciaExclusao(logger: log);
     final client = HttpClient();
     final autorId = sessao.autorIdPublico;
-    var avatarResolvido = removerAvatar
-        ? null
-        : ((sessao.avatarUrl != null &&
-                  extrairEnderecoMidiaPerfilDeUrl(sessao.avatarUrl!) != null)
-              ? sessao.avatarUrl
-              : null);
     try {
       final base = (urlSupabase ?? urlSupabaseAtiva).replaceAll(
         RegExp(r'/+$'),
         '',
       );
       final urlMidia = _resolverUrlMidiaPerfil(base);
+      var avatarResolvido = removerAvatar
+          ? null
+          : ((sessao.avatarUrl != null &&
+                    extrairEnderecoMidiaPerfilDeUrl(
+                          sessao.avatarUrl!,
+                          baseUrl: urlMidia,
+                        ) !=
+                        null)
+                ? sessao.avatarUrl
+                : null);
 
       // 1. Upsert inicial em public.perfis garantindo posse sob RLS para o Worker R2
       await coordenador.upsertLinhaPerfisFailFast(

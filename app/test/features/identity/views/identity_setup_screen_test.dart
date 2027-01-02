@@ -164,7 +164,7 @@ void main() {
         crypto: crypto,
         nomeRetornadoOidc: 'Renato Aresta',
         clubeRetornadoOidc: 'FEMERJ',
-        avatarUrlRetornadaOidc: 'https://serving.arestaclimb.com/perfil/x8siJek3FiG3aB/avatar.webp',
+        avatarUrlRetornadaOidc: 'https://perfil.arestaclimb.com/x8siJek3FiG3aB/avatar.webp',
       );
       await tester.pumpWidget(
         createWidgetUnderTest(

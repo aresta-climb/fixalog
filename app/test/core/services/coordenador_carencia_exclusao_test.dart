@@ -164,7 +164,7 @@ void main() {
                 'autor_id_publico': 'aB12cD34eF56gH',
                 'autor_nome_publico': 'Escalador Italiano',
                 'clube_associacao': 'FEMERJ',
-                'avatar_url': 'https://serving.arestaclimb.com/perfil/aB12cD34eF56gH/avatar.webp',
+                'avatar_url': 'https://perfil.arestaclimb.com/aB12cD34eF56gH/avatar.webp',
                 'exclusao_agendada_em': '2026-07-22T10:00:00Z',
                 'idioma_preferido': 'pt-br',
               },
